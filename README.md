@@ -31,6 +31,7 @@ Investments, bank accounts, spending, savings goals and belongings in one web ap
 - **Portfolio**: every position with a small price chart, history and purchases, plus a calendar for dividends and savings plans.
 - **Analysis**: allocation by company, type, sector, country and account. X-Ray shows as a ring how much of a company you also hold through ETFs.
 - **Daily recap**: a painting that matches the day, a dry joke and a real quote, then winners, losers and a comparison with the DAX and S&P 500 for every trading day since your first purchase.
+- **Weekly recap**: a new painting every Sunday with one poplar for each trading day, the taller the better. With winners, losers, spending and what comes next.
 - **Savings goals**: progress and a forecast with an adjustable savings rate.
 - **Belongings**: motorbike, watch or electronics with their estimated value and depreciation.
 - **Several users**: invite your family, everyone with their own sign-in and separate, encrypted data.

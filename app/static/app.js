@@ -5,7 +5,7 @@ import { drawing } from "./art.js";
 import { flow, mood } from "./water.js";
 import { I, icon, tint, seg, tone, delta, card, more, chip, glyph, tile, amount, facts, brandColor, setLogos, shareRow, strip, logo, opening, waiting } from "./ui.js";
 import { daily, dailyCard, loadDaily, connected } from "./daily.js";
-import { dayCard, loadReview } from "./review.js";
+import { recapCards, loadReview } from "./review.js";
 import { friends, openFriendLink, staleFriends } from "./friends.js";
 import { goalsCard, calendarCard, loadPlan } from "./plan.js";
 import { DOCUMENTS, form, gate, showConfirm, showDocument, showLogin, showSetup } from "./auth.js";
@@ -85,7 +85,7 @@ function home() {
       chart, guessed ? h("p.small.muted", {}, guessed) : null, seg(say("Zeitraum"), RANGES.map(r => [r, RANGE[r] ?? r]), ui.span, async r => { ui.span = r; store("span", r); await reload(); }),
       h("div.stats", {}, tile(say("Heute"), brief(data.day, true), pct(data.day_pct, true, 2), data.day), tile(say("Seit Kauf"), brief(data.gain, true), data.gain_pct == null ? "" : pct(data.gain_pct), data.gain),
         tile(say("Investiert"), brief(data.cost)), tile("Cash", brief(data.cash), data.total ? pct(data.cash / data.total * 100, false) : ""))),
-    h("div.columns", {}, h("div.main", {}, card(say("Größte Positionen"), more(say("Alle"), () => go("list")), h("ul.rows", {}, ...data.positions.slice(0, 5).map(positionRow))), dayCard()),
+    h("div.columns", {}, h("div.main", {}, card(say("Größte Positionen"), more(say("Alle"), () => go("list")), h("ul.rows", {}, ...data.positions.slice(0, 5).map(positionRow))), ...recapCards()),
     h("div.side", {}, tilesCard(), goalsCard(load), has("daily") ? dailyCard(() => go("daily")) : null,
       card(say("Verteilung"), more(say("Analyse"), () => go("split")), strip(k), h("ul.shares", {}, ...k.map(i => h("li", {}, shareRow(i, money(i.value), pct(i.share * 100, false)))))),
       has("things") && data.assets.length ? card(say("Sachwerte"), more(say("Alle"), () => go("things")), h("ul.rows", {}, ...data.assets.slice(0, 3).map(thingRow))) : null)),

@@ -1,5 +1,5 @@
 import { lang } from "./i18n.js";
-/** Sprüche und Zitate für den Tagesrückblick, jeweils [Deutsch, Englisch]. {0} ist der Betrag des Tages. */
+/** Sprüche und Zitate für Tages- und Wochenrückblick, jeweils [Deutsch, Englisch]. {0} ist der Betrag. */
 const JOKES = {
   up: [["{0} fürs Nichtstun. So sollte Arbeit immer sein.", "{0} for doing nothing. If only work were always like this."],
     ["{0} mehr. Dein Geld war heute fleißiger als die meisten von uns.", "{0} more. Your money worked harder today than most of us."],
@@ -19,6 +19,21 @@ const JOKES = {
     ["So ruhig war es heute, dass man die Seerosen wachsen hörte.", "It was so quiet today that you could hear the water lilies grow."],
     ["Nichts los. Genau dafür hat man ein langweiliges Depot.", "Nothing going on. That is what a boring portfolio is for."]],
   rough: [["Ein schwerer Tag. Solche Tage gehören dazu, auch wenn sie keiner mag.", "A rough day. Days like this are part of it, even if nobody likes them."]],
+};
+/** Dasselbe für eine ganze Woche. */
+const WEEKS = {
+  up: [["{0} in einer Woche, und du musstest zu keiner einzigen Besprechung.", "{0} in a week, and you did not have to sit through a single meeting."],
+    ["Plus {0}. Dein Geld hat sich das Wochenende verdient.", "Up {0}. Your money has earned its weekend."],
+    ["{0} dazu. Der Montag darf kommen.", "Another {0}. Monday may come."],
+    ["Plus {0}. Am Stammtisch bitte nur die Hälfte erzählen.", "Up {0}. At the pub, please admit to only half of it."]],
+  down: [["{0} weniger. Das Beste an dieser Woche: Sie ist vorbei.", "{0} less. The best thing about this week: it is over."],
+    ["Minus {0}. Diese Woche hätte ruhig kürzer sein dürfen.", "Down {0}. This week could well have been shorter."],
+    ["{0} weniger. Dein Depot nennt es Anlauf nehmen.", "{0} less. Your portfolio calls it taking a run-up."],
+    ["Minus {0}. Die Pappeln wachsen trotzdem weiter.", "Down {0}. The poplars keep growing anyway."]],
+  flat: [["Eine Woche lang viele Nachrichten und wenig Bewegung.", "A whole week of news and hardly any movement."],
+    ["Hin und her, und am Ende wieder dort, wo es losging.", "Back and forth, and in the end right back where it started."],
+    ["Die Woche in einem Wort: Ruhe.", "The week in one word: quiet."]],
+  rough: [["Eine schwere Woche. Auch solche gehen vorbei.", "A rough week. Even those pass."]],
 };
 /** Nur Zitate, die an der Quelle nachgesehen wurden. original fehlt, wenn es schon die englische Fassung ist. */
 const BUFFETT = year => ["Warren Buffett", [`Aktionärsbrief Berkshire Hathaway, ${year}`, `Letter to Berkshire Hathaway shareholders, ${year}`]];
@@ -44,11 +59,17 @@ const QUOTES = [
 ];
 const at = lang === "de" ? 0 : 1, number = day => Math.round(Date.parse(day) / 86_400_000);
 /** Stimmung eines Tages: up, down oder flat. */
-export const moodOf = pct => (pct ?? 0) > .15 ? "up" : (pct ?? 0) < -.15 ? "down" : "flat";
+export const moodOf = (pct, edge = .15) => (pct ?? 0) > edge ? "up" : (pct ?? 0) < -edge ? "down" : "flat";
+/** Stimmung einer Woche. Über mehrere Tage zählt erst ein größerer Ausschlag. */
+export const weekMood = pct => moodOf(pct, .3);
 /** Jeder Tag behält seinen Spruch und sein Zitat. */
 export function joke(d, amount) {
   const list = JOKES[(d.pct ?? 0) < -3 ? "rough" : moodOf(d.pct)];
   return list[number(d.day) % list.length][at].replace("{0}", amount);
+}
+export function weekJoke(w, amount) {
+  const list = WEEKS[(w.pct ?? 0) < -5 ? "rough" : weekMood(w.pct)];
+  return list[Math.floor(number(w.week) / 7) % list.length][at].replace("{0}", amount);
 }
 export function quote(day) {
   const [texts, by, source, first] = QUOTES[number(day) % QUOTES.length], original = first ?? texts[1];

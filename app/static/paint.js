@@ -21,6 +21,33 @@ export function paintDay(cv,mood){
   for(let i=0;i<24;i++){const X=r()*W,Y=H*(.52+r()*.44),u=W*(.03+(Y/H-.45)*.11);for(let k=0;k<5;k++)dab(X+(r()-.5)*u*.5,Y+(r()-.5)*u*.12,u,u*.24,[128+r()*24,34,40+r()*14],.8,0);if(i%2){for(let k=0;k<5;k++)dab(X+(k-2)*u*.13,Y-u*.2,u*.09,u*.22,[336,62,82],.95,(k-2)*.35)}}}
 }
 
+/** Bild der Woche: eine Pappel je Handelstag am Fluss. trees: {x, tall, pct}, x und bank als Anteil des Bildes, tall von 0 bis 1. top ist die Höhe der höchsten Krone. */
+export function paintWeek(cv, mood, trees, bank, top) {
+  const W = cv.width, H = cv.height, x = cv.getContext("2d"), u = Math.min(W / 780, 1.3); let s = 29; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
+  const pick = a => a[Math.floor(r() * a.length)], ground = bank * H;
+  const dab = (X, Y, w, h, c, a, turn) => { x.save(); x.translate(X, Y); x.rotate(turn || 0); x.globalAlpha = a; x.fillStyle = `hsl(${c[0] + r() * 14 - 7} ${c[1]}% ${c[2] + r() * 12 - 6}%)`; x.beginPath(); x.ellipse(0, 0, w, h, 0, 0, 7); x.fill(); x.restore(); };
+  const { sky, low, water } = { up: { sky: [[206, 52, 58], [214, 46, 66], [196, 44, 70]], low: [[34, 84, 74], [18, 76, 74], [340, 48, 78]], water: [[200, 46, 36], [190, 42, 42], [210, 44, 32], [28, 60, 58]] },
+    down: { sky: [[224, 24, 34], [236, 22, 42], [214, 24, 48]], low: [[250, 18, 54], [220, 20, 58], [280, 16, 52]], water: [[216, 34, 22], [226, 28, 28], [204, 30, 32]] },
+    flat: { sky: [[188, 26, 62], [204, 28, 68], [172, 22, 66]], low: [[44, 40, 76], [320, 22, 76], [180, 22, 72]], water: [[176, 34, 32], [190, 32, 36], [160, 28, 38]] } }[mood];
+  const fill = (c, y, h) => { x.globalAlpha = 1; x.fillStyle = `hsl(${c[0]} ${c[1]}% ${c[2]}%)`; x.fillRect(0, y, W, h); };
+  fill(sky[0], 0, ground); fill(water[0], ground, H - ground);
+  const many = Math.min(2, W / 780);
+  for (let i = 0; i < 1000 * many; i++) { const y = r() * ground, k = y / ground; dab(r() * W, y, u * (16 + r() * 34), u * (5 + r() * 6), pick(k > .35 + r() * .5 ? low : sky), .5, (r() - .5) * .5 - (mood === "down" ? .4 : 0)); }
+  for (let i = 0; i < 1100 * many; i++) { const k = r(); dab(r() * W, ground + k * (H - ground), u * (12 + r() * 34), u * (2.5 + k * 5), pick(water), .55, (r() - .5) * .1); }
+  for (let i = 0; i < 130 * many; i++) { const X = r() * W; dab(X, ground - u * (6 + r() * (16 + 14 * Math.sin(X / W * 8))), u * (12 + r() * 16), u * 9, [mood === "down" ? 214 : 170, 22, mood === "down" ? 28 : 44], .45); }
+  for (const t of trees) {
+    const good = t.pct > .05, bad = t.pct < -.05, leaves = good ? [[44, 82, 56], [62, 58, 48], [32, 84, 58], [96, 40, 40]] : bad ? [[222, 28, 34], [250, 22, 42], [204, 28, 40], [280, 18, 38]] : [[130, 24, 42], [96, 24, 48], [160, 22, 44]];
+    const X = t.x * W, tall = (ground - top * H) * (.16 + .84 * t.tall), wide = Math.min(u * 27, W / trees.length * .17), sway = k => Math.sin(k * 5 + t.x * 9) * u * 3;
+    x.globalAlpha = .9; x.strokeStyle = "#2a2430"; x.lineWidth = u * 4; x.lineCap = "round"; x.beginPath(); x.moveTo(X, ground); x.lineTo(X + sway(.5), ground - tall * .5); x.stroke();
+    for (let i = 0; i < 90 + tall / u * .55; i++) {
+      const k = .1 + r() * .9, w = wide * Math.sin(Math.PI * Math.min(1, (1.04 - k) * .78 + .1)) * (.45 + .55 * Math.min(1, k * 4)), side = r() * 2 - 1, c = pick(leaves);
+      dab(X + sway(k) + side * w, ground - k * tall, u * (3 + r() * 4), u * (6 + r() * 6), [c[0], c[1], c[2] + side * 9], .82, side * .5);
+      if (i % 2) dab(X + sway(k) + side * w * 1.15, ground + u * 8 + k * Math.min(tall * .7, H - ground), u * (8 + r() * 9), u * 2.6, [c[0], c[1] * .8, c[2] * .82], .42 * (1.1 - k * .6));
+    }
+  }
+  for (let i = 0; i < 200 * many; i++) dab(r() * W, ground + (r() - .35) * u * 11, u * (8 + r() * 14), u * 4, mood === "down" ? [170, 22, 22 + r() * 10] : [96, 38, 28 + r() * 16], .8, (r() - .5) * .3);
+}
+
 /** Meer für die Regatta. */
 export function paintSea(cv) {
   const W = cv.width, H = cv.height, x = cv.getContext("2d"); let s = 13; const r = () => (s = s * 16807 % 2147483647) / 2147483647;

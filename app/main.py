@@ -719,6 +719,11 @@ def day_view(date: date | None = None, _=Depends(auth.require)):
     return review.day(date.isoformat() if date else None)
 
 
+@app.get("/api/week")
+def week_view(date: date | None = None, _=Depends(auth.require)):
+    return review.week(date.isoformat() if date else None)
+
+
 @app.get("/api/calendar")
 def calendar_view(_=Depends(auth.require)):
     return dates.calendar()
