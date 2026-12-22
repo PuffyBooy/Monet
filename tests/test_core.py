@@ -44,12 +44,19 @@ def test_tr_csv_builds_holdings_cash_and_average_cost():
 def test_own_list_for_any_other_broker():
     text = ("Datum;ISIN;Name;Art;Stück;Kurs;Konto\r\n02.01.2026;IE00B4L5Y983;MSCI World;ETF;1.000,5;100,00;Flatex\r\n"
             "03.02.2026;IE00B4L5Y983;MSCI World;ETF;-500,5;120,00;Flatex\r\n2026-03-01;US0378331005;Apple;Aktie;2;150;ING\r\n;;;;;;\r\n")
-    assert importer.run(text.encode()).startswith("3 Käufe und Verkäufe in 2 Depots")
+    assert importer.run(text.encode()).startswith("3 Käufe und Verkäufe übernommen. Depots: 2.")
     importer.run(text.encode("cp1252"))
     rows = {r["isin"]: (r["account"], r["qty"], r["cost"]) for r in db.q("SELECT * FROM positions")}
     assert rows == {"IE00B4L5Y983": ("liste-flatex", 500, pytest.approx(100)), "US0378331005": ("liste-ing", 2, 150)}
     with pytest.raises(importer.ImportFailed, match="Zeile 2"):
         importer.run("Datum;ISIN;Stück;Kurs\n1.1.26;X;1;1".encode())
+
+
+def test_own_list_in_english():
+    importer.run(b"Date,ISIN,Name,Type,Shares,Price,Account\n2026-01-02,IE00B4L5Y983,MSCI World,ETF,10,105.20,Broker\n")
+    importer.run('Date;ISIN;Shares;Price\n2026-01-02;US0378331005;2;"1,150.50"\n'.encode())
+    rows = {r["isin"]: (r["qty"], r["cost"]) for r in db.q("SELECT * FROM positions")}
+    assert rows == {"IE00B4L5Y983": (10, 105.2), "US0378331005": (2, 1150.5)}
 
 
 @pytest.mark.parametrize("raw", [b"hallo", b"{}", b'{"instruments": 3}', b"WP-Identifikation;\r\n", HEAD.encode()])
@@ -109,8 +116,18 @@ def test_history_is_rebuilt_from_trades():
     db.q("INSERT INTO closes VALUES('US0378331005',?,150)", d[2])
     pts = {p["t"]: p for p in engine.history("1M")}
     assert pts[d[0]]["value"] == 1000
-    assert pts[d[1]] == {"t": d[1], "value": 1000, "invested": 1000}
+    assert pts[d[1]] == {"t": d[1], "value": 1000, "invested": 1000, "bought": 200}
     assert pts[d[2]] == {"t": d[2], "value": 1100, "invested": 1000}
+
+
+def test_spark_ends_with_the_current_price():
+    importer.run(DADAT)
+    isin = db.one("SELECT isin FROM positions LIMIT 1")["isin"]
+    for n in range(1, 200):
+        db.q("INSERT INTO closes VALUES(?,?,?)", isin, (date.today() - timedelta(days=n)).isoformat(), 100 + n)
+    db.q("INSERT INTO prices VALUES(?,?,?,?,?) ON CONFLICT(isin) DO UPDATE SET price=excluded.price", isin, 99, 98, int(time.time()), "tr")
+    spark = next(p for p in engine.portfolio()["positions"] if p["isin"] == isin)["spark"]
+    assert spark[-1] == 99 and spark[0] > 250 and 30 <= len(spark) <= 80
 
 
 def test_yahoo_chart_prev_close_and_currency(monkeypatch):
@@ -191,8 +208,8 @@ def test_example_file_can_be_imported():
     import sys
     from pathlib import Path
     sys.path.insert(0, str(Path(__file__).parents[1] / "tools"))
-    import beispiel
+    import example
     today = date.today()
-    importer.run(json.dumps(beispiel.build(today)).encode())
+    importer.run(json.dumps(example.build(today)).encode())
     assert len(db.q("SELECT * FROM positions")) == 6 and len(db.q("SELECT * FROM tx")) > 100
     assert [a["name"] for a in engine.portfolio()["wallet"]] == ["Beispielkonto"]

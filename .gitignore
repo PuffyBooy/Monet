@@ -7,7 +7,7 @@ deploy/app.key
 deploy/backup/
 *.db
 *.sqlite*
-# Eigene Daten gehören nie ins Repo.
+# Eigene Daten gehören nie ins Repo. Never commit personal data.
 startbestand*.json
-beispiel.json
+example*.json
 *.csv

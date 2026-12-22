@@ -1,20 +1,16 @@
-"""Logos der Wertpapiere. Der Server holt sie einmal bei Trade Republic, der Browser lädt nichts von fremden Adressen."""
+"""Markenfarben der Wertpapiere. Der Server liest sie einmal aus dem Logo bei Trade Republic, gespeichert wird nur die Farbe."""
 import logging
 import re
 import time
 
 from curl_cffi import requests
 
-from . import config, db
+from . import db
 
 log = logging.getLogger("logos")
 URL = "https://assets.traderepublic.com/img/logos/{}/v2/dark.min.svg"
 ISIN = re.compile(r"[A-Z]{2}[A-Z0-9]{9}[0-9]")
 RETRY_SECONDS = 7 * 86400
-
-
-def path(isin: str):
-    return config.DATA_DIR / "logos" / f"{isin}.svg"
 
 
 def color(svg: str) -> str | None:
@@ -29,7 +25,7 @@ def color(svg: str) -> str | None:
 
 
 def known() -> dict[str, str | None]:
-    """ISIN -> Farbe aller Logos, die schon am Server liegen."""
+    """ISIN -> Farbe aller Logos, die schon gelesen sind."""
     return {i: x["color"] for i, x in db.get("logos", {}).items() if x["ok"]}
 
 
@@ -47,8 +43,5 @@ def refresh() -> None:
         except requests.RequestsError:
             log.warning("Logo gerade nicht erreichbar.")
             return
-        if svg:
-            path(isin).parent.mkdir(exist_ok=True)
-            path(isin).write_text(svg)
         logos[isin] = {"ok": bool(svg), "color": color(svg) if svg else None, "ts": now}
         db.put("logos", logos)

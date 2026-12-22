@@ -2,6 +2,9 @@
 
 Löscht Passkeys, Code und Sitzungen. Danach richtet man die Anmeldung mit dem Einrichtungscode neu ein.
 Die Vermögensdaten bleiben erhalten, die Verbindung zu Trade Republic wird getrennt.
+
+Emergency reset on the server. Deletes passkeys, code and sessions, then you set up the sign-in again with the setup code.
+Your financial data stays, the connection to Trade Republic is removed.
 """
 import sys
 
@@ -16,4 +19,4 @@ with db.tx():
     for key in ("ready", "totp", "totp_last", "tr_session"):
         db.delete(key)
     db.q("UPDATE accounts SET status='file', message=NULL WHERE id='tr'")
-print("Anmeldung zurückgesetzt.")
+print("Anmeldung zurückgesetzt. Sign-in reset.")

@@ -17,8 +17,16 @@ class ImportFailed(ValueError):
     pass
 
 
+# Englische Spaltennamen der eigenen Liste.
+COLUMNS = {"date": "datum", "type": "art", "shares": "stück", "price": "kurs", "account": "konto"}
+
+
 def _de(value: str) -> float:
     return float(value.strip().replace(".", "").replace(",", "."))
+
+
+def _en(value: str) -> float:
+    return float(value.strip().replace(",", ""))
 
 
 def _f(value) -> float:
@@ -57,7 +65,8 @@ def run(raw: bytes) -> str:
         return _dadat(text)
     if '"transaction_id"' in text[:600] or "transaction_id" in text[:600]:
         return _tr_csv(text)
-    if {"isin", "datum", "kurs"} <= {c.strip().lower() for c in re.split("[;,]", text.split("\n", 1)[0])}:
+    head = {COLUMNS.get(c.strip().lower(), c.strip().lower()) for c in re.split("[;,]", text.split("\n", 1)[0])}
+    if {"isin", "datum", "kurs"} <= head:
         return _list(text)
     raise ImportFailed("Diese Datei kenne ich nicht. Es gehen der DADAT-Depotbestand, der Trade-Republic-Export, "
                        "die Startdatei und eine Liste mit Datum, ISIN, Name, Stück, Kurs und Konto.")
@@ -66,9 +75,11 @@ def run(raw: bytes) -> str:
 def _list(text: str) -> str:
     """Eigene Liste für jedes andere Depot: je Zeile ein Kauf, ein Verkauf hat eine negative Stückzahl."""
     sep, accounts, meta = ";" if ";" in text.split("\n", 1)[0] else ",", defaultdict(list), {}
-    number = _de if sep == ";" else float
+    english = "date" in text.split("\n", 1)[0].lower()
+    number = _en if english or sep == "," else _de
     for n, raw in enumerate(csv.DictReader(io.StringIO(text), delimiter=sep), 2):
         row = {(k or "").strip().lower(): (v or "").strip() for k, v in raw.items() if isinstance(v, str)}
+        row = {COLUMNS.get(k, k): v for k, v in row.items()}
         if not any(row.values()):
             continue
         try:
@@ -80,7 +91,7 @@ def _list(text: str) -> str:
         except (KeyError, ValueError):
             raise ImportFailed(f"Zeile {n} ist nicht lesbar. Nötig sind Datum, ISIN, Stück und Kurs in Euro.") from None
         accounts[account].append((day, isin, qty, price))
-        kind = {"etf": "etf", "fonds": "etf", "krypto": "crypto", "anleihe": "bond"}.get(row.get("art", "").lower(), "stock")
+        kind = {"etf": "etf", "fonds": "etf", "fund": "etf", "krypto": "crypto", "crypto": "crypto", "anleihe": "bond", "bond": "bond"}.get(row.get("art", "").lower(), "stock")
         meta[isin] = (row.get("name") or isin, kind)
     if not accounts:
         raise ImportFailed("Die Liste ist leer.")
@@ -93,7 +104,7 @@ def _list(text: str) -> str:
             _history(aid, trades, {})
             replace_positions(aid, holdings(trades))
             db.q("UPDATE accounts SET as_of=? WHERE id=?", int(datetime.now().timestamp()), aid)
-    return f"{sum(map(len, accounts.values()))} Käufe und Verkäufe in {len(accounts)} {'Depot' if len(accounts) == 1 else 'Depots'} übernommen."
+    return f"{sum(map(len, accounts.values()))} Käufe und Verkäufe übernommen. Depots: {len(accounts)}."
 
 
 def _dadat(text: str) -> str:

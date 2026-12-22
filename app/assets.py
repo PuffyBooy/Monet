@@ -36,25 +36,20 @@ def timeline():
 def listing() -> list[dict]:
     today, out = quotes.vienna_day(), []
     for a in db.q("SELECT * FROM assets ORDER BY name"):
-        value = _at(_series(a["id"]), today)
+        series = _series(a["id"])
+        value = _at(series, today)
         last = db.one("SELECT day, source FROM asset_values WHERE asset=? ORDER BY day DESC LIMIT 1", a["id"])
         out.append({"id": a["id"], "name": a["name"], "category": a["category"], "details": a["details"],
                     "bought": a["bought"], "price": a["price"], "value": value, "gain": value - a["price"],
                     "gain_pct": (value / a["price"] - 1) * 100 if a["price"] else None,
-                    "source": last["source"], "valued": last["day"]})
+                    "source": last["source"], "valued": last["day"],
+                    "estimate": json.loads(a["estimate"]) if a["estimate"] else None,
+                    "series": [{"t": d, "value": v} for d, v in series if d < today] + [{"t": today, "value": value}]})
     return sorted(out, key=lambda a: -a["value"])
 
 
 def detail(asset_id: int) -> dict | None:
-    asset = next((a for a in listing() if a["id"] == asset_id), None)
-    if asset:
-        row = db.one("SELECT estimate FROM assets WHERE id=?", asset_id)
-        asset["estimate"] = json.loads(row["estimate"]) if row["estimate"] else None
-        asset["series"] = [{"t": d, "value": v} for d, v in _series(asset_id)]
-        today = quotes.vienna_day()
-        if asset["series"][-1]["t"] < today:
-            asset["series"].append({"t": today, "value": asset["value"]})
-    return asset
+    return next((a for a in listing() if a["id"] == asset_id), None)
 
 
 def save(asset_id: int | None, name: str, category: str, details: str, bought: str, price: float) -> int:

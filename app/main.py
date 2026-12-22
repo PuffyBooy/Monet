@@ -5,13 +5,14 @@ import logging
 import re
 from datetime import date
 from pathlib import Path
+from typing import Literal
 
 from fastapi import Depends, FastAPI, File, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import assets, auth, bank, config, dates, db, engine, goals, logos, importer, quotes, review, spending, traderepublic, valuation, xray
+from . import assets, auth, bank, config, dates, db, engine, goals, logos, importer, quotes, review, spending, texts, traderepublic, valuation, xray
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 log = logging.getLogger("app")
@@ -60,13 +61,12 @@ async def guard(request: Request, call_next):
     else:
         response = await call_next(request)
     h = response.headers
-    # Ein Logo kommt von außen und darf auch direkt geöffnet nichts ausführen.
-    h["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox" if request.url.path.startswith("/api/logo/") else CSP
+    h["Content-Security-Policy"] = CSP
     h["X-Content-Type-Options"] = "nosniff"
     h["Referrer-Policy"] = "no-referrer"
     h["X-Robots-Tag"] = "noindex, nofollow"
     h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
-    h["Cache-Control"] = "private, max-age=604800" if request.url.path.startswith("/api/logo/") and response.status_code == 200 else "no-store" if request.url.path.startswith("/api/") else "no-cache"
+    h["Cache-Control"] = "no-store" if request.url.path.startswith("/api/") else "no-cache"
     return response
 
 
@@ -147,6 +147,10 @@ class Switch(BaseModel):
     on: bool
 
 
+class Language(BaseModel):
+    lang: Literal[*texts.LANGUAGES]
+
+
 class Value(BaseModel):
     value: float = Field(ge=0, lt=1e8)
 
@@ -155,7 +159,13 @@ class Value(BaseModel):
 
 @app.get("/api/state")
 def state(request: Request):
-    return {"setup": auth.is_set_up(), "authed": auth.session(request) is not None}
+    return {"setup": auth.is_set_up(), "authed": auth.session(request) is not None, "lang": db.get("language")}
+
+
+@app.put("/api/language")
+def set_language(body: Language, _=Depends(auth.require)):
+    db.put("language", body.lang)
+    return {"ok": True}
 
 
 @app.post("/api/setup/begin")
@@ -280,13 +290,6 @@ def import_file(file: UploadFile = File(), _=Depends(auth.require)):
     dates.refresh()
     xray.refresh()
     return {"message": message}
-
-
-@app.get("/api/logo/{isin}")
-def logo(isin: str, _=Depends(auth.require)):
-    if isin not in logos.known():
-        raise HTTPException(404, "Kein Logo vorhanden.")
-    return FileResponse(logos.path(isin), media_type="image/svg+xml")
 
 
 # --- Rückblicke, Kalender, Sparziele ------------------------------------------------

@@ -171,6 +171,16 @@ def value_now() -> dict:
     }
 
 
+def _spark(isin: str, price: float | None, points: int = 40) -> list[float]:
+    """Kursverlauf eines Jahres in wenigen Punkten, für die kleinen Kurven in der Liste."""
+    start = quotes.vienna_day(time.time() - 365 * 86400)
+    closes = [r["close"] for r in db.q("SELECT close FROM closes WHERE isin=? AND day>=? ORDER BY day", isin, start)]
+    if price is not None:
+        closes.append(price)
+    step = max(1, len(closes) // points)
+    return [round(c, 4) for c in closes[::-1][::step][::-1]]
+
+
 def portfolio() -> dict:
     today = quotes.vienna_day()
     accounts = [dict(r) for r in db.q("SELECT * FROM accounts WHERE kind='broker' ORDER BY name DESC")]
@@ -203,6 +213,7 @@ def portfolio() -> dict:
         p["gain_pct"] = p["gain"] / p["cost"] * 100 if p["gain"] is not None and p["cost"] else None
         p["buy_price"] = p["cost"] / p["qty"] if p["cost"] is not None and p["qty"] else None
         p["share"] = p["value"] / total if total else 0
+        p["spark"] = _spark(p["isin"], p["price"])
     known = [p for p in positions if p["gain"] is not None]
     wallet = spending.wallet()
     wallet_total = sum(a["value"] for a in wallet)
@@ -286,6 +297,11 @@ def history(span: str, everything: bool = True) -> list[dict]:
                "value": round(s["value"], 2), "invested": round(s["invested"], 2)} for s in recent]
     if span != "1T":
         points = [p for p in _past(first_day) if p["t"] >= start] + points
+    # Käufe hängen am ersten Punkt ihres Tages.
+    bought = {r["day"]: r["paid"] for r in db.q("SELECT day, SUM(qty*price) paid FROM trades WHERE qty>0 GROUP BY day")}
+    for p in points:
+        if paid := bought.pop(p["t"][:10], None):
+            p["bought"] = round(paid, 2)
     if everything:
         at, everyday = assets.timeline(), spending.timeline()
         for p in points:
