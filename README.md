@@ -35,6 +35,7 @@ Investments, bank accounts, spending, savings goals and belongings in one web ap
 - **Belongings**: motorbike, watch or electronics with their estimated value and depreciation.
 - **Several users**: invite your family, everyone with their own sign-in and separate, encrypted data.
 - **Claude connector**: ask Claude or another AI app about your finances, or let it make entries for you.
+- **Plugins**: colour themes, imports for more brokers, shop categories and extra figures, installed with one click.
 - **Monthly recap**: a short summary of your month, written by AI if you want.
 
 The app runs in the browser and can be added to the home screen on iPhone and Android like a native app. The interface comes in English and German. It follows your browser and can be changed in the settings. Light and dark follow your device.
@@ -47,6 +48,7 @@ The app runs in the browser and can be added to the home screen on iPhone and An
 | Accounts at many European banks | [Enable Banking](https://enablebanking.com), needs your own registration there | every 6 hours and on opening |
 | DADAT | Export of your holdings | prices automatic, holdings after a new export |
 | Any other broker | [List of your purchases](#your-own-list) as CSV | prices automatic, purchases after a new import |
+| Scalable Capital | CSV export of your transactions, with a [plugin](#plugins) | prices automatic, purchases after a new import |
 | Belongings and cash | Entered in the app | AI estimate if you want |
 
 All amounts are in euros.
@@ -116,6 +118,7 @@ What leaves your server:
 |---|---|
 | Trade Republic, Enable Banking | the sign-in to your own accounts |
 | Yahoo Finance, iShares, brand colours from Trade Republic | requests about securities, without quantities |
+| GitHub | only when you open the plugins page or load a plugin by link, without any of your data |
 | Claude, only with your own key | Categories: merchant names only. Belongings: only the details of the item. Monthly recap: totals per category, largest merchants, portfolio figures and savings goals, without people's names, account numbers or payment references. Can be turned off. |
 
 An app connected through the connector gets what it asks for, and passes it on to its own provider. See [Claude and other AI apps](#claude-and-other-ai-apps).
@@ -143,6 +146,16 @@ For Claude Code: `claude mcp add --transport http monet https://your-domain/mcp`
 Every user connects their own apps, and an app only reaches the data of the user who connected it. It never sees your passkey, one-time code or passwords. You can disconnect it at any time in the settings. With the encryption setting "Only when signed in", a connected app holds its own key and can open your data while you are away. Changing that setting disconnects all apps.
 
 Monet has to be reachable from the internet for Claude on the web and on the phone.
+
+## Plugins
+
+Under **Settings → Plugins** you add extras with one click: colour themes, imports for more brokers, shops with their category and tiles for the overview. Every user picks their own.
+
+Plugins are plain data files without code. The list comes from the [plugins folder](plugins) of this repository, where each one is checked before it is added. You can also load your own as a file or by a link to GitHub. How to build and share one is explained in the [plugin guide](plugins/README.md).
+
+The Scalable Capital import follows an example posted by a user, not official documentation. Please compare the result with your portfolio.
+
+To use a list from a different public repository, set `PLUGINS_REPO=name/repository` in `deploy/.env`.
 
 ## Operation
 

@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "id": "scalable-capital",
+  "version": "1.0",
+  "author": "Monet",
+  "name": {
+    "de": "Scalable Capital",
+    "en": "Scalable Capital"
+  },
+  "about": {
+    "de": "Liest den CSV-Export der Transaktionen. Immer den ganzen Zeitraum exportieren, weil ein neuer Import den alten ersetzt.",
+    "en": "Reads the CSV export of your transactions. Always export the full period, because a new import replaces the old one."
+  },
+  "imports": [
+    {
+      "account": "Scalable Capital",
+      "header": [
+        "date",
+        "status",
+        "description",
+        "assetType",
+        "type",
+        "isin",
+        "shares",
+        "price",
+        "currency"
+      ],
+      "delimiter": ";",
+      "decimal": ",",
+      "date": "YYYY-MM-DD",
+      "columns": {
+        "day": "date",
+        "isin": "isin",
+        "shares": "shares",
+        "price": "price",
+        "name": "description",
+        "type": "type"
+      },
+      "buy": [
+        "Buy",
+        "Savings plan"
+      ],
+      "sell": [
+        "Sell"
+      ],
+      "only": {
+        "status": [
+          "Executed"
+        ],
+        "currency": [
+          "EUR"
+        ]
+      }
+    }
+  ]
+}

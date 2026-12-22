@@ -1,6 +1,8 @@
 """Mehrere Nutzer: Einladung, Anmeldung, getrennte Daten, Verschlüsselung."""
+import json
 import sqlite3
 import time
+from pathlib import Path
 from types import SimpleNamespace
 
 import pyotp
@@ -282,3 +284,12 @@ def test_old_installation_is_taken_over(tmp_path):
     with db.as_user(db.OWNER):
         assert db.get("language") == "en" and db.get("budgets") == {"food": 350} and db.get("totp") is None and db.get("welcome")
     assert b"SQLite format" not in _bytes(tmp_path)
+
+
+def test_everyone_picks_their_own_plugins(two):
+    anna, ben = two
+    anna("POST", "/plugins", json.loads((Path(__file__).parent.parent / "plugins" / "sunrise.json").read_text("utf-8")))
+    assert anna("GET", "/plugins")["theme"] == "sunrise" and anna("GET", "/plugins/extras")["theme"]
+    assert ben("GET", "/plugins")["installed"] == [] and ben("GET", "/plugins/extras") == {"theme": None, "tiles": []}
+    anna("DELETE", "/plugins/sunrise")
+    assert anna("GET", "/plugins")["installed"] == []

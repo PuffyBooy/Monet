@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "id": "rainy-day",
+  "version": "1.0",
+  "author": "Monet",
+  "name": {
+    "de": "Notgroschen",
+    "en": "Rainy day fund"
+  },
+  "about": {
+    "de": "Zeigt, wie viele Monate deine Konten und dein Bargeld bei deinen üblichen Ausgaben reichen.",
+    "en": "Shows how many months your accounts and cash would last at your usual spending."
+  },
+  "tiles": [
+    {
+      "title": {
+        "de": "Notgroschen reicht",
+        "en": "Rainy day fund lasts"
+      },
+      "value": "bank_and_cash",
+      "divide": "average_spending",
+      "show": "months"
+    },
+    {
+      "title": {
+        "de": "Fixkosten im Monat",
+        "en": "Fixed costs per month"
+      },
+      "value": "fixed_costs"
+    }
+  ]
+}

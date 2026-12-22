@@ -3,6 +3,7 @@ import { api, passkeyCreate, h, day, clock, toast, store } from "./util.js";
 import { form, gate, codeField, recovery, strong } from "./auth.js";
 import { seg } from "./ui.js";
 import { appsCard } from "./apps.js";
+import { pluginsCard } from "./plugins.js";
 const dialog = document.getElementById("dialog");
 const act = fn => async () => { try { await fn(); } catch (e) { toast(e.message); } };
 
@@ -52,7 +53,7 @@ function brokerCard(tr, again, ctx) {
 
 const bankCard = (bank, again, ctx) => card(say("Girokonten"), ...bankSetup(bank, again, ctx));
 
-const fileCard = (again, ctx) => card(say("Bestand aus Datei"), h("p.muted", {}, say("Trade-Republic-Export, DADAT-Depotbestand, Startdatei oder für jedes andere Depot eine eigene Liste deiner Käufe. Aus dem Trade-Republic-Export kommen auch deine Umsätze.")),
+const fileCard = (again, ctx) => card(say("Bestand aus Datei"), h("p.muted", {}, say("Trade-Republic-Export, DADAT-Depotbestand, Startdatei oder für jedes andere Depot eine eigene Liste deiner Käufe. Für manche Depots gibt es auch ein Plugin. Aus dem Trade-Republic-Export kommen auch deine Umsätze.")),
   form([h("input", { type: "file", name: "file", accept: ".csv,.json", "aria-label": say("Datei"), required: true })], say("Importieren"), async fd => {
     const r = await api("/import", fd); await ctx.load(); await again(); toast(message(r.message)); }));
 
@@ -136,7 +137,7 @@ export async function openSettings(ctx) {
   const [keys, ai, bank, privacy, people, apps] = await Promise.all([api("/passkeys"), api("/ai"), api("/bank"), api("/privacy"), api("/users"), api("/apps")]);
   const again = () => openSettings(ctx), tr = ctx.data().accounts.find(a => a.id === "tr");
   dialog.replaceChildren(h("div.sheet", {}, h("header.bar", {}, h("h1", {}, say("Einstellungen")), h("button.done", { onclick: () => dialog.close() }, say("Fertig"))),
-    brokerCard(tr, again, ctx), bankCard(bank, again, ctx), fileCard(again, ctx), aiCard(ai, again), appsCard(apps, card, sure, again),
+    brokerCard(tr, again, ctx), bankCard(bank, again, ctx), fileCard(again, ctx), aiCard(ai, again), appsCard(apps, card, sure, again), pluginsCard(card, ctx.plugins),
     people.owner ? peopleCard(people, again) : null,
     privacyCard(privacy.strict, again),
     card(say("Sprache"), seg(say("Sprache"), LANGS, lang, choose), ai.ready ? h("p.small.muted", {}, say("Neue KI-Texte schreibt Claude ab jetzt in dieser Sprache.")) : null),

@@ -9,6 +9,8 @@ import { dayCard, loadReview } from "./review.js";
 import { goalsCard, calendarCard, loadPlan } from "./plan.js";
 import { form, gate, showLogin, showSetup } from "./auth.js";
 import { consent } from "./apps.js";
+import { loadExtras, openPlugins, tilesCard } from "./plugins.js";
+import { useTheme } from "./theme.js";
 import { openSettings, welcome } from "./settings.js";
 
 const app = document.getElementById("app"), dialog = document.getElementById("dialog");
@@ -79,7 +81,7 @@ function home() {
       h("div.stats", {}, tile(say("Heute"), brief(data.day, true), pct(data.day_pct, true, 2), data.day), tile(say("Seit Kauf"), brief(data.gain, true), data.gain_pct == null ? "" : pct(data.gain_pct), data.gain),
         tile(say("Investiert"), brief(data.cost)), tile("Cash", brief(data.cash), data.total ? pct(data.cash / data.total * 100, false) : ""))),
     h("div.columns", {}, h("div.main", {}, card(say("Größte Positionen"), more(say("Alle"), () => go("list")), h("ul.rows", {}, ...data.positions.slice(0, 5).map(positionRow))), dayCard()),
-    h("div.side", {}, goalsCard(load), dailyCard(() => go("daily")),
+    h("div.side", {}, tilesCard(), goalsCard(load), dailyCard(() => go("daily")),
       card(say("Verteilung"), more(say("Analyse"), () => go("split")), strip(k), h("ul.shares", {}, ...k.map(i => h("li", {}, shareRow(i, money(i.value), pct(i.share * 100, false)))))),
       data.assets.length ? card(say("Sachwerte"), more(say("Alle"), () => go("things")), h("ul.rows", {}, ...data.assets.slice(0, 3).map(thingRow))) : null)),
     () => { lineChart(chart, points, { second: "invested", span: ui.span, wide: true, draw, scrub: show }); if (draw && !counted) { counted = true; count(sum, now); } }];
@@ -229,15 +231,15 @@ function render() {
 }
 const history_ = () => api(`/history?span=${ui.span}&scope=${ui.scope}`);
 async function reload() { points = await history_(); ui.fresh = true; render(); }
-async function load() { [data, points, xray] = await Promise.all([api("/portfolio"), history_(), api("/xray"), loadDaily(), loadReview(), loadPlan()]); setLogos(data.logos); paint(); render(); }
+async function load() { [data, points, xray] = await Promise.all([api("/portfolio"), history_(), api("/xray"), loadDaily(), loadReview(), loadPlan(), loadExtras()]); setLogos(data.logos); paint(); render(); }
 async function refresh(quiet) {
   if (busy) return;
   busy = true; document.getElementById("refresh")?.classList.add("spin");
   try { await api("/refresh", {}); await load(); } catch (e) { if (!quiet) toast(e.message); } finally { busy = false; document.getElementById("refresh")?.classList.remove("spin"); }
 }
 // Neu laden, damit nichts von diesem Nutzer im Speicher bleibt.
-const logout = () => { store("welcome", ""); location.replace("/"); };
-const settings = () => openSettings({ data: () => data, load, refresh, logout }).catch(e => toast(e.message));
+const logout = () => { store("welcome", ""); useTheme(null); location.replace("/"); };
+const settings = () => openSettings({ data: () => data, load, refresh, logout, plugins: () => openPlugins({ load, back: settings }).catch(e => toast(e.message)) }).catch(e => toast(e.message));
 async function start() {
   const s = await api("/state");
   if (adopt(s.lang)) return;

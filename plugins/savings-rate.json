@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "id": "savings-rate",
+  "version": "1.0",
+  "author": "Monet",
+  "name": {
+    "de": "Sparquote",
+    "en": "Savings rate"
+  },
+  "about": {
+    "de": "Welcher Teil deiner Einnahmen im letzten vollen Monat übrig geblieben ist.",
+    "en": "The part of your income that was left over in the last full month."
+  },
+  "tiles": [
+    {
+      "title": {
+        "de": "Sparquote letzter Monat",
+        "en": "Savings rate last month"
+      },
+      "value": "income_last_month",
+      "minus": "spent_last_month",
+      "times": 100,
+      "divide": "income_last_month",
+      "show": "percent"
+    },
+    {
+      "title": {
+        "de": "Größte Position",
+        "en": "Largest position"
+      },
+      "value": "largest_position",
+      "times": 100,
+      "divide": "investments",
+      "show": "percent"
+    }
+  ]
+}

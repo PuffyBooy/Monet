@@ -35,6 +35,7 @@ Depot, Girokonten, Ausgaben, Sparziele und Sachwerte in einer Web-App, die sich 
 - **Sachwerte**: Motorrad, Uhr oder Technik mit geschätztem Wert und Wertverlust.
 - **Mehrere Nutzer**: Lade deine Familie ein, jeder mit eigenem Login und getrennten, verschlüsselten Daten.
 - **Connector für Claude**: Frag Claude oder eine andere KI-App nach deinen Finanzen, oder lass dir etwas eintragen.
+- **Plugins**: Farben, Importe für weitere Depots, Händler mit Kategorie und zusätzliche Zahlen, mit einem Klick hinzugefügt.
 - **Monatsrückblick**: eine kurze Zusammenfassung deines Monats, auf Wunsch per KI geschrieben.
 
 Die App läuft im Browser und lässt sich am iPhone und auf Android wie eine App auf den Startbildschirm legen. Die Oberfläche gibt es auf Deutsch und Englisch. Sie richtet sich nach dem Browser und lässt sich in den Einstellungen umstellen. Hell und Dunkel folgen deinem Gerät.
@@ -47,6 +48,7 @@ Die App läuft im Browser und lässt sich am iPhone und auf Android wie eine App
 | Girokonten bei vielen europäischen Banken | [Enable Banking](https://enablebanking.com), eigene Anmeldung dort nötig | alle 6 Stunden und beim Öffnen |
 | DADAT | Export des Depotbestands | Kurse automatisch, Bestand nach neuem Export |
 | Jedes andere Depot | [Liste deiner Käufe](#eigene-liste) als CSV | Kurse automatisch, Käufe nach neuem Import |
+| Scalable Capital | CSV-Export der Transaktionen, mit einem [Plugin](#plugins) | Kurse automatisch, Käufe nach neuem Import |
 | Sachwerte und Bargeld | in der App eintragen | Schätzung auf Wunsch per KI |
 
 ## Installieren
@@ -114,6 +116,7 @@ Was den Server verlässt:
 |---|---|
 | Trade Republic, Enable Banking | die Anmeldung an deinen eigenen Konten |
 | Yahoo Finance, iShares, Markenfarben von Trade Republic | Abfragen zu Wertpapieren, ohne Stückzahlen |
+| GitHub | nur wenn du die Plugin-Seite öffnest oder ein Plugin per Link lädst, ohne Daten von dir |
 | Claude, nur mit eigenem Schlüssel | Kategorien: nur Händlernamen. Sachwerte: nur Angaben zum Gegenstand. Monatsrückblick: Summen je Kategorie, größte Händler, Depotzahlen und Sparziele, ohne Personennamen, Kontonummern und Verwendungszwecke. Abschaltbar. |
 
 Eine App, die du über den Connector verbindest, bekommt, was sie abfragt, und gibt es an ihren eigenen Anbieter weiter. Mehr dazu unter [Claude und andere KI-Apps](#claude-und-andere-ki-apps).
@@ -141,6 +144,16 @@ Für Claude Code: `claude mcp add --transport http monet https://deine-domain/mc
 Jeder Nutzer verbindet seine eigenen Apps, und eine App erreicht nur die Daten des Nutzers, der sie verbunden hat. Passkey, Einmalcode und Passwörter sieht sie nie. Trennen kannst du sie jederzeit in den Einstellungen. Bei der Verschlüsselung „Nur mit Login“ hat eine verbundene App einen eigenen Schlüssel und kann deine Daten auch öffnen, wenn du nicht da bist. Wechselst du diese Einstellung, werden alle Apps getrennt.
 
 Für Claude im Web und am Handy muss Monet aus dem Internet erreichbar sein.
+
+## Plugins
+
+Unter **Einstellungen → Plugins** fügst du mit einem Klick etwas hinzu: Farben, Importe für weitere Depots, Händler mit ihrer Kategorie und Kacheln für die Übersicht. Jeder Nutzer wählt seine eigenen.
+
+Plugins sind reine Datendateien ohne Code. Die Liste kommt aus dem [Ordner plugins](plugins) in diesem Repository, und jedes wird vor der Aufnahme geprüft. Eigene lädst du als Datei oder über einen Link zu GitHub. Wie du eines baust und teilst, steht in der [Anleitung](plugins/README.md).
+
+Der Import für Scalable Capital folgt einem Beispiel aus einem Nutzerforum und keiner offiziellen Beschreibung. Vergleiche das Ergebnis bitte mit deinem Depot.
+
+Für eine Liste aus einem anderen öffentlichen Repository setzt du `PLUGINS_REPO=name/repository` in `deploy/.env`.
 
 ## Betrieb
 

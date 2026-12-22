@@ -7,6 +7,7 @@ services:
       DOMAIN: ${DOMAIN}
       SETUP_CODE: ${SETUP_CODE}
       COUNTRY: ${COUNTRY:-AT}
+      PLUGINS_REPO: ${PLUGINS_REPO:-PuffyBooy/Monet}
       KEY_FILE: /run/secrets/app_key
     secrets: [app_key]
     volumes: ["data:/data"]

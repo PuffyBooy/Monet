@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.routing import Route
 
-from . import actions, assets, auth, bank, config, connector, dates, db, engine, goals, logos, importer, oauth, review, spending, texts, traderepublic, valuation, xray
+from . import actions, assets, auth, bank, config, connector, dates, db, engine, goals, logos, importer, oauth, plugins, review, spending, texts, traderepublic, valuation, xray
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 log = logging.getLogger("app")
@@ -112,6 +112,14 @@ class Invite(BaseModel):
 class Password(BaseModel):
     flow: str = Field(max_length=100)
     password: str = Field(max_length=200)
+
+
+class PluginLink(BaseModel):
+    url: str = Field(max_length=500)
+
+
+class PluginChoice(BaseModel):
+    id: str | None = Field(None, max_length=40)
 
 
 class Privacy(BaseModel):
@@ -489,6 +497,58 @@ def goal_edit(goal_id: int, body: actions.Goal, _=Depends(auth.require)):
 @app.delete("/api/goals/{goal_id}")
 def goal_delete(goal_id: int, _=Depends(auth.require)):
     goals.remove(goal_id)
+    return {"ok": True}
+
+
+# --- Plugins ---------------------------------------------------------------------
+
+def _plugin(action):
+    try:
+        return action()
+    except plugins.Invalid as e:
+        raise HTTPException(400, str(e)) from None
+
+
+@app.get("/api/plugins")
+def plugin_list(_=Depends(auth.require)):
+    return {"installed": plugins.installed(), "theme": db.get("theme"), "repo": config.PLUGINS_REPO}
+
+
+@app.get("/api/plugins/extras")
+def plugin_extras(_=Depends(auth.require)):
+    """Was die Übersicht von den Plugins braucht."""
+    return {"theme": plugins.theme(), "tiles": plugins.tiles()}
+
+
+@app.get("/api/plugins/all")
+def plugin_directory(_=Depends(auth.require)):
+    return _plugin(plugins.listing)
+
+
+@app.post("/api/plugins/check")
+def plugin_check(body: dict, _=Depends(auth.require)):
+    return _plugin(lambda: plugins.check(body))
+
+
+@app.post("/api/plugins/link")
+def plugin_link(body: PluginLink, _=Depends(auth.require)):
+    return _plugin(lambda: plugins.from_link(body.url))
+
+
+@app.post("/api/plugins")
+def plugin_install(body: dict, _=Depends(auth.require)):
+    return _plugin(lambda: plugins.install(body))
+
+
+@app.put("/api/plugins/theme")
+def plugin_theme(body: PluginChoice, _=Depends(auth.require)):
+    plugins.use_theme(body.id)
+    return {"ok": True}
+
+
+@app.delete("/api/plugins/{plugin_id}")
+def plugin_remove(plugin_id: str, _=Depends(auth.require)):
+    plugins.remove(plugin_id)
     return {"ok": True}
 
 

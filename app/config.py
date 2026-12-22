@@ -7,6 +7,8 @@ DOMAIN = os.environ.get("DOMAIN", "localhost")
 ORIGIN = os.environ.get("ORIGIN") or f"https://{DOMAIN}"
 SETUP_CODE = os.environ.get("SETUP_CODE", "")
 KEY_FILE = Path(os.environ.get("KEY_FILE", str(DATA_DIR / "app.key")))
+# Öffentliches GitHub-Repo, dessen Ordner plugins/ das Verzeichnis der Plugins ist.
+PLUGINS_REPO = os.environ.get("PLUGINS_REPO", "PuffyBooy/Monet")
 SYNC_MINUTES = int(os.environ.get("SYNC_MINUTES", "15"))
 # Land für die Bankenliste, die Händlerzuordnung und die Suche nach Vergleichsangeboten.
 COUNTRIES = {"AT": "Österreich", "DE": "Deutschland", "CH": "der Schweiz", "LI": "Liechtenstein", "LU": "Luxemburg"}

@@ -56,8 +56,8 @@ const tz = { timeZone: "Europe/Vienna" };
 export const clock = ts => new Date(ts * 1000).toLocaleTimeString(LOCALE, { ...tz, hour: "2-digit", minute: "2-digit" });
 export const day = ts => new Date(ts * 1000).toLocaleDateString(LOCALE, { ...tz, day: "2-digit", month: "2-digit", year: "numeric" });
 
-let toastTimer;
+const toastBox = document.getElementById("toast"); let toastTimer;
 export function toast(text) {
-  const t = document.getElementById("toast"), host = document.querySelector("dialog[open]") ?? document.body;
+  const t = toastBox, host = document.querySelector("dialog[open]") ?? document.body;
   host.append(t); t.textContent = text; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.textContent = ""; document.body.append(t); }, 5000);
 }

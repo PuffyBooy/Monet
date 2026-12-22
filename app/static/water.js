@@ -2,6 +2,7 @@
 const canvas = document.getElementById("water"), x = canvas.getContext("2d");
 const light = matchMedia("(prefers-color-scheme: light)"), still = matchMedia("(prefers-reduced-motion: reduce)");
 const HUES = [[174, 62], [186, 60], [212, 68], [228, 62], [262, 56], [292, 40]];
+let palette = HUES;
 let dabs = [], calm = 1, last = 0, frame = 0;
 
 function mix() {
@@ -9,7 +10,7 @@ function mix() {
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647, day = light.matches;
   canvas.width = innerWidth < 900 ? 260 : 720; canvas.height = innerWidth < 900 ? 290 : 310;
   dabs = Array.from({ length: 170 }, () => {
-    const y = random(), [hue, sat] = HUES[Math.floor(random() * HUES.length)];
+    const y = random(), [hue, sat] = palette[Math.floor(random() * palette.length)];
     return { x: random() * 1.2 - .1, y, w: canvas.width * (.05 + random() * .13) * (.6 + y), h: 3 + random() * 7 * (.5 + y), alpha: day ? .3 + random() * .4 : .16 + random() * .34,
       color: `hsl(${hue + random() * 14 - 7} ${sat}% ${day ? 74 + random() * 18 : 22 + random() * 34}%)`, phase: random() * 6.3, speed: .12 + random() * .3 };
   });
@@ -31,5 +32,7 @@ export function flow() {
   cancelAnimationFrame(frame); mix(); paint(0);
   if (!still.matches) frame = requestAnimationFrame(loop);
 }
+/** Andere Farbtöne aus einem Plugin, ohne Angabe wieder die üblichen. */
+export function hues(list) { palette = list?.map(hue => [hue, 60]) ?? HUES; if (dabs.length) flow(); }
 export function mood(change) { const next = change < 0 ? .55 : 1; if (next !== calm) { calm = next; if (still.matches) paint(0); } }
 light.addEventListener("change", flow); still.addEventListener("change", flow);

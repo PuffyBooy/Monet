@@ -68,16 +68,29 @@ def title(name: str) -> str:
     return text[:60]
 
 
+def mentions(text: str, word: str, whole: bool = False) -> bool:
+    """Kurze Namen müssen für sich allein stehen, sonst steckt SPAR in jeder Sparkasse. Mit whole gilt das für alle."""
+    return bool(re.search(rf"(?<![A-Z]){re.escape(word)}(?![A-Z])" if whole or len(word) < 5 else re.escape(word), text))
+
+
+def _from_plugins() -> list[tuple[str, str]]:
+    """Kategorie und Händlername aus allen Plugins des Nutzers."""
+    return [(r["category"], plain(n)) for p in db.get("plugins", []) for r in p["rules"] for n in r["names"]]
+
+
 def guess(name: str, note: str, mcc: str, amount: float) -> tuple[str, str]:
-    """Reihenfolge: eigene Regel, Händlercode der Karte, Stichwort, gleicher Händler von früher."""
+    """Reihenfolge: eigene Regel, Plugin, Stichwort, Händlercode der Karte, gleicher Händler von früher."""
     k = key(name)
     if rule := db.one("SELECT category, source FROM rules WHERE key=?", k):
         return rule["category"], rule["source"]
     words = f" {plain(name)} {plain(note)} "
     if amount > 0 and not mcc:
         return "income", "auto"
+    for category, name in _from_plugins():
+        if amount < 0 and mentions(words, name, whole=True):
+            return category, "auto"
     for category, names in WORDS:
-        if any(re.search(rf"(?<![A-Z]){re.escape(w)}(?![A-Z])" if len(w) < 5 else re.escape(w), words) for w in (n.replace("_", " ") for n in names.split())):
+        if any(mentions(words, n.replace("_", " ")) for n in names.split()):
             return category, "auto"
     if mcc.isdigit():
         for low, high, category in MCC:

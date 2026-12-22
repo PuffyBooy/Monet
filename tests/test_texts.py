@@ -30,7 +30,7 @@ def _plain(node) -> str | None:
 
 
 def test_server_messages_are_translated():
-    shown = {"HTTPException", "ImportFailed", "BankError", "Unavailable"}
+    shown = {"HTTPException", "ImportFailed", "BankError", "Unavailable", "Invalid"}
     for file in APP.glob("*.py"):
         for node in ast.walk(ast.parse(file.read_text("utf-8"))):
             if isinstance(node, ast.Call) and getattr(node.func, "id", "") in shown:
