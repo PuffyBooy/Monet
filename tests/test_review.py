@@ -173,3 +173,49 @@ def test_automatic_can_be_switched_off(monkeypatch):
     db.put("review_auto", False)
     monkeypatch.setattr(review, "start", lambda m: pytest.fail("darf nicht starten"))
     review.refresh()
+
+
+def fill_week(monkeypatch, now=6):
+    """Eine Handelswoche mit fünf Kursen. now ist der Wochentag, an dem nachgesehen wird, 6 ist Sonntag."""
+    start = TODAY - timedelta(days=TODAY.weekday() + 14)
+    day, real = lambda n: (start + timedelta(days=n)).isoformat(), quotes.vienna_day
+    monkeypatch.setattr(quotes, "vienna_day", lambda ts=None: day(now) if ts is None else real(ts))
+    own(qty=10)
+    trade("A", day(-9), 10)
+    closes("A", {day(-10): 100, day(-4): 100, day(-3): 100, day(0): 110, day(1): 99, day(2): 99, day(3): 108.9, day(4): 120})
+    closes("^GDAXI", {day(-3): 100, day(0): 90, day(4): 102})
+    return day
+
+
+def test_week_adds_up_its_days(monkeypatch):
+    day = fill_week(monkeypatch)
+    w = review.week()
+    assert (w["week"], w["end"], w["sunday"], w["next"]) == (day(0), day(6), True, None)
+    assert w["change"] == pytest.approx(200) == sum(d["change"] for d in w["days"]) and w["pct"] == pytest.approx(20)
+    assert [d["day"] for d in w["days"]] == [day(n) for n in range(5)] and w["days"][1]["pct"] == pytest.approx(-10)
+    assert w["top"][0]["change"] == pytest.approx(200) and w["top"][0]["pct"] == pytest.approx(20) and not w["flop"]
+    assert next(m for m in w["marks"] if m["name"] == "DAX")["pct"] == pytest.approx(2)
+    assert w["prev"] == day(-7) and review.week(day(-5))["next"] == day(0)
+
+
+def test_week_appears_on_sunday(monkeypatch):
+    day = fill_week(monkeypatch, now=5)
+    assert review.week()["week"] == day(-7)
+    fresh = quotes.vienna_day
+    monkeypatch.setattr(quotes, "vienna_day", lambda ts=None: day(9) if ts is None else fresh(ts))
+    w = review.week()
+    assert w["week"] == day(0) and not w["sunday"]
+
+
+def test_week_without_data():
+    assert review.week() == {"week": None}
+
+
+def test_week_money_compares_with_the_week_before(monkeypatch):
+    day = fill_week(monkeypatch)
+    spending.add("tr", [{"id": "1", "day": day(6), "amount": -50, "name": "BILLA DANKT", "mcc": "5411"}, {"id": "2", "day": day(-1), "amount": -20, "name": "BILLA DANKT", "mcc": "5411"},
+                        {"id": "3", "day": day(1), "amount": 900, "name": "Firma", "category": "income"}])
+    m = review.week()["money"]
+    assert (m["out"], m["before"], m["in"]) == (50, 20, 900) and m["categories"][0]["value"] == 50
+    monkeypatch.setattr("app.areas.on", lambda: [])
+    assert review.week()["money"] is None

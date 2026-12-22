@@ -31,6 +31,7 @@ Depot, Girokonten, Ausgaben, Sparziele und Sachwerte in einer Web-App, die sich 
 - **Depot**: alle Positionen mit kleiner Kurve, Kursverlauf und Käufen, dazu ein Kalender für Dividenden und Sparpläne.
 - **Analyse**: Verteilung nach Firma, Art, Branche, Land und Konto. X-Ray zeigt als Ring, wie viel von einer Firma über ETFs dazukommt.
 - **Tagesrückblick**: ein Gemälde passend zum Tag, ein trockener Spruch und ein echtes Zitat, dann Gewinner, Verlierer und der Vergleich mit DAX und S&P 500, für jeden Handelstag seit dem ersten Kauf.
+- **Wochenrückblick**: jeden Sonntag ein neues Gemälde mit einer Pappel je Handelstag, je höher, desto besser lief er. Dazu Gewinner, Verlierer, Ausgaben und was als Nächstes ansteht.
 - **Sparziele**: Fortschritt und Prognose mit einstellbarer Sparrate.
 - **Sachwerte**: Motorrad, Uhr oder Technik mit geschätztem Wert und Wertverlust.
 - **Mehrere Nutzer**: Lade deine Familie ein, jeder mit eigenem Login und getrennten, verschlüsselten Daten.
