@@ -5,13 +5,14 @@ import logging
 import re
 from datetime import date
 from pathlib import Path
+from typing import Literal
 
 from fastapi import Depends, FastAPI, File, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import assets, auth, bank, config, dates, db, engine, goals, logos, importer, quotes, review, spending, traderepublic, valuation, xray
+from . import assets, auth, bank, config, dates, db, engine, goals, logos, importer, quotes, review, spending, texts, traderepublic, valuation, xray
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 log = logging.getLogger("app")
@@ -147,6 +148,10 @@ class Switch(BaseModel):
     on: bool
 
 
+class Language(BaseModel):
+    lang: Literal[*texts.LANGUAGES]
+
+
 class Value(BaseModel):
     value: float = Field(ge=0, lt=1e8)
 
@@ -155,7 +160,13 @@ class Value(BaseModel):
 
 @app.get("/api/state")
 def state(request: Request):
-    return {"setup": auth.is_set_up(), "authed": auth.session(request) is not None}
+    return {"setup": auth.is_set_up(), "authed": auth.session(request) is not None, "lang": db.get("language")}
+
+
+@app.put("/api/language")
+def set_language(body: Language, _=Depends(auth.require)):
+    db.put("language", body.lang)
+    return {"ok": True}
 
 
 @app.post("/api/setup/begin")

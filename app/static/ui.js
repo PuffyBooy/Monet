@@ -1,3 +1,4 @@
+import { say, LOCALE } from "./i18n.js";
 import { h } from "./util.js";
 import { brand, readable } from "./brands.js";
 
@@ -25,7 +26,7 @@ export function chip(name, color, isin) {
 export const tile = (label, value, sub, v) => h("div.card.tile", {}, h("span.muted", {}, label), h("strong", {}, value), sub ? h("span.small" + tone(v), {}, sub) : null);
 export function amount(text) {
   const t = text.replace(/[\s€']/g, ""), v = Number(/,\d{1,2}$/.test(t) ? t.replace(/\./g, "").replace(",", ".") : t.replace(/[.,](?=\d{3}(\D|$))/g, ""));
-  if (!t || !Number.isFinite(v)) throw new Error("Bitte einen Betrag eingeben, zum Beispiel 4500."); return v;
+  if (!t || !Number.isFinite(v)) throw new Error(say("Bitte einen Betrag eingeben, zum Beispiel 4500.")); return v;
 }
 
 export const facts = rows => h("dl", {}, ...rows.filter(Boolean).map(([a, b]) => h("div", {}, h("dt", {}, a), h("dd", {}, b))));
@@ -33,13 +34,13 @@ export const facts = rows => h("dl", {}, ...rows.filter(Boolean).map(([a, b]) =>
 const dialog = document.getElementById("dialog");
 /** Fenster mit Titelzeile. Mit Farbe nimmt es die Farbe der Marke an. */
 export function sheet(title, color, ...kids) {
-  const s = h(color ? "div.sheet.brand" : "div.sheet", {}, h("header.bar", {}, color ? chip(title, color) : null, h("h1", {}, title), h("button.done", { onclick: () => dialog.close() }, "Fertig")), ...kids.filter(Boolean));
+  const s = h(color ? "div.sheet.brand" : "div.sheet", {}, h("header.bar", {}, color ? chip(title, color) : null, h("h1", {}, title), h("button.done", { onclick: () => dialog.close() }, say("Fertig"))), ...kids.filter(Boolean));
   if (color) s.style.setProperty("--accent", color);
   dialog.replaceChildren(s);
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
 }
 /** Kalendertag als Text, unabhängig von der Zeitzone des Geräts. */
-export const text = (d, o) => new Date(d + "T12:00:00Z").toLocaleDateString("de-AT", { timeZone: "UTC", ...o });
+export const text = (d, o) => new Date(d + "T12:00:00Z").toLocaleDateString(LOCALE, { timeZone: "UTC", ...o });
 export const dm = d => text(d, { day: "numeric", month: "short" });
-export const pager = (title, back, next) => h("header.pager", {}, h("button.icon", { "aria-label": "Früher", disabled: !back, onclick: back }, icon("m15 5-7 7 7 7")), h("h2", {}, title), h("button.icon", { "aria-label": "Später", disabled: !next, onclick: next }, icon(I.go)));
+export const pager = (title, back, next) => h("header.pager", {}, h("button.icon", { "aria-label": say("Früher"), disabled: !back, onclick: back }, icon("m15 5-7 7 7 7")), h("h2", {}, title), h("button.icon", { "aria-label": say("Später"), disabled: !next, onclick: next }, icon(I.go)));

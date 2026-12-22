@@ -9,7 +9,7 @@ from datetime import date, datetime, timedelta, timezone
 import jwt
 from curl_cffi import requests
 
-from . import config, db, quotes, spending
+from . import config, db, quotes, spending, texts
 
 log = logging.getLogger("bank")
 API = "https://api.enablebanking.com"
@@ -83,7 +83,7 @@ def connect(name: str) -> str:
     until = datetime.now(timezone.utc) + timedelta(seconds=seconds)
     state = secrets.token_urlsafe(24)
     r = _call("POST", "/auth", json={"access": {"valid_until": until.isoformat(timespec="seconds")}, "aspsp": {"name": name, "country": config.COUNTRY},
-                                     "state": state, "redirect_url": redirect_url(), "psu_type": "personal", "language": "de"})
+                                     "state": state, "redirect_url": redirect_url(), "psu_type": "personal", "language": texts.language()})
     db.put("bank_flow", {"state": hashlib.sha256(state.encode()).hexdigest(), "bank": name, "until": int(until.timestamp()), "ts": int(time.time())})
     if not r["url"].startswith("https://"):
         raise BankError("Der Kontodienst hat eine ungültige Adresse geliefert.")

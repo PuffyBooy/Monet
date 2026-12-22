@@ -44,12 +44,19 @@ def test_tr_csv_builds_holdings_cash_and_average_cost():
 def test_own_list_for_any_other_broker():
     text = ("Datum;ISIN;Name;Art;Stück;Kurs;Konto\r\n02.01.2026;IE00B4L5Y983;MSCI World;ETF;1.000,5;100,00;Flatex\r\n"
             "03.02.2026;IE00B4L5Y983;MSCI World;ETF;-500,5;120,00;Flatex\r\n2026-03-01;US0378331005;Apple;Aktie;2;150;ING\r\n;;;;;;\r\n")
-    assert importer.run(text.encode()).startswith("3 Käufe und Verkäufe in 2 Depots")
+    assert importer.run(text.encode()).startswith("3 Käufe und Verkäufe übernommen. Depots: 2.")
     importer.run(text.encode("cp1252"))
     rows = {r["isin"]: (r["account"], r["qty"], r["cost"]) for r in db.q("SELECT * FROM positions")}
     assert rows == {"IE00B4L5Y983": ("liste-flatex", 500, pytest.approx(100)), "US0378331005": ("liste-ing", 2, 150)}
     with pytest.raises(importer.ImportFailed, match="Zeile 2"):
         importer.run("Datum;ISIN;Stück;Kurs\n1.1.26;X;1;1".encode())
+
+
+def test_own_list_in_english():
+    importer.run(b"Date,ISIN,Name,Type,Shares,Price,Account\n2026-01-02,IE00B4L5Y983,MSCI World,ETF,10,105.20,Broker\n")
+    importer.run('Date;ISIN;Shares;Price\n2026-01-02;US0378331005;2;"1,150.50"\n'.encode())
+    rows = {r["isin"]: (r["qty"], r["cost"]) for r in db.q("SELECT * FROM positions")}
+    assert rows == {"IE00B4L5Y983": (10, 105.2), "US0378331005": (2, 1150.5)}
 
 
 @pytest.mark.parametrize("raw", [b"hallo", b"{}", b'{"instruments": 3}', b"WP-Identifikation;\r\n", HEAD.encode()])
@@ -191,8 +198,8 @@ def test_example_file_can_be_imported():
     import sys
     from pathlib import Path
     sys.path.insert(0, str(Path(__file__).parents[1] / "tools"))
-    import beispiel
+    import example
     today = date.today()
-    importer.run(json.dumps(beispiel.build(today)).encode())
+    importer.run(json.dumps(example.build(today)).encode())
     assert len(db.q("SELECT * FROM positions")) == 6 and len(db.q("SELECT * FROM tx")) > 100
     assert [a["name"] for a in engine.portfolio()["wallet"]] == ["Beispielkonto"]

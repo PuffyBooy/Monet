@@ -1,56 +1,60 @@
 <div align="center">
 
-<img src="app/static/icon.png" width="96" alt="Monet-Symbol">
+**English** · [Deutsch](README.de.md)
+
+<img src="app/static/icon.png" width="96" alt="Monet icon">
 
 # Monet
 
-**Dein ganzes Geld auf einen Blick, auf deinem eigenen Server.**
+**All your money at a glance, on your own server.**
 
-Depot, Girokonten, Ausgaben, Sparziele und Sachwerte in einer Web-App, die sich selbst aktualisiert.
+Investments, bank accounts, spending, savings goals and belongings in one web app that keeps itself up to date.
 
 [![Tests](https://github.com/PuffyBooy/Monet/actions/workflows/tests.yml/badge.svg)](https://github.com/PuffyBooy/Monet/actions/workflows/tests.yml)
-[![Lizenz: MIT](https://img.shields.io/badge/Lizenz-MIT-3fd8cc)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-3fd8cc)](LICENSE)
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-3fd8cc)
 
-[Funktionen](#funktionen) · [Installieren](#installieren) · [Welche Banken gehen?](#welche-konten-gehen) · [Sicherheit](#sicherheit) · [English](#english)
+[Features](#features) · [Install](#install) · [Supported accounts](#supported-accounts) · [Security](#security)
 
 </div>
 
-![Übersicht am Laptop](docs/laptop.png)
+![Overview on a laptop](docs/en/laptop.png)
 
-![Übersicht, Alltag, Depot, Analyse und Tagesrückblick am iPhone](docs/iphone.png)
+![Overview, spending, portfolio, analysis and daily recap on an iPhone](docs/en/iphone.png)
 
-<sub>Alle Zahlen in den Bildern sind frei erfunden.</sub>
+<sub>All numbers in the pictures are made up.</sub>
 
-## Funktionen
+## Features
 
-- **Übersicht**: Gesamtvermögen mit Verlauf, Tagesergebnis, Gewinn seit Kauf und Verteilung.
-- **Alltag**: Ausgaben je Woche und Monat, automatische Kategorien, Budgets, erkannte Fixkosten und Bargeld.
-- **Depot**: alle Positionen mit Logo, Kursverlauf und Käufen, dazu ein Kalender für Dividenden und Sparpläne.
-- **Analyse**: Verteilung nach Firma, Art, Branche, Land und Konto. X-Ray zeigt, wie viel von einer Firma über ETFs dazukommt.
-- **Tagesrückblick**: Gewinner, Verlierer und der Vergleich mit DAX und S&P 500, für jeden Handelstag seit dem ersten Kauf.
-- **Sparziele**: Fortschritt und Prognose mit einstellbarer Sparrate.
-- **Sachwerte**: Motorrad, Uhr oder Technik mit geschätztem Wert und Wertverlust.
-- **Monatsrückblick**: eine kurze Zusammenfassung deines Monats, auf Wunsch per KI geschrieben.
+- **Overview**: net worth over time, today's result, gain since purchase and allocation.
+- **Spending**: by week and month, with automatic categories, budgets, detected fixed costs and cash in hand.
+- **Portfolio**: every position with its logo, price history and purchases, plus a calendar for dividends and savings plans.
+- **Analysis**: allocation by company, type, sector, country and account. X-Ray shows how much of a company you also hold through ETFs.
+- **Daily recap**: winners, losers and a comparison with the DAX and S&P 500 for every trading day since your first purchase.
+- **Savings goals**: progress and a forecast with an adjustable savings rate.
+- **Belongings**: motorbike, watch or electronics with their estimated value and depreciation.
+- **Monthly recap**: a short summary of your month, written by AI if you want.
 
-Die App läuft im Browser und lässt sich am iPhone und auf Android wie eine App auf den Startbildschirm legen. Die Oberfläche ist auf Deutsch.
+The app runs in the browser and can be added to the home screen on iPhone and Android like a native app. The interface comes in English and German. It follows your browser and can be changed in the settings.
 
-## Welche Konten gehen?
+## Supported accounts
 
-| Quelle | Wie | Aktualisierung |
+| Source | How | Updates |
 |---|---|---|
-| Trade Republic | Anmeldung in der App, über das inoffizielle Projekt [pytr](https://github.com/pytr-org/pytr) | alle 15 Minuten und beim Öffnen |
-| Girokonten bei vielen europäischen Banken | [Enable Banking](https://enablebanking.com), eigene Anmeldung dort nötig | alle 6 Stunden und beim Öffnen |
-| DADAT | Export des Depotbestands | Kurse automatisch, Bestand nach neuem Export |
-| Jedes andere Depot | [Liste deiner Käufe](#eigene-liste) als CSV | Kurse automatisch, Käufe nach neuem Import |
-| Sachwerte und Bargeld | in der App eintragen | Schätzung auf Wunsch per KI |
+| Trade Republic | Sign in within the app, through the unofficial project [pytr](https://github.com/pytr-org/pytr) | every 15 minutes and on opening |
+| Accounts at many European banks | [Enable Banking](https://enablebanking.com), needs your own registration there | every 6 hours and on opening |
+| DADAT | Export of your holdings | prices automatic, holdings after a new export |
+| Any other broker | [List of your purchases](#your-own-list) as CSV | prices automatic, purchases after a new import |
+| Belongings and cash | Entered in the app | AI estimate if you want |
 
-## Installieren
+All amounts are in euros.
 
-Du brauchst einen Linux-Server mit [Docker](https://docs.docker.com/engine/install/) und eine Domain. Passkeys funktionieren nicht mit einer reinen IP-Adresse.
+## Install
 
-1. Zeige mit der Domain (A-Eintrag) auf deinen Server und gib die Ports 80 und 443 frei.
-2. Hol den Code und starte die Installation:
+You need a Linux server with [Docker](https://docs.docker.com/engine/install/) and a domain. Passkeys do not work with a bare IP address.
+
+1. Point the domain (A record) at your server and open ports 80 and 443.
+2. Get the code and start the installation:
 
    ```bash
    git clone https://github.com/PuffyBooy/Monet.git
@@ -58,73 +62,73 @@ Du brauchst einen Linux-Server mit [Docker](https://docs.docker.com/engine/insta
    ./deploy/install.sh
    ```
 
-   Das Skript fragt nach Domain und Land und kümmert sich um HTTPS.
-3. Öffne die angezeigte Adresse, scanne den QR-Code mit einer Authenticator-App und lege deinen Passkey an.
-4. Verbinde in den Einstellungen deine Konten oder lies eine Datei ein.
-5. Für die KI-Funktionen: Lege in der [Claude Console](https://platform.claude.com) einen API-Schlüssel an, setze dort ein Ausgabenlimit und trage den Schlüssel in den Einstellungen ein. Das verwendete Modell setzt voraus, dass Anfragen dort 30 Tage gespeichert werden. Ohne Schlüssel läuft alles andere normal.
+   The script asks for your domain and country and takes care of HTTPS.
+3. Open the address it shows, scan the QR code with an authenticator app and create your passkey.
+4. Connect your accounts in the settings or import a file.
+5. For the AI features, create an API key in the [Claude Console](https://platform.claude.com), set a spending limit there and enter the key in the settings. The model used requires that requests are stored there for 30 days. Everything else works without a key.
 
-### Zu Hause ohne offene Ports
+### At home without open ports
 
-Mit eigener öffentlicher IPv4-Adresse leitest du am Router die Ports 80 und 443 auf den Server weiter. Wechselt die Adresse, muss ein DynDNS-Dienst den A-Eintrag nachführen.
+If you have your own public IPv4 address, forward ports 80 and 443 on your router to the server. If the address changes, a dynamic DNS service has to update the A record.
 
-Ohne eigene Adresse nimm einen Cloudflare-Tunnel: Domain zu Cloudflare umziehen, unter Zero Trust einen Tunnel anlegen, als Ziel `http://app:8000` eintragen und das Token bei der Installation angeben. Dabei läuft der Verkehr entschlüsselt über Cloudflare.
+Without your own address, use a Cloudflare Tunnel: move the domain to Cloudflare, create a tunnel under Zero Trust, enter `http://app:8000` as its target and give the token to the install script. Cloudflare can then see the traffic in decrypted form.
 
-### Hinter einem anderen Webserver
+### Behind another web server
 
-Läuft am Server schon ein Webserver, leite die Domain mit HTTPS auf `127.0.0.1:8017` weiter.
+If a web server is already running, forward the domain with HTTPS to `127.0.0.1:8017`.
 
-### Erst einmal ausprobieren
+### Try it first
 
 ```bash
-python3 tools/beispiel.py > beispiel.json
+python3 tools/example.py > example.json
 ```
 
-Die Datei enthält ein erfundenes Depot samt Ausgaben. Lies sie in den Einstellungen unter „Bestand aus Datei“ ein. Nimm dafür eine Testinstallation, denn die Beispieldaten mischen sich sonst mit deinen echten.
+The file contains a made-up portfolio with spending. Import it in the settings under "Holdings from a file". Use a test installation for this, because the example data would otherwise mix with your own.
 
-## Eigene Liste
+## Your own list
 
-Für jedes Depot ohne direkte Anbindung reicht eine CSV-Datei mit einer Zeile je Kauf. Ein Verkauf hat eine negative Stückzahl, der Kurs ist in Euro.
+For any broker without a direct connection, a CSV file with one row per purchase is enough. A sale has a negative number of shares, and prices are in euros.
 
 ```csv
-Datum;ISIN;Name;Art;Stück;Kurs;Konto
-02.01.2026;IE00B4L5Y983;MSCI World;ETF;10;105,20;Mein Depot
-15.03.2026;DE0007164600;SAP;Aktie;3;212,50;Mein Depot
+Date,ISIN,Name,Type,Shares,Price,Account
+2026-01-02,IE00B4L5Y983,MSCI World,ETF,10,105.20,My broker
+2026-03-15,DE0007164600,SAP,Stock,3,212.50,My broker
 ```
 
-`Art` ist Aktie, ETF, Krypto oder Anleihe. `Name`, `Art` und `Konto` dürfen fehlen. Ein neuer Import ersetzt die Käufe der Konten, die in der Datei stehen.
+`Type` is Stock, ETF, Crypto or Bond. `Name`, `Type` and `Account` are optional. A new import replaces the purchases of the accounts listed in the file.
 
-## Sicherheit
+## Security
 
-- Anmeldung mit Passkey und zusätzlich einem Einmalcode. Es gibt kein Passwort.
-- Alle Verbindungen lesen nur. Die App kann nichts kaufen, verkaufen oder überweisen.
-- Die PIN von Trade Republic wird nie gespeichert. Zugänge liegen verschlüsselt in der Datenbank, der Schlüssel getrennt davon.
-- Der Browser lädt nichts von fremden Adressen, und es gibt keine Statistik oder Werbung.
-- Jede Installation ist für eine Person gedacht. Für weitere Personen installierst du sie ein zweites Mal.
+- You sign in with a passkey plus a one-time code. There is no password.
+- All connections are read-only. The app cannot buy, sell or transfer anything.
+- The Trade Republic PIN is never stored. Credentials are encrypted in the database, with the key kept separately.
+- The browser loads nothing from other sites, and there is no tracking or advertising.
+- Each installation is meant for one person. For another person, install it a second time.
 
-Was den Server verlässt:
+What leaves your server:
 
-| Ziel | Was |
+| Destination | What |
 |---|---|
-| Trade Republic, Enable Banking | die Anmeldung an deinen eigenen Konten |
-| Yahoo Finance, iShares, Logos von Trade Republic | Abfragen zu Wertpapieren, ohne Stückzahlen |
-| Claude, nur mit eigenem Schlüssel | Kategorien: nur Händlernamen. Sachwerte: nur Angaben zum Gegenstand. Monatsrückblick: Summen je Kategorie, größte Händler, Depotzahlen und Sparziele, ohne Personennamen, Kontonummern und Verwendungszwecke. Abschaltbar. |
+| Trade Republic, Enable Banking | the sign-in to your own accounts |
+| Yahoo Finance, iShares, logos from Trade Republic | requests about securities, without quantities |
+| Claude, only with your own key | Categories: merchant names only. Belongings: only the details of the item. Monthly recap: totals per category, largest merchants, portfolio figures and savings goals, without people's names, account numbers or payment references. Can be turned off. |
 
-Eine Lücke gefunden? Melde sie bitte über [Security Advisories](https://github.com/PuffyBooy/Monet/security/advisories/new) und nicht als öffentliches Issue.
+Found a vulnerability? Please report it through [security advisories](https://github.com/PuffyBooy/Monet/security/advisories/new), not as a public issue.
 
-## Betrieb
+## Operation
 
-| Aufgabe | Befehl |
+| Task | Command |
 |---|---|
-| Aktualisieren | `git pull && ./deploy/install.sh` |
-| Protokoll ansehen | `docker compose logs -f app` im Ordner `deploy` |
-| Anmeldung zurücksetzen | `docker compose exec app python -m app.cli reset-login` im Ordner `deploy` |
-| Sicherung kopieren | `docker compose cp app:/data/backup ./backup` im Ordner `deploy` |
+| Update | `git pull && ./deploy/install.sh` |
+| View the log | `docker compose logs -f app` in the `deploy` folder |
+| Reset the sign-in | `docker compose exec app python -m app.cli reset-login` in the `deploy` folder |
+| Copy the backups | `docker compose cp app:/data/backup ./backup` in the `deploy` folder |
 
-Die App sichert die Datenbank täglich und behält 14 Tage. Bewahre `app.key` und `.env` getrennt von der Sicherung auf.
+The app backs up its database every day and keeps 14 days. Store `app.key` and `.env` separately from the backups.
 
-Das Land steht als `COUNTRY` in `deploy/.env`. Es bestimmt, welche Banken zur Auswahl stehen und wo nach Vergleichspreisen für Sachwerte gesucht wird. Uhrzeiten gelten in mitteleuropäischer Zeit.
+Your country is set as `COUNTRY` in `deploy/.env`. It decides which banks are listed and where the app looks for comparable prices for belongings. Times are in Central European Time.
 
-## Entwickeln
+## Development
 
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
@@ -133,18 +137,14 @@ python -m pytest
 DOMAIN=localhost ORIGIN=http://localhost:8000 SETUP_CODE=test uvicorn app.main:app
 ```
 
-Danach `http://localhost:8000/#test` öffnen. Server: Python mit FastAPI und SQLite. Oberfläche: JavaScript ohne Framework und ohne Build-Schritt.
+Then open `http://localhost:8000/#test`. The server is Python with FastAPI and SQLite. The interface is JavaScript without a framework or build step. Texts are written in German in the code, their English versions are in `app/static/en.js`, and a test reports missing translations.
 
-Fehler und Ideen sind als [Issue](https://github.com/PuffyBooy/Monet/issues) willkommen. Bitte nie echte Kontodaten in Issues oder Tests posten.
+Bugs and ideas are welcome as an [issue](https://github.com/PuffyBooy/Monet/issues), in English or German. Please never post real account data in issues or tests.
 
-## Gut zu wissen
+## Good to know
 
-Monet ist ein privates Projekt und steht in keiner Verbindung zu Trade Republic, Enable Banking, Yahoo, iShares oder einer Bank. Der Zugang zu Trade Republic und die Kurse von Yahoo sind inoffiziell. Sie können jederzeit ausfallen, und ob du sie nach den Bedingungen der Anbieter nutzen darfst, musst du selbst prüfen. Alle Zahlen sind ohne Gewähr und keine Anlageberatung.
+Monet is a private project and is not affiliated with Trade Republic, Enable Banking, Yahoo, iShares or any bank. The access to Trade Republic and the prices from Yahoo are unofficial. They can stop working at any time, and you need to check for yourself whether the providers' terms allow you to use them. All figures come without guarantee and are not investment advice.
 
-## English
+## License
 
-Monet is a self-hosted net worth dashboard for one person: brokerage, bank accounts, spending, savings goals and physical assets in one place, updated automatically. It connects to Trade Republic (unofficial) and to many European banks through Enable Banking, and imports any other portfolio from a CSV file. Sign-in uses a passkey plus a one-time code. The interface is in German. To install, point a domain at a Linux server with Docker and run `./deploy/install.sh`.
-
-## Lizenz
-
-[MIT](LICENSE). Verwendete Bausteine und ihre Lizenzen stehen in [THIRD_PARTY.md](THIRD_PARTY.md).
+[MIT](LICENSE). The components used and their licenses are listed in [THIRD_PARTY.md](THIRD_PARTY.md).

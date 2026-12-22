@@ -1,3 +1,4 @@
+import { say, LOCALE } from "./i18n.js";
 import { h, money, num, pct } from "./util.js";
 const NS = "http://www.w3.org/2000/svg";
 const s = (tag, attrs, ...kids) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); e.append(...kids.filter(k => k != null)); return e; };
@@ -13,19 +14,19 @@ function ticks(lo, hi, n = 3) {
 /** Verlauf mit Fadenkreuz. second: zweite, gestufte Linie. price: Kurs statt Betrag, wird nie ausgeblendet. */
 export function lineChart(box, points, { second, price, span }) {
   box.replaceChildren();
-  if (points.length < 2) { box.append(h("div.empty", {}, "Für diesen Zeitraum gibt es noch zu wenige Werte. Sie sammeln sich ab jetzt von selbst.")); return; }
+  if (points.length < 2) { box.append(h("div.empty", {}, say("Für diesen Zeitraum gibt es noch zu wenige Werte. Sie sammeln sich ab jetzt von selbst."))); return; }
   const W = box.clientWidth, H = box.clientHeight;
   if (!W || !H) return;
   const bottom = H - 26, right = W - 7, time = points.map(p => Date.parse(p.t)), id = "a" + ++ids;
-  const vals = points.flatMap(p => second ? [p.value, p[second]] : [p.value]), show = v => price ? num(v, 2) + " €" : money(v);
+  const vals = points.flatMap(p => second ? [p.value, p[second]] : [p.value]), show = v => price ? say("{0} €", num(v, 2)) : money(v);
   let lo = Math.min(...vals), hi = Math.max(...vals); const pad = (hi - lo || Math.abs(hi) * .02 || 1) * .08; lo -= pad; hi += pad;
   const X = t => (t - time[0]) / (time.at(-1) - time[0] || 1) * right, Y = v => 8 + (hi - v) / (hi - lo) * (bottom - 8);
-  const fmt = (t, o) => new Date(t).toLocaleString("de-AT", { timeZone: "Europe/Vienna", ...o });
+  const fmt = (t, o) => new Date(t).toLocaleString(LOCALE, { timeZone: "Europe/Vienna", ...o });
   const short = span === "1T" ? { hour: "2-digit", minute: "2-digit" } : ["1J", "MAX"].includes(span) ? { month: "short", year: "numeric" } : { day: "numeric", month: "short" };
-  const svg = s("svg", { role: "img", "aria-label": `Von ${show(points[0].value)} auf ${show(points.at(-1).value)}` }, s("defs", {}, gradient(id, [[0, "var(--chart)", .32], [1, "var(--chart)", 0]])));
+  const svg = s("svg", { role: "img", "aria-label": say("Von {0} auf {1}", show(points[0].value), show(points.at(-1).value)) }, s("defs", {}, gradient(id, [[0, "var(--chart)", .32], [1, "var(--chart)", 0]])));
   for (const v of ticks(lo, hi)) {
     svg.append(s("line", { x1: 0, x2: right, y1: Y(v), y2: Y(v), stroke: "var(--line)" }));
-    if (Y(v) > 22 && (price || !money(0).startsWith("•"))) svg.append(s("text", { x: 0, y: Y(v) - 5 }, num(v, hi - lo < 10 ? 2 : 0).replace(/,00$/, "")));
+    if (Y(v) > 22 && (price || !money(0).startsWith("•"))) svg.append(s("text", { x: 0, y: Y(v) - 5 }, num(v, hi - lo < 10 ? 2 : 0).replace(/[.,]00$/, "")));
   }
   const path = (key, step) => points.map((p, i) => !i ? `M0 ${Y(p[key]).toFixed(1)}` : step ? `H${X(time[i]).toFixed(1)}V${Y(p[key]).toFixed(1)}` : `L${X(time[i]).toFixed(1)} ${Y(p[key]).toFixed(1)}`).join("");
   svg.append(s("path", { d: path("value") + `L${right} ${bottom}L0 ${bottom}Z`, fill: `url(#${id})` }));
@@ -41,7 +42,7 @@ export function lineChart(box, points, { second, price, span }) {
     let i = 0; time.forEach((t, k) => { if (Math.abs(X(t) - x) < Math.abs(X(time[i]) - x)) i = k; });
     const p = points[i], px = X(time[i]);
     tip.replaceChildren(h("b", {}, show(p.value)), fmt(time[i], p.t.includes("T") ? { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short", year: "numeric" }));
-    if (second) tip.append(h("div", {}, `Eingesetzt ${money(p[second])}`));
+    if (second) tip.append(h("div", {}, say("Eingesetzt {0}", money(p[second]))));
     tip.hidden = false; tip.style.left = Math.max(0, Math.min(W - tip.offsetWidth, px - tip.offsetWidth / 2)) + "px";
     cross.setAttribute("x1", px); cross.setAttribute("x2", px); cross.setAttribute("visibility", "visible"); dot.setAttribute("cx", px); dot.setAttribute("cy", Y(p.value));
   };

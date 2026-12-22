@@ -141,6 +141,8 @@ def test_invented_numbers_are_found():
     data = {"a": 1234.56, "b": [{"c": -7.4}]}
     assert review.invented("Du hast 1.235 € ausgegeben, 7,4 % und 7 Prozent.", data) == []
     assert review.invented("Es waren 1.300 Euro und 12 %.", data) == ["1.300", "12"]
+    assert review.invented("You spent €1,235, or 1,234.56 euros, 7.4% and 7 percent.", data, "en") == []
+    assert review.invented("It was €1,300.50 and 12%.", data, "en") == ["1,300.50", "12"]
 
 
 def test_review_is_written_once_a_day_at_most(monkeypatch):

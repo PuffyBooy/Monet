@@ -1,3 +1,6 @@
+import { LOCALE, NUMBERS, lang, message, say, store } from "./i18n.js";
+export { store };
+
 /** h("div.klasse#id", {attribute}, ...kinder). Text wird immer als Text eingefügt, nie als HTML. */
 export function h(spec, attrs = {}, ...kids) {
   const [, tag, rest] = spec.match(/^(\w+)(.*)$/), el = document.createElement(tag);
@@ -12,11 +15,11 @@ export async function api(path, body, method) {
   try {
     r = await fetch("/api" + path, { method: method ?? (body ? "POST" : "GET"), headers: body && !isForm ? { "Content-Type": "application/json" } : {},
       body: body ? (isForm ? body : JSON.stringify(body)) : undefined });
-  } catch { throw new Error("Der Server ist gerade nicht erreichbar."); }
+  } catch { throw new Error(say("Der Server ist gerade nicht erreichbar.")); }
   const j = await r.json().catch(() => ({}));
   if (r.ok) return j;
   if (r.status === 401 && !path.startsWith("/login") && !path.startsWith("/setup")) dispatchEvent(new Event("loggedout"));
-  throw new Error(typeof j.detail === "string" ? j.detail : "Das hat nicht geklappt.");
+  throw new Error(typeof j.detail === "string" ? message(j.detail) : say("Das hat nicht geklappt."));
 }
 
 // ---------- Passkeys ----------
@@ -24,9 +27,9 @@ const dec = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), 
 const enc = b => b && btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const ids = l => (l ?? []).map(c => ({ ...c, id: dec(c.id) }));
 async function ask(fn) {
-  if (!window.PublicKeyCredential) throw new Error("Dieser Browser kann keine Passkeys.");
+  if (!window.PublicKeyCredential) throw new Error(say("Dieser Browser kann keine Passkeys."));
   try { return await fn(); } catch (e) {
-    throw new Error(e.name === "InvalidStateError" ? "Dieses Gerät hat schon einen Passkey." : "Der Passkey wurde nicht bestätigt.");
+    throw new Error(e.name === "InvalidStateError" ? say("Dieses Gerät hat schon einen Passkey.") : say("Der Passkey wurde nicht bestätigt."));
   }
 }
 export async function passkeyCreate(o) {
@@ -39,20 +42,19 @@ export async function passkeyGet(o) {
 }
 
 // ---------- Zahlen ----------
-/** Merkt sich eine Anzeige-Einstellung auf diesem Gerät. */
-export function store(key, value) {
-  try { if (value === undefined) return localStorage.getItem(key); localStorage.setItem(key, value); } catch { return null; }
-}
 let hidden = store("hidden") === "1";
 export const isHidden = () => hidden;
 export const setHidden = v => { hidden = v; store("hidden", v ? "1" : "0"); };
-export const num = (v, d) => new Intl.NumberFormat("de-DE", { minimumFractionDigits: Math.min(d, 2), maximumFractionDigits: d }).format(v);
+export const num = (v, d) => new Intl.NumberFormat(NUMBERS, { minimumFractionDigits: Math.min(d, 2), maximumFractionDigits: d }).format(v);
 const sign = (v, d) => { const r = +v.toFixed(d); return r > 0 ? "+" : r < 0 ? "−" : "±"; };
-export const money = (v, signed = false) => hidden ? "•••• €" : (signed ? sign(v, 2) : v < 0 ? "−" : "") + num(Math.abs(v), 2) + " €";
-export const pct = (v, signed = true, d = 1) => (signed ? sign(v, d) : "") + new Intl.NumberFormat("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d }).format(Math.abs(v)) + " %";
+const euro = text => lang === "de" ? text + " €" : "€" + text;
+export const money = (v, signed = false) => hidden ? euro("••••") : (signed ? sign(v, 2) : v < 0 ? "−" : "") + euro(num(Math.abs(v), 2));
+/** Betrag ohne Cent. */
+export const whole = v => money(Math.round(v)).replace(/[.,]00(?=( €)?$)/, "");
+export const pct = (v, signed = true, d = 1) => (signed ? sign(v, d) : "") + new Intl.NumberFormat(NUMBERS, { minimumFractionDigits: d, maximumFractionDigits: d }).format(Math.abs(v)) + (lang === "de" ? " %" : "%");
 const tz = { timeZone: "Europe/Vienna" };
-export const clock = ts => new Date(ts * 1000).toLocaleTimeString("de-AT", { ...tz, hour: "2-digit", minute: "2-digit" });
-export const day = ts => new Date(ts * 1000).toLocaleDateString("de-AT", { ...tz, day: "2-digit", month: "2-digit", year: "numeric" });
+export const clock = ts => new Date(ts * 1000).toLocaleTimeString(LOCALE, { ...tz, hour: "2-digit", minute: "2-digit" });
+export const day = ts => new Date(ts * 1000).toLocaleDateString(LOCALE, { ...tz, day: "2-digit", month: "2-digit", year: "numeric" });
 
 let toastTimer;
 export function toast(text) {
