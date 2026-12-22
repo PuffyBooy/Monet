@@ -4,7 +4,7 @@ import time
 from bisect import bisect_right
 from datetime import date
 
-from . import db, quotes
+from . import cutout, db, quotes
 
 CATEGORIES = {"vehicle": "Fahrzeug", "watch": "Uhr und Schmuck", "tech": "Technik", "property": "Immobilie",
               "collectible": "Sammlerstück", "other": "Sonstiges"}
@@ -34,7 +34,8 @@ def timeline():
 
 
 def listing() -> list[dict]:
-    today, out = quotes.vienna_day(), []
+    today, out, able = quotes.vienna_day(), [], cutout.ready()
+    photos = {p["asset"]: {k: p[k] for k in ("width", "height", "color", "at")} for p in db.q("SELECT asset, width, height, color, at FROM asset_photos")}
     for a in db.q("SELECT * FROM assets ORDER BY name"):
         series = _series(a["id"])
         value = _at(series, today)
@@ -42,7 +43,7 @@ def listing() -> list[dict]:
         out.append({"id": a["id"], "name": a["name"], "category": a["category"], "details": a["details"],
                     "bought": a["bought"], "price": a["price"], "value": value, "gain": value - a["price"],
                     "gain_pct": (value / a["price"] - 1) * 100 if a["price"] else None,
-                    "source": last["source"], "valued": last["day"],
+                    "source": last["source"], "valued": last["day"], "photo": photos.get(a["id"]), "can_cut": able,
                     "estimate": json.loads(a["estimate"]) if a["estimate"] else None,
                     "series": [{"t": d, "value": v} for d, v in series if d < today] + [{"t": today, "value": value}]})
     return sorted(out, key=lambda a: -a["value"])
@@ -75,4 +76,25 @@ def set_value(asset_id: int, value: float, source: str) -> None:
 def remove(asset_id: int) -> None:
     with db.tx():
         db.q("DELETE FROM asset_values WHERE asset=?", asset_id)
+        db.q("DELETE FROM asset_photos WHERE asset=?", asset_id)
         db.q("DELETE FROM assets WHERE id=?", asset_id)
+
+
+def photo(asset_id: int) -> str | None:
+    """Das freigestellte Bild als Daten-Adresse."""
+    row = db.one("SELECT image FROM asset_photos WHERE asset=?", asset_id)
+    return "data:image/webp;base64," + row["image"] if row else None
+
+
+def set_photo(asset_id: int, cut: dict) -> dict:
+    """Gespeichert wird nur der freigestellte Gegenstand, nie das ganze Foto."""
+    with db.tx():
+        # Der Gegenstand kann gelöscht worden sein, während das Foto in Arbeit war.
+        if db.one("SELECT 1 FROM assets WHERE id=?", asset_id):
+            db.q("INSERT OR REPLACE INTO asset_photos(asset,image,width,height,color,at) VALUES(?,?,?,?,?,?)",
+                 asset_id, cut["image"], cut["width"], cut["height"], cut["color"], int(time.time() * 1000))
+    return detail(asset_id)["photo"]
+
+
+def remove_photo(asset_id: int) -> None:
+    db.q("DELETE FROM asset_photos WHERE asset=?", asset_id)

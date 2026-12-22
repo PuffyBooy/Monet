@@ -11,6 +11,8 @@ KEY_FILE = Path(os.environ.get("KEY_FILE", str(DATA_DIR / "app.key")))
 PLUGINS_REPO = os.environ.get("PLUGINS_REPO", "PuffyBooy/Monet")
 # Code-Plugins des Betreibers, ein Ordner je Plugin. Die App liest hier nur.
 EXTENSIONS_DIR = Path(os.environ.get("EXTENSIONS_DIR", "./extensions"))
+# Modell zum Freistellen von Fotos. Das Dockerfile lädt es. Ohne Datei bleibt es bei den Zeichnungen.
+CUTOUT_MODEL = Path(os.environ.get("CUTOUT_MODEL", "./cutout.onnx"))
 # Datum und Kennung des Stands, aus dem das Image gebaut wurde. install.sh setzt sie.
 VERSION = os.environ.get("VERSION", "")
 SYNC_MINUTES = int(os.environ.get("SYNC_MINUTES", "15"))

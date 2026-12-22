@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.routing import Route
 
-from . import actions, admin, areas, assets, auth, bank, config, connector, dates, db, depot, engine, errors, extensions, friends, goals, journal, logos, importer, oauth, plugins, quotes, review, service, spending, statement, texts, traderepublic, transfer, valuation, work, xray
+from . import actions, admin, areas, assets, auth, bank, config, connector, cutout, dates, db, depot, engine, errors, extensions, friends, goals, journal, logos, importer, oauth, plugins, quotes, review, service, spending, statement, texts, traderepublic, transfer, valuation, work, xray
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 log = logging.getLogger("app")
@@ -1021,6 +1021,32 @@ def asset_estimate(asset_id: int, _=Depends(auth.require)):
         valuation.start(asset_id)
     except valuation.Unavailable as e:
         raise HTTPException(400, str(e)) from None
+    return {"ok": True}
+
+
+@app.get("/api/assets/{asset_id}/photo")
+def asset_photo(asset_id: int, _=Depends(auth.require)):
+    actions.asset(asset_id)
+    if not (image := assets.photo(asset_id)):
+        raise HTTPException(404, "Dieses Foto gibt es nicht mehr.")
+    return {"image": image}
+
+
+@app.post("/api/assets/{asset_id}/photo")
+def asset_photo_add(asset_id: int, file: UploadFile = File(), sess=Depends(auth.require)):
+    auth.slow_down("photo", str(sess["user"]), 30, 3600)
+    actions.asset(asset_id)
+    try:
+        cut = cutout.cut(file.file.read())
+    except cutout.Unavailable as e:
+        raise HTTPException(400, str(e)) from None
+    actions.asset(asset_id)
+    return assets.set_photo(asset_id, cut)
+
+
+@app.delete("/api/assets/{asset_id}/photo")
+def asset_photo_delete(asset_id: int, _=Depends(auth.require)):
+    assets.remove_photo(asset_id)
     return {"ok": True}
 
 
