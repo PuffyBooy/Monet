@@ -33,6 +33,7 @@ Investments, bank accounts, spending, savings goals and belongings in one web ap
 - **Daily recap**: winners, losers and a comparison with the DAX and S&P 500 for every trading day since your first purchase.
 - **Savings goals**: progress and a forecast with an adjustable savings rate.
 - **Belongings**: motorbike, watch or electronics with their estimated value and depreciation.
+- **Several users**: invite your family, everyone with their own sign-in and separate, encrypted data.
 - **Monthly recap**: a short summary of your month, written by AI if you want.
 
 The app runs in the browser and can be added to the home screen on iPhone and Android like a native app. The interface comes in English and German. It follows your browser and can be changed in the settings. Light and dark follow your device.
@@ -101,9 +102,12 @@ Date,ISIN,Name,Type,Shares,Price,Account
 
 - You sign in with a passkey plus a one-time code. There is no password.
 - All connections are read-only. The app cannot buy, sell or transfer anything.
-- The Trade Republic PIN is never stored. Credentials are encrypted in the database, with the key kept separately.
+- The Trade Republic PIN is never stored. Credentials are encrypted once more inside the database, with the key kept separately.
 - The browser loads nothing from other sites, and there is no tracking or advertising.
-- Each installation is meant for one person. For another person, install it a second time.
+- The whole database is encrypted, with a separate key for each user. A stolen disk or backup is useless without `app.key`.
+- Each user chooses in the settings who holds that key:
+  - **Automatic** (default): the server can decrypt the data, so it updates every 15 minutes even when nobody is signed in. Anyone with full access to the server can reach the data.
+  - **Only when signed in**: the key opens with your own data password and stays in memory only while you use the app and for up to 15 minutes afterwards. Data updates while the app is open. If you lose both the data password and the rescue key, the data is gone.
 
 What leaves your server:
 
@@ -115,16 +119,22 @@ What leaves your server:
 
 Found a vulnerability? Please report it through [security advisories](https://github.com/PuffyBooy/Monet/security/advisories/new), not as a public issue.
 
+## Several users
+
+One installation can hold up to ten people, for example a family. The person who sets it up is the owner and invites others under **Settings → Users**. An invitation is a link that works once, for seven days.
+
+Everyone has their own sign-in, their own encrypted database and their own access to Trade Republic, Enable Banking and AI. Nothing is shared, and the owner cannot see other people's data in the app. The owner can delete users and send a new sign-in link if someone loses their device.
+
 ## Operation
 
 | Task | Command |
 |---|---|
 | Update | `git pull && ./deploy/install.sh` |
 | View the log | `docker compose logs -f app` in the `deploy` folder |
-| Reset the sign-in | `docker compose exec app python -m app.cli reset-login` in the `deploy` folder |
+| Reset the owner's sign-in | `docker compose exec app python -m app.cli reset-login` in the `deploy` folder |
 | Copy the backups | `docker compose cp app:/data/backup ./backup` in the `deploy` folder |
 
-The app backs up its database every day and keeps 14 days. Store `app.key` and `.env` separately from the backups.
+The app backs up its databases every day, encrypted, and keeps 14 days. Store `app.key` and `.env` separately from the backups.
 
 Your country is set as `COUNTRY` in `deploy/.env`. It decides which banks are listed and where the app looks for comparable prices for belongings. Times are in Central European Time.
 
