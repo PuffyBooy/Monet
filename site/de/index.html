@@ -17,7 +17,8 @@
 <meta property="og:url" content="__SITE__/de/">
 <meta property="og:image" content="__SITE__/img/share-de.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="../favicon.ico">
+<link rel="icon" href="../favicon.ico" sizes="32x32">
+<link rel="icon" href="../img/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../icon-180.png">
 <link rel="preload" href="../figtree.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../style.css">
@@ -27,7 +28,7 @@
 <header class="hero">
   <canvas aria-hidden="true"></canvas><canvas aria-hidden="true"></canvas>
   <nav class="wrap">
-    <a class="brand" href="./"><svg class="mark" viewBox="85 105 342 310" aria-hidden="true"><path d="M93 300V206A95 95 0 0 1 256 139A95 95 0 0 1 419 206V300H365V206A41 41 0 0 0 283 206V300H229V206A41 41 0 0 0 147 206V300Z"/><path opacity=".65" d="M93 322h54v24H93zM229 322h54v24h-54zM365 322h54v24h-54z"/><path opacity=".45" d="M93 358h54v20H93zM229 358h54v20h-54zM365 358h54v20h-54z"/><path opacity=".25" d="M93 390h54v16H93zM229 390h54v16h-54zM365 390h54v16h-54z"/></svg>Monet</a>
+    <a class="brand" href="./"><img src="../img/logo.svg" width="64" height="64" alt="">Monet</a>
     <a class="wide" href="#funktionen">Funktionen</a>
     <a class="wide" href="#konten">Konten</a>
     <a class="wide" href="#sicherheit">Sicherheit</a>
@@ -43,21 +44,21 @@
 <main>
 <div class="scene" data-scene="pond"><canvas aria-hidden="true"></canvas>
 <figure class="laptop wrap">
-  <picture><source media="(max-width:759px)" srcset="../img/overview-de.webp" width="780" height="1050">
-  <img src="../img/laptop-de.webp" srcset="../img/laptop-de-small.webp 1100w, ../img/laptop-de.webp 2200w" sizes="(min-width:1240px) 1140px, 92vw" width="2200" height="1433" alt="Übersicht von Monet: Gesamtvermögen mit Verlauf über drei Monate"></picture>
-  <figcaption class="note">Alle Zahlen in den Bildern sind frei erfunden.</figcaption>
+  <div class="try"><picture><source media="(max-width:759px)" srcset="../img/overview-de.webp" width="780" height="1050">
+  <img src="../img/laptop-de.webp" srcset="../img/laptop-de-small.webp 1100w, ../img/laptop-de.webp 2200w" sizes="(min-width:1240px) 1140px, 92vw" width="2200" height="1433" alt="Übersicht von Monet: Gesamtvermögen mit Verlauf über drei Monate"></picture><button type="button" data-demo="home" data-title="Vorschau von Monet" hidden>App ausprobieren</button></div>
+  <figcaption class="note">Die Vorschau läuft direkt hier, mit frei erfundenen Zahlen. Gespeichert wird nichts.</figcaption>
 </figure>
 
 <section class="band" id="funktionen">
   <div class="wrap title"><h2>Alles drin, vom Einkauf bis zum ETF</h2>
     <div class="arrows"><button type="button" aria-label="Zurück"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" aria-label="Weiter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div></div>
   <ul class="phones" tabindex="0" aria-label="Funktionen">
-    <li><img src="../img/spending-de.webp" width="640" height="1385" loading="lazy" alt=""><h3>Alltag</h3><p>Ausgaben je Woche und Monat, mit automatischen Kategorien, Budgets und erkannten Fixkosten.</p></li>
-    <li><img src="../img/portfolio-de.webp" width="640" height="1385" loading="lazy" alt=""><h3>Depot</h3><p>Jede Position mit Kurve, Verlauf und Käufen. Ein Kalender zeigt Dividenden und Sparpläne.</p></li>
-    <li><img src="../img/analysis-de.webp" width="640" height="1385" loading="lazy" alt=""><h3>X-Ray</h3><p>Der Ring zeigt, wie viel von einer Firma du direkt hältst und wie viel über ETFs dazukommt.</p></li>
-    <li><img src="../img/recap-de.webp" width="640" height="1385" loading="lazy" alt=""><h3>Tagesrückblick</h3><p>Gewinner, Verlierer und der Vergleich mit DAX und S&amp;P 500, für jeden Handelstag seit dem ersten Kauf.</p></li>
-    <li><img src="../img/goal-de.webp" width="640" height="1385" loading="lazy" alt=""><h3>Sparziele</h3><p>Fortschritt und Prognose. Stell die Sparrate ein und sieh, wann du am Ziel bist.</p></li>
-    <li><img src="../img/things-de.webp" width="640" height="1385" loading="lazy" alt=""><h3>Sachwerte</h3><p>Fahrrad, Motorrad oder Uhr mit geschätztem Wert und Wertverlust.</p></li>
+    <li><div class="try"><img src="../img/spending-de.webp" width="640" height="1385" loading="lazy" alt=""><button type="button" data-demo="daily" data-title="Vorschau von Monet" aria-label="Ausprobieren: Alltag" hidden>Ausprobieren</button></div><h3>Alltag</h3><p>Ausgaben je Woche und Monat, mit automatischen Kategorien, Budgets und erkannten Fixkosten.</p></li>
+    <li><div class="try"><img src="../img/portfolio-de.webp" width="640" height="1385" loading="lazy" alt=""><button type="button" data-demo="list" data-title="Vorschau von Monet" aria-label="Ausprobieren: Depot" hidden>Ausprobieren</button></div><h3>Depot</h3><p>Jede Position mit Kurve, Verlauf und Käufen. Ein Kalender zeigt Dividenden und Sparpläne.</p></li>
+    <li><div class="try"><img src="../img/analysis-de.webp" width="640" height="1385" loading="lazy" alt=""><button type="button" data-demo="split" data-title="Vorschau von Monet" aria-label="Ausprobieren: X-Ray" hidden>Ausprobieren</button></div><h3>X-Ray</h3><p>Der Ring zeigt, wie viel von einer Firma du direkt hältst und wie viel über ETFs dazukommt.</p></li>
+    <li><div class="try"><img src="../img/recap-de.webp" width="640" height="1385" loading="lazy" alt=""><button type="button" data-demo="recap" data-title="Vorschau von Monet" aria-label="Ausprobieren: Tagesrückblick" hidden>Ausprobieren</button></div><h3>Tagesrückblick</h3><p>Gewinner, Verlierer und der Vergleich mit DAX und S&amp;P 500, für jeden Handelstag seit dem ersten Kauf.</p></li>
+    <li><div class="try"><img src="../img/goal-de.webp" width="640" height="1385" loading="lazy" alt=""><button type="button" data-demo="goal" data-title="Vorschau von Monet" aria-label="Ausprobieren: Sparziele" hidden>Ausprobieren</button></div><h3>Sparziele</h3><p>Fortschritt und Prognose. Stell die Sparrate ein und sieh, wann du am Ziel bist.</p></li>
+    <li><div class="try"><img src="../img/things-de.webp" width="640" height="1385" loading="lazy" alt=""><button type="button" data-demo="things" data-title="Vorschau von Monet" aria-label="Ausprobieren: Sachwerte" hidden>Ausprobieren</button></div><h3>Sachwerte</h3><p>Fahrrad, Motorrad oder Uhr mit geschätztem Wert und Wertverlust.</p></li>
   </ul>
   <ul class="wrap facts">
     <li><h3>Jeder für sich</h3><p>Familie und Freunde nutzen Monet mit eigenem Login und eigener verschlüsselter Datenbank.</p></li>
