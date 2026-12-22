@@ -51,6 +51,10 @@ addEventListener("click", e => { if (e.target.closest?.("a[href]")) { e.preventD
 const PAGES = ["home", "daily", "list", "split", "things", "friends"], page = query.get("page") ?? "home";
 const OPEN = { recap: ".dayopen", goal: ".goals button" };
 for (let tries = 0; tries < 200 && !document.querySelector(".tabs button"); tries++) await new Promise(done => setTimeout(done, 50));
-if (page in OPEN) document.querySelector(OPEN[page])?.click();
-else if (page !== "home") document.querySelectorAll(".tabs button")[PAGES.indexOf(page)]?.click();
+if (page in OPEN) {
+  document.querySelector(OPEN[page])?.click();
+  // Niemand hat hier die Tastatur benutzt, darum soll auch kein Knopf umrandet sein.
+  for (let tries = 0; tries < 40 && !document.querySelector("dialog[open]"); tries++) await new Promise(done => setTimeout(done, 50));
+  document.activeElement?.blur();
+} else if (page !== "home") document.querySelectorAll(".tabs button")[PAGES.indexOf(page)]?.click();
 parent.postMessage("demo", location.origin);
