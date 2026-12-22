@@ -61,13 +61,12 @@ async def guard(request: Request, call_next):
     else:
         response = await call_next(request)
     h = response.headers
-    # Ein Logo kommt von außen und darf auch direkt geöffnet nichts ausführen.
-    h["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox" if request.url.path.startswith("/api/logo/") else CSP
+    h["Content-Security-Policy"] = CSP
     h["X-Content-Type-Options"] = "nosniff"
     h["Referrer-Policy"] = "no-referrer"
     h["X-Robots-Tag"] = "noindex, nofollow"
     h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
-    h["Cache-Control"] = "private, max-age=604800" if request.url.path.startswith("/api/logo/") and response.status_code == 200 else "no-store" if request.url.path.startswith("/api/") else "no-cache"
+    h["Cache-Control"] = "no-store" if request.url.path.startswith("/api/") else "no-cache"
     return response
 
 
@@ -291,13 +290,6 @@ def import_file(file: UploadFile = File(), _=Depends(auth.require)):
     dates.refresh()
     xray.refresh()
     return {"message": message}
-
-
-@app.get("/api/logo/{isin}")
-def logo(isin: str, _=Depends(auth.require)):
-    if isin not in logos.known():
-        raise HTTPException(404, "Kein Logo vorhanden.")
-    return FileResponse(logos.path(isin), media_type="image/svg+xml")
 
 
 # --- Rückblicke, Kalender, Sparziele ------------------------------------------------

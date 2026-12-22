@@ -116,8 +116,18 @@ def test_history_is_rebuilt_from_trades():
     db.q("INSERT INTO closes VALUES('US0378331005',?,150)", d[2])
     pts = {p["t"]: p for p in engine.history("1M")}
     assert pts[d[0]]["value"] == 1000
-    assert pts[d[1]] == {"t": d[1], "value": 1000, "invested": 1000}
+    assert pts[d[1]] == {"t": d[1], "value": 1000, "invested": 1000, "bought": 200}
     assert pts[d[2]] == {"t": d[2], "value": 1100, "invested": 1000}
+
+
+def test_spark_ends_with_the_current_price():
+    importer.run(DADAT)
+    isin = db.one("SELECT isin FROM positions LIMIT 1")["isin"]
+    for n in range(1, 200):
+        db.q("INSERT INTO closes VALUES(?,?,?)", isin, (date.today() - timedelta(days=n)).isoformat(), 100 + n)
+    db.q("INSERT INTO prices VALUES(?,?,?,?,?) ON CONFLICT(isin) DO UPDATE SET price=excluded.price", isin, 99, 98, int(time.time()), "tr")
+    spark = next(p for p in engine.portfolio()["positions"] if p["isin"] == isin)["spark"]
+    assert spark[-1] == 99 and spark[0] > 250 and 30 <= len(spark) <= 80
 
 
 def test_yahoo_chart_prev_close_and_currency(monkeypatch):

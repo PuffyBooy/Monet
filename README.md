@@ -28,14 +28,14 @@ Investments, bank accounts, spending, savings goals and belongings in one web ap
 
 - **Overview**: net worth over time, today's result, gain since purchase and allocation.
 - **Spending**: by week and month, with automatic categories, budgets, detected fixed costs and cash in hand.
-- **Portfolio**: every position with its logo, price history and purchases, plus a calendar for dividends and savings plans.
-- **Analysis**: allocation by company, type, sector, country and account. X-Ray shows how much of a company you also hold through ETFs.
+- **Portfolio**: every position with a small price chart, history and purchases, plus a calendar for dividends and savings plans.
+- **Analysis**: allocation by company, type, sector, country and account. X-Ray shows as a ring how much of a company you also hold through ETFs.
 - **Daily recap**: winners, losers and a comparison with the DAX and S&P 500 for every trading day since your first purchase.
 - **Savings goals**: progress and a forecast with an adjustable savings rate.
 - **Belongings**: motorbike, watch or electronics with their estimated value and depreciation.
 - **Monthly recap**: a short summary of your month, written by AI if you want.
 
-The app runs in the browser and can be added to the home screen on iPhone and Android like a native app. The interface comes in English and German. It follows your browser and can be changed in the settings.
+The app runs in the browser and can be added to the home screen on iPhone and Android like a native app. The interface comes in English and German. It follows your browser and can be changed in the settings. Light and dark follow your device.
 
 ## Supported accounts
 
@@ -110,7 +110,7 @@ What leaves your server:
 | Destination | What |
 |---|---|
 | Trade Republic, Enable Banking | the sign-in to your own accounts |
-| Yahoo Finance, iShares, logos from Trade Republic | requests about securities, without quantities |
+| Yahoo Finance, iShares, brand colours from Trade Republic | requests about securities, without quantities |
 | Claude, only with your own key | Categories: merchant names only. Belongings: only the details of the item. Monthly recap: totals per category, largest merchants, portfolio figures and savings goals, without people's names, account numbers or payment references. Can be turned off. |
 
 Found a vulnerability? Please report it through [security advisories](https://github.com/PuffyBooy/Monet/security/advisories/new), not as a public issue.

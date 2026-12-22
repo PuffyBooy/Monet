@@ -1,6 +1,6 @@
 import { say, message, payee } from "./i18n.js";
 import { api, h, money, whole, pct, num, day, toast, store } from "./util.js";
-import { donut } from "./charts.js";
+import { ring } from "./charts.js";
 import { form } from "./auth.js";
 import { monthCard } from "./review.js";
 import { I, icon, tint, seg, card, more, chip, tile, amount, facts, brandColor, sheet, text, dm, pager } from "./ui.js";
@@ -62,11 +62,16 @@ function columns() {
   h("div.names", { "aria-hidden": "true" }, ...view.bars.slice(-8).map(b => h("span", {}, name(b, true)))));
 }
 
+/** Ring der Kategorien, zuerst mit der Summe in der Mitte. */
+function wheel(parts, sum) {
+  const r = ring(parts, { center: i => i ? [h("strong", {}, whole(i.share * sum)), h("span", {}, i.name)] : [h("strong", {}, whole(sum)), h("span", {}, say("ausgegeben"))] });
+  r.select(-1); r.classList.add("small-ring"); return r;
+}
 function split() {
-  const items = view.categories.filter(c => c.value > 0), sum = items.reduce((s, c) => s + c.value, 0), ring = items.filter(c => COLOR[c.id]).map(c => ({ name: say(c.name), share: c.value / sum, color: color(c.id) }));
+  const items = view.categories.filter(c => c.value > 0), sum = items.reduce((s, c) => s + c.value, 0), parts = items.filter(c => COLOR[c.id]).map(c => ({ name: say(c.name), share: c.value / sum, color: color(c.id) }));
   const rest = items.filter(c => !COLOR[c.id]).reduce((s, c) => s + c.value, 0);
-  if (rest) ring.push({ name: say("Weitere"), share: rest / sum, color: REST });
-  return card(say("Kategorien"), null, items.length ? h("div.ring", {}, donut(ring, { center: whole(sum), sub: say("ausgegeben") })) : h("p.muted", {}, say("Keine Ausgaben in diesem Zeitraum.")),
+  if (rest) parts.push({ name: say("Weitere"), share: rest / sum, color: REST });
+  return card(say("Kategorien"), null, items.length ? wheel(parts, sum) : h("p.muted", {}, say("Keine Ausgaben in diesem Zeitraum.")),
     h("ul.rows", {}, ...view.categories.map(c => h("li", {}, h("button.row", { onclick: () => openCategory(c) }, tint(h("i.spot"), color(c.id)), h("span.grow", {}, say(c.name), c.budget ? budget(c) : null),
       h("span.end", {}, money(c.value), sum && c.value > 0 ? h("small.muted", {}, pct(c.value / sum * 100, false, 0)) : null))))));
 }
@@ -77,11 +82,11 @@ function budget(c) {
 
 function recurring() {
   if (!view.recurring.length) return null;
-  return card(say("Fixkosten und Abos"), null, h("ul.rows", {}, ...view.recurring.map(r => h("li", {}, h("button.row", { onclick: () => openRecurring(r) }, chip(payee(r.name), color(r.category)),
+  return card(say("Fixkosten und Abos"), null, h("ul.rows", {}, ...view.recurring.map(r => h("li", {}, h("button.row", { onclick: () => openRecurring(r) }, chip(payee(r.name)),
     h("span.grow", {}, payee(r.name), h("small", {}, say("{0}, ca. {1}", say(r.rhythm), dm(r.next)))), h("span.end", {}, money(r.amount, r.amount > 0)))))));
 }
 
-const row = t => h("li", {}, h("button.row", { onclick: () => openTx(t) }, chip(payee(t.name), color(t.category)), h("span.grow", {}, payee(t.name), h("small", {}, say(view.names[t.category]))), h("span.end" + (t.amount > 0 && t.category !== "transfer" ? ".up" : ""), {}, money(t.amount, t.amount > 0))));
+const row = t => h("li", {}, h("button.row", { onclick: () => openTx(t) }, chip(payee(t.name)), h("span.grow", {}, payee(t.name), h("small", {}, say(view.names[t.category]))), h("span.end" + (t.amount > 0 && t.category !== "transfer" ? ".up" : ""), {}, money(t.amount, t.amount > 0))));
 const byDay = tx => { const g = new Map(); for (const t of tx) g.set(t.day, [...(g.get(t.day) ?? []), t]); return [...g].flatMap(([d, l]) => [h("h3.dayname", {}, text(d, { weekday: "long", day: "numeric", month: "long" })), h("ul.rows", {}, ...l.map(row))]); };
 function list() {
   const tx = ui.all ? view.tx : view.tx.slice(0, 12);

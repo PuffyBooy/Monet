@@ -28,14 +28,14 @@ Depot, Girokonten, Ausgaben, Sparziele und Sachwerte in einer Web-App, die sich 
 
 - **Übersicht**: Gesamtvermögen mit Verlauf, Tagesergebnis, Gewinn seit Kauf und Verteilung.
 - **Alltag**: Ausgaben je Woche und Monat, automatische Kategorien, Budgets, erkannte Fixkosten und Bargeld.
-- **Depot**: alle Positionen mit Logo, Kursverlauf und Käufen, dazu ein Kalender für Dividenden und Sparpläne.
-- **Analyse**: Verteilung nach Firma, Art, Branche, Land und Konto. X-Ray zeigt, wie viel von einer Firma über ETFs dazukommt.
+- **Depot**: alle Positionen mit kleiner Kurve, Kursverlauf und Käufen, dazu ein Kalender für Dividenden und Sparpläne.
+- **Analyse**: Verteilung nach Firma, Art, Branche, Land und Konto. X-Ray zeigt als Ring, wie viel von einer Firma über ETFs dazukommt.
 - **Tagesrückblick**: Gewinner, Verlierer und der Vergleich mit DAX und S&P 500, für jeden Handelstag seit dem ersten Kauf.
 - **Sparziele**: Fortschritt und Prognose mit einstellbarer Sparrate.
 - **Sachwerte**: Motorrad, Uhr oder Technik mit geschätztem Wert und Wertverlust.
 - **Monatsrückblick**: eine kurze Zusammenfassung deines Monats, auf Wunsch per KI geschrieben.
 
-Die App läuft im Browser und lässt sich am iPhone und auf Android wie eine App auf den Startbildschirm legen. Die Oberfläche gibt es auf Deutsch und Englisch. Sie richtet sich nach dem Browser und lässt sich in den Einstellungen umstellen.
+Die App läuft im Browser und lässt sich am iPhone und auf Android wie eine App auf den Startbildschirm legen. Die Oberfläche gibt es auf Deutsch und Englisch. Sie richtet sich nach dem Browser und lässt sich in den Einstellungen umstellen. Hell und Dunkel folgen deinem Gerät.
 
 ## Welche Konten gehen?
 
@@ -108,7 +108,7 @@ Was den Server verlässt:
 | Ziel | Was |
 |---|---|
 | Trade Republic, Enable Banking | die Anmeldung an deinen eigenen Konten |
-| Yahoo Finance, iShares, Logos von Trade Republic | Abfragen zu Wertpapieren, ohne Stückzahlen |
+| Yahoo Finance, iShares, Markenfarben von Trade Republic | Abfragen zu Wertpapieren, ohne Stückzahlen |
 | Claude, nur mit eigenem Schlüssel | Kategorien: nur Händlernamen. Sachwerte: nur Angaben zum Gegenstand. Monatsrückblick: Summen je Kategorie, größte Händler, Depotzahlen und Sparziele, ohne Personennamen, Kontonummern und Verwendungszwecke. Abschaltbar. |
 
 Eine Lücke gefunden? Melde sie bitte über [Security Advisories](https://github.com/PuffyBooy/Monet/security/advisories/new) und nicht als öffentliches Issue.

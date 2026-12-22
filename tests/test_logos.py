@@ -3,7 +3,7 @@ from types import SimpleNamespace as NS
 from app import db, logos
 
 
-def test_logo_is_stored_once_and_color_is_found(monkeypatch):
+def test_logo_is_read_once_and_color_is_found(monkeypatch):
     calls = []
 
     def get(url, **k):
@@ -16,7 +16,6 @@ def test_logo_is_stored_once_and_color_is_found(monkeypatch):
     logos.refresh()
     logos.refresh()
     assert logos.known() == {"US67066G1040": "#76b900"} and len(calls) == 2
-    assert logos.path("US67066G1040").exists()
 
 
 def test_grey_logo_has_no_color():

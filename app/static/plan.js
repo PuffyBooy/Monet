@@ -5,7 +5,7 @@ import { form } from "./auth.js";
 import { I, icon, card, more, tile, amount, facts, seg, sheet, text } from "./ui.js";
 import { eventRow } from "./review.js";
 
-let plan = null, dates = null, colors = {}, reload = null;
+let plan = null, dates = null, reload = null;
 export async function loadPlan() { [plan, dates] = await Promise.all([api("/goals"), api("/calendar")]); }
 const dialog = document.getElementById("dialog");
 
@@ -79,10 +79,9 @@ function removal(id) {
 }
 
 // ---------- Kalender ----------
-export function calendarCard(palette) {
-  colors = palette;
+export function calendarCard() {
   if (!dates?.events.length) return null;
-  return card(say("Kalender"), more(say("Alle"), () => openCalendar("all")), h("ul.rows", {}, ...dates.next.slice(0, 4).map(e => eventRow(e, colors))));
+  return card(say("Kalender"), more(say("Alle"), () => openCalendar("all")), h("ul.rows", {}, ...dates.next.slice(0, 4).map(e => eventRow(e))));
 }
 function openCalendar(kind) {
   const first = dates.today.slice(0, 7), months = Array.from({ length: 12 }, (_, i) => month(i).slice(0, 7)), pays = dates.events.filter(e => e.kind === "dividend"), sums = months.map(m => pays.filter(e => e.day.startsWith(m)).reduce((s, e) => s + e.amount, 0)), max = Math.max(...sums, .01);
@@ -92,6 +91,6 @@ function openCalendar(kind) {
     h("div.months", {}, h("div.plot.few", { role: "img", "aria-label": months.map((m, i) => `${text(m + "-01", { month: "long" })} ${money(sums[i])}`).join(", ") }, ...sums.map((s, i) => { const b = h("i" + (s ? ".on" : ""), { title: `${text(months[i] + "-01", { month: "long" })}: ${money(s)}` }); b.style.height = Math.max(2, s / max * 100) + "%"; return b; })),
       h("div.names", { "aria-hidden": "true" }, ...months.map(m => h("span", {}, text(m + "-01", { month: "narrow" })))))) : null,
     seg(say("Anzeigen"), [["all", say("Alles")], ["dividend", say("Dividenden")], ["plan", say("Sparpläne")]], kind, openCalendar),
-    ...(shown.length ? [...groups].map(([m, l]) => card(m === first ? say("Diesen Monat") : text(m + "-01", { month: "long", year: "numeric" }), null, h("ul.rows", {}, ...l.map(e => eventRow(e, colors))))) : [h("p.muted.note", {}, say("Hier steht noch nichts an."))]),
+    ...(shown.length ? [...groups].map(([m, l]) => card(m === first ? say("Diesen Monat") : text(m + "-01", { month: "long", year: "numeric" }), null, h("ul.rows", {}, ...l.map(e => eventRow(e))))) : [h("p.muted.note", {}, say("Hier steht noch nichts an."))]),
     h("p.small.muted.note", {}, say("Wer die Aktie am Tag vor dem Ex-Tag hat, bekommt die Dividende. Ausgezahlt wird einige Tage bis Wochen später."), dates.plans_live ? "" : say(" Sparpläne sind aus deinen bisherigen Käufen erkannt.")));
 }

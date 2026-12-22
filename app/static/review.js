@@ -3,18 +3,17 @@ import { api, h, money, pct, isHidden, toast } from "./util.js";
 import { icon, I, card, more, chip, tile, tone, delta, sheet, text, dm, pager, tint } from "./ui.js";
 
 const dialog = document.getElementById("dialog");
-let today = null, latest = null, colors = {};
+let today = null, latest = null;
 export async function loadReview() { [today, latest] = await Promise.all([api("/day"), api("/review")]); }
 
 const long = d => text(d, { weekday: "long", day: "numeric", month: "long" });
 const monthName = m => text(m + "-01", { month: "long", year: "numeric" });
-const mover = r => h("li.row", {}, chip(r.name, colors[r.name] ?? "#55555c", r.isin), h("span.grow", {}, r.name), h("span.end", {}, delta(r.pct, pct(r.pct)), h("small", {}, money(r.change, true))));
+const mover = r => h("li.row", {}, chip(r.name), h("span.grow", {}, r.name), h("span.end", {}, delta(r.pct, pct(r.pct)), h("small", {}, money(r.change, true))));
 
 // ---------- Tag ----------
-export function dayCard(palette) {
-  colors = palette;
+export function dayCard() {
   if (!today?.day) return null;
-  const best = today.top[0], worst = today.flop[0], mark = (label, r) => r ? h("span.mover", {}, chip(r.name, colors[r.name] ?? "#55555c", r.isin), h("span", {}, h("small", {}, label), h("b" + tone(r.pct), {}, pct(r.pct)))) : null;
+  const best = today.top[0], worst = today.flop[0], mark = (label, r) => r ? h("span.mover", {}, chip(r.name), h("span", {}, h("small", {}, label), h("b" + tone(r.pct), {}, pct(r.pct)))) : null;
   return h("section.card", {}, h("button.dayopen", { onclick: () => openDay() }, h("span.head", {}, h("span.grow", {}, h("b", {}, say("Tagesrückblick")), h("small", {}, `${long(today.day)}${today.live ? say(", Zwischenstand") : ""}`)), icon(I.go)),
     h("span.movers", {}, h("span.mover.sum", {}, h("span", {}, h("small", {}, say("Dein Depot")), h("b" + tone(today.change), {}, money(today.change, true)))), mark("Top", best), mark("Flop", worst))));
 }
@@ -45,9 +44,9 @@ export async function openDay(day) {
     d.flop.length ? card(say("Verlierer"), null, h("ul.rows", {}, ...d.flop.map(mover))) : null,
     card(say("Dein Geld"), null, m.items.length ? h("div.tiles", {}, tile(say("Ausgegeben"), money(m.out)), tile(say("Eingegangen"), money(m.in))) : h("p.muted", {}, say("Keine Umsätze an diesem Tag.")),
       m.items.length ? h("ul.rows.tight", {}, ...m.items.slice(0, 5).map(t => h("li.row", {}, h("span.grow", {}, payee(t.name)), h("span.end" + (t.amount > 0 ? ".up" : ""), {}, money(t.amount, t.amount > 0))))) : null),
-    d.coming.length ? card(say("Als Nächstes"), null, h("ul.rows", {}, ...d.coming.map(e => eventRow(e, colors)))) : null);
+    d.coming.length ? card(say("Als Nächstes"), null, h("ul.rows", {}, ...d.coming.map(e => eventRow(e)))) : null);
 }
-export const eventRow = (e, palette) => h("li.row", {}, chip(e.name, palette[e.name] ?? "#55555c", e.isin), h("span.grow", {}, e.name, h("small", {}, e.kind === "plan" ? say("Sparplan, {0}", dm(e.day)) : e.ex ? say("Dividende kommt bald") : say("Ex-Tag ca. {0}", dm(e.day)))),
+export const eventRow = e => h("li.row", {}, chip(e.name), h("span.grow", {}, e.name, h("small", {}, e.kind === "plan" ? say("Sparplan, {0}", dm(e.day)) : e.ex ? say("Dividende kommt bald") : say("Ex-Tag ca. {0}", dm(e.day)))),
   h("span.end" + (e.kind === "dividend" ? ".up" : ""), {}, (e.kind === "dividend" && !e.ex ? say("ca. ") : "") + money(e.amount, e.kind === "dividend")));
 
 // ---------- Monat ----------

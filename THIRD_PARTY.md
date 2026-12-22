@@ -3,7 +3,7 @@
 | Component | License | Used for |
 |---|---|---|
 | [pytr](https://github.com/pytr-org/pytr) | MIT | Read-only access to Trade Republic |
-| [curl_cffi](https://github.com/lexiforest/curl_cffi) | MIT | Fetching prices, logos and fund holdings |
+| [curl_cffi](https://github.com/lexiforest/curl_cffi) | MIT | Fetching prices, brand colours and fund holdings |
 | [FastAPI](https://github.com/fastapi/fastapi) | MIT | Web API |
 | [webauthn](https://github.com/duo-labs/py_webauthn) | BSD-3-Clause | Passkeys |
 | [PyOTP](https://github.com/pyauth/pyotp) | MIT | Second factor |

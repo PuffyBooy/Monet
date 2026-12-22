@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Monet</title>
-<meta name="theme-color" content="#0b0b0c">
+<meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#eff5f7" media="(prefers-color-scheme: light)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Monet">
@@ -17,6 +18,7 @@
 <script type="module" src="/app.js"></script>
 </head>
 <body>
+<canvas id="water" aria-hidden="true"></canvas>
 <main id="app" aria-busy="true"></main>
 <dialog id="dialog"></dialog>
 <div id="toast" role="status"></div>
