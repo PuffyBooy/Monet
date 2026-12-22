@@ -2,7 +2,7 @@
 
 [English](README.md) · **Deutsch**
 
-<img src="app/static/icon.png" width="96" alt="Monet-Symbol">
+<img src="docs/logo.png" width="96" alt="Monet-Symbol">
 
 # Monet
 

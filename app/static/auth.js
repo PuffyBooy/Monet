@@ -3,7 +3,7 @@ import { api, passkeyCreate, passkeyGet, h } from "./util.js";
 const app = document.getElementById("app"), dialog = document.getElementById("dialog");
 
 const other = LANGS.find(([l]) => l !== lang);
-export const gate = (title, ...rest) => { dialog.close(); app.replaceChildren(h("div.gate", {}, h("img", { src: "/icon.png", alt: "", width: 72, height: 72 }), h("h1", {}, title), ...rest, h("button.text", { lang: other[0], onclick: () => choose(other[0]) }, other[1]))); app.removeAttribute("aria-busy"); };
+export const gate = (title, ...rest) => { dialog.close(); app.replaceChildren(h("div.gate", {}, h("img", { src: "/icon-180.png", alt: "", width: 72, height: 72 }), h("h1", {}, title), ...rest, h("button.text", { lang: other[0], onclick: () => choose(other[0]) }, other[1]))); app.removeAttribute("aria-busy"); };
 
 export function form(fields, label, submit) {
   const err = h("p.bad", { role: "alert" }), btn = h("button.primary", { type: "submit" }, label);
