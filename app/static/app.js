@@ -8,7 +8,8 @@ import { daily, dailyCard, loadDaily, connected } from "./daily.js";
 import { dayCard, loadReview } from "./review.js";
 import { goalsCard, calendarCard, loadPlan } from "./plan.js";
 import { form, gate, showLogin, showSetup } from "./auth.js";
-import { openSettings } from "./settings.js";
+import { consent } from "./apps.js";
+import { openSettings, welcome } from "./settings.js";
 
 const app = document.getElementById("app"), dialog = document.getElementById("dialog");
 const RANGES = ["1T", "1W", "1M", "3M", "1J", "MAX"], RANGE = { "1T": say("1T"), "1J": say("1J"), MAX: "Max" };
@@ -234,16 +235,19 @@ async function refresh(quiet) {
   busy = true; document.getElementById("refresh")?.classList.add("spin");
   try { await api("/refresh", {}); await load(); } catch (e) { if (!quiet) toast(e.message); } finally { busy = false; document.getElementById("refresh")?.classList.remove("spin"); }
 }
-const logout = () => { clearInterval(timer); data = null; showLogin(start); };
+// Neu laden, damit nichts von diesem Nutzer im Speicher bleibt.
+const logout = () => { store("welcome", ""); location.replace("/"); };
 const settings = () => openSettings({ data: () => data, load, refresh, logout }).catch(e => toast(e.message));
 async function start() {
   const s = await api("/state");
   if (adopt(s.lang)) return;
   if (!s.setup) return showSetup(start);
-  if (!s.authed) return showLogin(start);
+  if (!s.authed) return location.hash.length > 1 && location.pathname === "/" ? showSetup(start, true) : showLogin(start);
   // Der Server braucht die Sprache für die Texte von Claude.
   if (!s.lang || store("langsync")) { await api("/language", { lang }, "PUT"); store("langsync", ""); }
+  if (location.pathname === "/connect") return consent();
   await connected();
+  if (!s.welcome) return welcome(start);
   await load(); refresh(true);
   clearInterval(timer); timer = setInterval(() => document.visibilityState === "visible" && refresh(true), 300_000);
 }

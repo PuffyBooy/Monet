@@ -20,16 +20,25 @@ export function showLogin(done) {
   gate("Monet", form([h("p.muted", {}, say("Zuerst dein Passkey, danach der Code."))], say("Mit Passkey anmelden"), async () => {
     const { flow, options } = await api("/login/begin", {});
     await api("/login/passkey", { flow, credential: await passkeyGet(options) });
-    const f = form([codeField()], say("Anmelden"), async fd => { await api("/login/code", { flow, code: fd.get("code") }); done(); });
+    const f = form([codeField()], say("Anmelden"), async fd => { 
+      const r = await api("/login/code", { flow, code: fd.get("code") });
+      if (!r.locked) return done();
+      const u = form([h("label", {}, say("Datenpasswort oder Rettungsschlüssel"), h("input", { name: "password", type: "password", autocomplete: "current-password", maxlength: 200, required: true }))], say("Entsperren"), async p => { await api("/login/unlock", { flow, password: p.get("password") }); done(); });
+      gate(say("Deine Daten entsperren"), h("p.muted", {}, say("Du hast die strenge Verschlüsselung gewählt.")), u, h("button.text", { onclick: () => showLogin(done) }, say("Von vorne beginnen")));
+      u.querySelector("input").focus();
+    });
     gate(say("Noch der Code"), f, h("p.muted.small", {}, say("Kein Zugriff auf die App? Ein Wiederherstellungscode geht auch.")),
       h("button.text", { onclick: () => showLogin(done) }, say("Von vorne beginnen")));
     f.querySelector("input").focus();
   }));
 }
 
-export function showSetup(done) {
+/** invited: Die App läuft schon, der Code in der Adresse ist eine Einladung. */
+export function showSetup(done, invited) {
   const preset = location.hash.slice(1);
-  gate(say("Einrichten"), form([h("p.muted", {}, say("Den Einrichtungscode hat dir die Installation am Server angezeigt.")),
+  gate(invited ? say("Du bist eingeladen") : say("Einrichten"), form(invited ? [h("p", {}, say("Du bekommst einen eigenen Login und eigene Daten, die kein anderer Nutzer in der App sieht.")),
+    h("p.muted", {}, say("Gut zu wissen: Wer den Server betreibt, kann technisch an die Daten kommen. In den Einstellungen kannst du auf strenge Verschlüsselung umstellen.")), h("input", { name: "code", type: "hidden", value: preset })]
+    : [h("p.muted", {}, say("Den Einrichtungscode hat dir die Installation am Server angezeigt.")),
     h("label", {}, say("Einrichtungscode"), h("input", { name: "code", value: preset, autocomplete: "off", required: true }))], say("Weiter"), async fd => {
     const s = await api("/setup/begin", { code: fd.get("code") });
     history.replaceState(null, "", "/");

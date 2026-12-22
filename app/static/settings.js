@@ -1,7 +1,8 @@
 import { say, message, lang, choose, LANGS } from "./i18n.js";
-import { api, passkeyCreate, h, day, clock, toast } from "./util.js";
-import { form, codeField, recovery, strong } from "./auth.js";
+import { api, passkeyCreate, h, day, clock, toast, store } from "./util.js";
+import { form, gate, codeField, recovery, strong } from "./auth.js";
 import { seg } from "./ui.js";
+import { appsCard } from "./apps.js";
 const dialog = document.getElementById("dialog");
 const act = fn => async () => { try { await fn(); } catch (e) { toast(e.message); } };
 
@@ -20,43 +21,124 @@ function bankSetup(bank, again, ctx) {
     box, h("button.text", { onclick: choose }, bank.accounts.length ? say("Bank hinzufügen oder erneuern") : say("Bank verbinden"))];
 }
 
-/** ctx: { data(), load(), refresh(), logout() } */
-export async function openSettings(ctx) {
-  const [keys, ai, bank] = await Promise.all([api("/passkeys"), api("/ai"), api("/bank")]);
-  const again = () => openSettings(ctx), tr = ctx.data().accounts.find(a => a.id === "tr"), out = h("div"), live = tr && tr.status !== "file";
+const card = (title, ...kids) => h("section.card", {}, h("h2", {}, title), ...kids);
+/** Knopf für etwas, das sich nicht zurücknehmen lässt: erst der zweite Druck zählt. */
+const sure = (label, question, fn) => { const b = h("button.text", { onclick: act(async () => { if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = question; return; } await fn(); }) }, label); return b; };
+
+function brokerCard(tr, again, ctx) {
+  const out = h("div"), live = tr && tr.status !== "file";
   const wait = async () => {
     for (;;) {
       const s = await api("/tr/status");
+      if (!out.isConnected) return;
       if (s.state === "done") { toast(say("Trade Republic ist verbunden.")); await ctx.refresh(); return again(); }
       if (s.state === "failed") return out.replaceChildren(h("p.bad", { role: "alert" }, message(s.message)));
       if (s.state === "code") return out.replaceChildren(form([codeField(say("Code für Trade Republic"))], say("Bestätigen"), async fd => { await api("/tr/code", { code: fd.get("code") }); wait(); }));
-      if (s.state === "none" || !dialog.open) return;
+      if (s.state === "none") return;
       out.replaceChildren(h("p", { role: "status" }, say("Bitte jetzt in der Trade-Republic-App bestätigen. Noch {0} Sekunden.", s.seconds)));
       await new Promise(r => setTimeout(r, 2000));
     }
   };
-  const card = (title, ...kids) => h("section.card", {}, h("h2", {}, title), ...kids);
+  return card("Trade Republic",
+    h("p.muted", {}, tr?.status === "live" ? say("Verbunden. Letzter Abgleich um {0}.", clock(tr.as_of)) : tr?.status === "reauth" ? say("Die Anmeldung ist abgelaufen.") : tr?.status === "error" ? message(tr.message) : say("Noch nicht verbunden. Der Zugang ist inoffiziell und liest nur.")),
+    tr?.status === "live" ? null : form([
+      h("label", {}, say("Telefonnummer"), h("input", { name: "phone", type: "tel", autocomplete: "tel", placeholder: "+43", required: true })),
+      h("label", {}, "PIN", h("input", { name: "pin", type: "password", inputmode: "numeric", autocomplete: "off", maxlength: 4, required: true })),
+      h("p.small.muted", {}, say("Die PIN wird nur für die Anmeldung verwendet und nicht gespeichert."))], say("Verbinden"), async (fd, el) => {
+      await strong(() => api("/tr/connect", { phone: fd.get("phone"), pin: fd.get("pin") })); el.reset(); wait();
+    }), out,
+    live ? h("button.text", { onclick: act(async () => { await api("/tr/disconnect", {}); await ctx.load(); again(); }) }, say("Verbindung trennen")) : null);
+}
+
+const bankCard = (bank, again, ctx) => card(say("Girokonten"), ...bankSetup(bank, again, ctx));
+
+const fileCard = (again, ctx) => card(say("Bestand aus Datei"), h("p.muted", {}, say("Trade-Republic-Export, DADAT-Depotbestand, Startdatei oder für jedes andere Depot eine eigene Liste deiner Käufe. Aus dem Trade-Republic-Export kommen auch deine Umsätze.")),
+  form([h("input", { type: "file", name: "file", accept: ".csv,.json", "aria-label": say("Datei"), required: true })], say("Importieren"), async fd => {
+    const r = await api("/import", fd); await ctx.load(); await again(); toast(message(r.message)); }));
+
+const aiCard = (ai, again) => card(say("KI"), h("p.muted", {}, ai.ready ? say("Aktiv. Claude schätzt deine Sachwerte alle 30 Tage, ordnet unbekannte Händler zu und schreibt den Monatsrückblick.") : say("Claude schätzt den Wert deiner Sachwerte, ordnet Händler zu, die die App nicht kennt, und schreibt den Monatsrückblick. Dafür brauchst du einen eigenen API-Schlüssel, abgerechnet wird nach Verbrauch.")),
+  ai.ready ? h("label.switch", {}, h("span.grow", {}, say("Monatsrückblick von selbst schreiben")), h("input", { type: "checkbox", role: "switch", checked: ai.review, onchange: e => act(() => api("/review", { on: e.target.checked }, "PUT"))() })) : null,
+  h("p.small.muted", {}, say("An Claude gehen für Sachwerte die Angaben zum Gegenstand, für die Zuordnung nur Händlernamen. Für den Monatsrückblick gehen auch Beträge hin: Summen je Kategorie, die größten Händler, dein Depot und deine Sparziele. Personennamen filtert die App vorher heraus, Kontonummern und Verwendungszwecke gehen nie hinaus.")),
+  ai.ready ? h("button.text", { onclick: act(async () => { await api("/ai", null, "DELETE"); again(); }) }, say("Schlüssel löschen"))
+    : form([h("label", {}, say("API-Schlüssel"), h("input", { name: "key", type: "password", autocomplete: "off", required: true, maxlength: 200 })),
+      h("p.small.muted", {}, say("Der Schlüssel wird verschlüsselt gespeichert."))], say("Speichern"), async fd => {
+      await strong(() => api("/ai", { code: fd.get("key") })); again(); }));
+
+// ---------- Verschlüsselung ----------
+const password = (name, label, autocomplete) => h("label", {}, label, h("input", { name, type: "password", autocomplete, minlength: 12, maxlength: 200, required: true }));
+function privacyCard(strict, again) {
+  const box = h("div"), agree = text => h("label.switch.agree", {}, h("input", { type: "checkbox", required: true }), h("span.grow", {}, text));
+  const warning = (...points) => h("div.warning", { role: "alert" }, h("b", {}, say("Bitte lesen, bevor du umstellst")), h("ul", {}, ...points.map(p => h("li", {}, p))));
+  const toStrict = () => box.replaceChildren(warning(
+    say("Es aktualisiert sich nichts mehr von selbst, nur noch wenn du die App offen hast."),
+    say("Verlierst du das Datenpasswort und den Rettungsschlüssel, sind deine Daten weg. Niemand kann sie wiederherstellen."),
+    say("Trade Republic musst du eventuell öfter neu verbinden."),
+    say("Deine bisherigen Sicherungen werden gelöscht. Deine anderen Geräte und verbundenen Apps werden abgemeldet."),
+    say("Solange du die App benutzt und bis zu 15 Minuten danach ist der Schlüssel im Speicher des Servers.")),
+    form([password("password", say("Datenpasswort, mindestens zwölf Zeichen"), "new-password"), password("again", say("Datenpasswort wiederholen"), "new-password"),
+      agree(say("Ich habe verstanden, dass meine Daten ohne Datenpasswort und Rettungsschlüssel verloren sind."))], say("Streng verschlüsseln"), async fd => {
+      if (fd.get("password") !== fd.get("again")) throw new Error(say("Die beiden Passwörter sind nicht gleich."));
+      const r = await strong(() => api("/privacy", { strict: true, password: fd.get("password") }, "PUT"));
+      dialog.replaceChildren(h("div.sheet", {}, h("h1", {}, say("Dein Rettungsschlüssel")), h("p", {}, say("Er ersetzt das Datenpasswort, falls du es vergisst. Speichere ihn jetzt, er wird nicht noch einmal angezeigt.")), h("p.key", {}, r.rescue), h("button.primary", { onclick: again }, say("Gespeichert"))));
+    }));
+  const toAutomatic = () => box.replaceChildren(warning(
+    say("Der Server kann deine Daten dann jederzeit entschlüsseln, auch wenn du nicht angemeldet bist."),
+    say("Wer vollen Zugriff auf den Server hat, kommt damit an deine Daten."),
+    say("Das Datenpasswort und der Rettungsschlüssel gelten nicht mehr. Deine anderen Geräte und verbundenen Apps werden abgemeldet.")),
+    form([agree(say("Ich habe verstanden, dass der Betreiber des Servers an meine Daten kommen kann."))], say("Automatisch aktualisieren"), async () => {
+      await strong(() => api("/privacy", { strict: false }, "PUT")); toast(say("Deine Daten aktualisieren sich wieder von selbst.")); again();
+    }));
+  return card(say("Verschlüsselung"), h("p.muted", {}, say("Deine Daten liegen immer verschlüsselt auf dem Server. Du wählst, wer den Schlüssel hat.")),
+    seg(say("Verschlüsselung"), [["auto", say("Automatisch")], ["strict", say("Nur mit Login")]], strict ? "strict" : "auto", to => to === (strict ? "strict" : "auto") ? box.replaceChildren() : to === "strict" ? toStrict() : toAutomatic()),
+    h("p.small.muted", {}, strict ? say("Nur mit Login: Der Schlüssel öffnet sich erst mit deinem Datenpasswort. Aktualisiert wird, wenn du die App offen hast.") : say("Automatisch: Der Server hat den Schlüssel und aktualisiert alle 15 Minuten, auch wenn du nicht da bist.")), box);
+}
+
+// ---------- Nutzer ----------
+function peopleCard(people, again) {
+  const box = h("div");
+  const link = (name, r) => box.replaceChildren(h("p", {}, say("Schick diesen Link an {0}. Er gilt {1} Tage und nur einmal.", name, r.days)), h("p.key", {}, r.url),
+    h("button.text", { onclick: act(async () => { await navigator.clipboard.writeText(r.url); toast(say("Link kopiert.")); }) }, say("Link kopieren")));
+  return card(say("Nutzer"), h("p.muted", {}, say("Jeder hat einen eigenen Login, eigene Daten und eigene Zugänge zu Banken und KI. Niemand sieht in der App die Daten der anderen.")),
+    h("ul.rows", {}, ...people.users.map(u => h("li.row", {}, h("span.grow", {}, u.name, h("small", {}, u.seen ? say("zuletzt aktiv am {0}", day(u.seen)) : say("gerade nicht angemeldet"))),
+      h("button.text", { onclick: act(async () => link(u.name, await strong(() => api("/invites", { user: u.id })))) }, say("Neuer Login")),
+      sure(say("Löschen"), say("Alles löschen?"), async () => { await strong(() => api("/users/" + u.id, null, "DELETE")); again(); }))),
+      ...people.invites.map(i => h("li.row", {}, h("span.grow", {}, i.name, h("small", {}, i.user ? say("neuer Login, Link gilt bis {0}", day(i.until)) : say("eingeladen, Link gilt bis {0}", day(i.until)))),
+        h("button.text", { onclick: act(async () => { await api("/invites/" + i.id, null, "DELETE"); again(); }) }, say("Zurückziehen"))))),
+    form([h("label", {}, "Name", h("input", { name: "name", autocomplete: "off", maxlength: 40, required: true }))], say("Einladen"), async (fd, el) => {
+      const name = fd.get("name"), r = await strong(() => api("/invites", { name })); el.reset(); link(name, r); }),
+    box);
+}
+
+// ---------- Erste Schritte ----------
+/** Führt neue Nutzer durch ihre eigenen Zugänge. Nichts davon kommt vom Besitzer. */
+export async function welcome(done, step = +(store("welcome") || 0)) {
+  store("welcome", String(step));
+  const [portfolio, ai, bank] = await Promise.all([api("/portfolio"), api("/ai"), api("/bank")]);
+  const tr = portfolio.accounts.find(a => a.id === "tr"), nothing = async () => {}, again = () => welcome(done, step);
+  const ctx = { load: nothing, refresh: () => api("/refresh", {}) };
+  const steps = [
+    [tr && tr.status !== "file", () => brokerCard(tr, again, ctx)],
+    [bank.accounts.length > 0, () => bankCard(bank, again, ctx)],
+    [ai.ready, () => aiCard(ai, again)],
+    [portfolio.positions.length > 0, () => fileCard(again, ctx)]];
+  const [ready, show] = steps[step], next = async () => {
+    if (step + 1 < steps.length) return welcome(done, step + 1);
+    await api("/welcome", {}, "PUT"); store("welcome", ""); done();
+  };
+  gate(say("Deine Zugänge"), h("p.muted", {}, say("Schritt {0} von {1}. Verwende hier nur deine eigenen Zugänge, sie gehören nur zu deinem Login.", step + 1, steps.length)), show(),
+    h(ready ? "button.primary" : "button.text", { onclick: act(next) }, ready ? step + 1 < steps.length ? say("Weiter") : say("Weiter zur App") : say("Habe ich nicht, überspringen")),
+    step ? h("button.text", { onclick: act(() => welcome(done, step - 1)) }, say("Zurück")) : null);
+  scrollTo(0, 0);
+}
+
+/** ctx: { data(), load(), refresh(), logout() } */
+export async function openSettings(ctx) {
+  const [keys, ai, bank, privacy, people, apps] = await Promise.all([api("/passkeys"), api("/ai"), api("/bank"), api("/privacy"), api("/users"), api("/apps")]);
+  const again = () => openSettings(ctx), tr = ctx.data().accounts.find(a => a.id === "tr");
   dialog.replaceChildren(h("div.sheet", {}, h("header.bar", {}, h("h1", {}, say("Einstellungen")), h("button.done", { onclick: () => dialog.close() }, say("Fertig"))),
-    card("Trade Republic",
-      h("p.muted", {}, tr?.status === "live" ? say("Verbunden. Letzter Abgleich um {0}.", clock(tr.as_of)) : tr?.status === "reauth" ? say("Die Anmeldung ist abgelaufen.") : tr?.status === "error" ? message(tr.message) : say("Noch nicht verbunden. Der Zugang ist inoffiziell und liest nur.")),
-      tr?.status === "live" ? null : form([
-        h("label", {}, say("Telefonnummer"), h("input", { name: "phone", type: "tel", autocomplete: "tel", placeholder: "+43", required: true })),
-        h("label", {}, "PIN", h("input", { name: "pin", type: "password", inputmode: "numeric", autocomplete: "off", maxlength: 4, required: true })),
-        h("p.small.muted", {}, say("Die PIN wird nur für die Anmeldung verwendet und nicht gespeichert."))], say("Verbinden"), async (fd, el) => {
-        await strong(() => api("/tr/connect", { phone: fd.get("phone"), pin: fd.get("pin") })); el.reset(); wait();
-      }), out,
-      live ? h("button.text", { onclick: act(async () => { await api("/tr/disconnect", {}); await ctx.load(); again(); }) }, say("Verbindung trennen")) : null),
-    card(say("Girokonten"), ...bankSetup(bank, again, ctx)),
-    card(say("Bestand aus Datei"), h("p.muted", {}, say("Trade-Republic-Export, DADAT-Depotbestand, Startdatei oder für jedes andere Depot eine eigene Liste deiner Käufe. Aus dem Trade-Republic-Export kommen auch deine Umsätze.")),
-      form([h("input", { type: "file", name: "file", accept: ".csv,.json", "aria-label": say("Datei"), required: true })], say("Importieren"), async fd => {
-        const r = await api("/import", fd); await ctx.load(); await again(); toast(message(r.message)); })),
-    card(say("KI"), h("p.muted", {}, ai.ready ? say("Aktiv. Claude schätzt deine Sachwerte alle 30 Tage, ordnet unbekannte Händler zu und schreibt den Monatsrückblick.") : say("Claude schätzt den Wert deiner Sachwerte, ordnet Händler zu, die die App nicht kennt, und schreibt den Monatsrückblick. Dafür brauchst du einen eigenen API-Schlüssel, abgerechnet wird nach Verbrauch.")),
-      ai.ready ? h("label.switch", {}, h("span.grow", {}, say("Monatsrückblick von selbst schreiben")), h("input", { type: "checkbox", role: "switch", checked: ai.review, onchange: e => act(() => api("/review", { on: e.target.checked }, "PUT"))() })) : null,
-      h("p.small.muted", {}, say("An Claude gehen für Sachwerte die Angaben zum Gegenstand, für die Zuordnung nur Händlernamen. Für den Monatsrückblick gehen auch Beträge hin: Summen je Kategorie, die größten Händler, dein Depot und deine Sparziele. Personennamen filtert die App vorher heraus, Kontonummern und Verwendungszwecke gehen nie hinaus.")),
-      ai.ready ? h("button.text", { onclick: act(async () => { await api("/ai", null, "DELETE"); again(); }) }, say("Schlüssel löschen"))
-        : form([h("label", {}, say("API-Schlüssel"), h("input", { name: "key", type: "password", autocomplete: "off", required: true, maxlength: 200 })),
-          h("p.small.muted", {}, say("Der Schlüssel wird verschlüsselt gespeichert."))], say("Speichern"), async fd => {
-          await strong(() => api("/ai", { code: fd.get("key") })); again(); })),
+    brokerCard(tr, again, ctx), bankCard(bank, again, ctx), fileCard(again, ctx), aiCard(ai, again), appsCard(apps, card, sure, again),
+    people.owner ? peopleCard(people, again) : null,
+    privacyCard(privacy.strict, again),
     card(say("Sprache"), seg(say("Sprache"), LANGS, lang, choose), ai.ready ? h("p.small.muted", {}, say("Neue KI-Texte schreibt Claude ab jetzt in dieser Sprache.")) : null),
     card(say("Sicherheit"), h("ul.rows", {}, ...keys.map(k => h("li.row", {}, h("span.grow", {}, k.name, h("small", {}, say("seit {0}", day(k.created)))),
         keys.length > 1 ? h("button.text", { onclick: act(async () => { await strong(() => api("/passkeys/" + encodeURIComponent(k.id), null, "DELETE")); again(); }) }, say("Löschen")) : null))),

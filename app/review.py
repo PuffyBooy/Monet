@@ -131,7 +131,7 @@ def month(wanted: str) -> dict:
     return {"month": wanted, "prev": (a - timedelta(days=1)).isoformat()[:7] if first and wanted > first else None, "next": b.isoformat()[:7] if wanted < last_month() else None,
             "out": s["current"]["out"], "in": s["current"]["in"], "average": s["average"], "before": next((p["out"] for p in s["bars"] if p["offset"] == s["offset"] + 1), None),
             "categories": [{k: c[k] for k in ("id", "name", "value", "before", "budget")} for c in spent[:5]], "depot": _depot(a.isoformat(), b.isoformat()),
-            "text": json.loads(row["data"]) if row else None, "running": wanted in _running, "error": _failed.get(wanted), "ai": valuation.ready(), "auto": automatic()}
+            "text": json.loads(row["data"]) if row else None, "running": wanted in _running(), "error": _failed().get(wanted), "ai": valuation.ready(), "auto": automatic()}
 
 
 # --- Text von Claude -------------------------------------------------------------
@@ -160,8 +160,8 @@ AMOUNTS = {
     "en": re.compile(r"(?:€|EUR)\s?(\d+(?:,\d{3})*(?:\.\d+)?)|(\d+(?:,\d{3})*(?:\.\d+)?)\s?(?:€|EUR|euros?|%|percent|per cent)", re.IGNORECASE),
 }
 _lock = threading.Lock()
-_running: set[str] = set()
-_failed: dict[str, str] = {}
+_running = db.PerUser(set)
+_failed = db.PerUser(dict)
 
 
 def automatic() -> bool:
@@ -231,16 +231,16 @@ def _run(wanted: str) -> None:
         text = _ask(payload(wanted))
         db.q("INSERT OR REPLACE INTO reviews VALUES(?,?)", wanted, json.dumps(text, ensure_ascii=False))
     except valuation.Unavailable as e:
-        _failed[wanted] = str(e)
+        _failed()[wanted] = str(e)
     except (anthropic.AuthenticationError, anthropic.PermissionDeniedError):
-        _failed[wanted] = "Der KI-Schlüssel gilt nicht mehr. Bitte in den Einstellungen neu eintragen."
+        _failed()[wanted] = "Der KI-Schlüssel gilt nicht mehr. Bitte in den Einstellungen neu eintragen."
     except anthropic.BadRequestError:
-        _failed[wanted] = "Der KI-Dienst hat die Anfrage abgelehnt. Prüfe dort dein Guthaben."
+        _failed()[wanted] = "Der KI-Dienst hat die Anfrage abgelehnt. Prüfe dort dein Guthaben."
     except Exception as e:
         log.warning("Rückblick fehlgeschlagen: %s", type(e).__name__)
-        _failed[wanted] = "Der Rückblick hat nicht geklappt. Versuch es später noch einmal."
+        _failed()[wanted] = "Der Rückblick hat nicht geklappt. Versuch es später noch einmal."
     finally:
-        _running.discard(wanted)
+        _running().discard(wanted)
 
 
 def start(wanted: str) -> None:
@@ -249,16 +249,16 @@ def start(wanted: str) -> None:
     if wanted > last_month():
         raise valuation.Unavailable("Dieser Monat ist noch nicht vorbei.")
     with _lock:
-        if wanted in _running:
+        if wanted in _running():
             return
         today = quotes.vienna_day()
         count = db.get("review_used", {}).get(today, 0)
         if count >= valuation.MAX_PER_DAY:
             raise valuation.Unavailable("Heute wurden schon genug Rückblicke geschrieben. Morgen geht es weiter.")
         db.put("review_used", {today: count + 1})
-        _running.add(wanted)
-        _failed.pop(wanted, None)
-    threading.Thread(target=_run, args=(wanted,), daemon=True).start()
+        _running().add(wanted)
+        _failed().pop(wanted, None)
+    db.spawn(_run, wanted)
 
 
 def refresh() -> None:

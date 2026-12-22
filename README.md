@@ -33,6 +33,8 @@ Investments, bank accounts, spending, savings goals and belongings in one web ap
 - **Daily recap**: winners, losers and a comparison with the DAX and S&P 500 for every trading day since your first purchase.
 - **Savings goals**: progress and a forecast with an adjustable savings rate.
 - **Belongings**: motorbike, watch or electronics with their estimated value and depreciation.
+- **Several users**: invite your family, everyone with their own sign-in and separate, encrypted data.
+- **Claude connector**: ask Claude or another AI app about your finances, or let it make entries for you.
 - **Monthly recap**: a short summary of your month, written by AI if you want.
 
 The app runs in the browser and can be added to the home screen on iPhone and Android like a native app. The interface comes in English and German. It follows your browser and can be changed in the settings. Light and dark follow your device.
@@ -101,9 +103,12 @@ Date,ISIN,Name,Type,Shares,Price,Account
 
 - You sign in with a passkey plus a one-time code. There is no password.
 - All connections are read-only. The app cannot buy, sell or transfer anything.
-- The Trade Republic PIN is never stored. Credentials are encrypted in the database, with the key kept separately.
+- The Trade Republic PIN is never stored. Credentials are encrypted once more inside the database, with the key kept separately.
 - The browser loads nothing from other sites, and there is no tracking or advertising.
-- Each installation is meant for one person. For another person, install it a second time.
+- The whole database is encrypted, with a separate key for each user. A stolen disk or backup is useless without `app.key`.
+- Each user chooses in the settings who holds that key:
+  - **Automatic** (default): the server can decrypt the data, so it updates every 15 minutes even when nobody is signed in. Anyone with full access to the server can reach the data.
+  - **Only when signed in**: the key opens with your own data password and stays in memory only while you use the app and for up to 15 minutes afterwards. Data updates while the app is open. If you lose both the data password and the rescue key, the data is gone.
 
 What leaves your server:
 
@@ -113,7 +118,31 @@ What leaves your server:
 | Yahoo Finance, iShares, brand colours from Trade Republic | requests about securities, without quantities |
 | Claude, only with your own key | Categories: merchant names only. Belongings: only the details of the item. Monthly recap: totals per category, largest merchants, portfolio figures and savings goals, without people's names, account numbers or payment references. Can be turned off. |
 
+An app connected through the connector gets what it asks for, and passes it on to its own provider. See [Claude and other AI apps](#claude-and-other-ai-apps).
+
 Found a vulnerability? Please report it through [security advisories](https://github.com/PuffyBooy/Monet/security/advisories/new), not as a public issue.
+
+## Several users
+
+One installation can hold up to ten people, for example a family. The person who sets it up is the owner and invites others under **Settings → Users**. An invitation is a link that works once, for seven days.
+
+Everyone has their own sign-in, their own encrypted database and their own access to Trade Republic, Enable Banking and AI. Nothing is shared, and the owner cannot see other people's data in the app. The owner can delete users and send a new sign-in link if someone loses their device.
+
+## Claude and other AI apps
+
+Monet has a built-in connector for the [Model Context Protocol](https://modelcontextprotocol.io) (MCP). Once connected, you can ask things like "What did I spend on food this month compared with last month?" or "Enter 12 euros in cash for lunch".
+
+1. In Claude, open [Connectors](https://claude.ai/customize/connectors) and add a custom connector.
+2. Enter the address `https://your-domain/mcp`. You also find it in the settings of Monet.
+3. Connect, sign in to Monet as usual and choose what the app may do:
+   - **Read only**: answers questions, changes nothing.
+   - **Read and write**: also changes cash payments, categories, budgets, savings goals and belongings, all inside Monet. Buying, selling or transferring is not possible.
+
+For Claude Code: `claude mcp add --transport http monet https://your-domain/mcp`. Other apps with MCP use the same address, as long as they support OAuth with dynamic client registration.
+
+Every user connects their own apps, and an app only reaches the data of the user who connected it. It never sees your passkey, one-time code or passwords. You can disconnect it at any time in the settings. With the encryption setting "Only when signed in", a connected app holds its own key and can open your data while you are away. Changing that setting disconnects all apps.
+
+Monet has to be reachable from the internet for Claude on the web and on the phone.
 
 ## Operation
 
@@ -121,10 +150,10 @@ Found a vulnerability? Please report it through [security advisories](https://gi
 |---|---|
 | Update | `git pull && ./deploy/install.sh` |
 | View the log | `docker compose logs -f app` in the `deploy` folder |
-| Reset the sign-in | `docker compose exec app python -m app.cli reset-login` in the `deploy` folder |
+| Reset the owner's sign-in | `docker compose exec app python -m app.cli reset-login` in the `deploy` folder |
 | Copy the backups | `docker compose cp app:/data/backup ./backup` in the `deploy` folder |
 
-The app backs up its database every day and keeps 14 days. Store `app.key` and `.env` separately from the backups.
+The app backs up its databases every day, encrypted, and keeps 14 days. Store `app.key` and `.env` separately from the backups.
 
 Your country is set as `COUNTRY` in `deploy/.env`. It decides which banks are listed and where the app looks for comparable prices for belongings. Times are in Central European Time.
 
