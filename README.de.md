@@ -20,7 +20,7 @@ Depot, Girokonten, Ausgaben, Sparziele und Sachwerte in einer Web-App, die sich 
 
 ![Übersicht am Laptop](docs/de/laptop.png)
 
-![Übersicht, Alltag, Depot, Analyse und Tagesrückblick am iPhone](docs/de/iphone.png)
+![Übersicht, Alltag, Depot, Analyse, Tagesrückblick und Freunde am iPhone](docs/de/iphone.png)
 
 <sub>Alle Zahlen in den Bildern sind frei erfunden.</sub>
 
@@ -30,10 +30,11 @@ Depot, Girokonten, Ausgaben, Sparziele und Sachwerte in einer Web-App, die sich 
 - **Alltag**: Ausgaben je Woche und Monat, automatische Kategorien, Budgets, erkannte Fixkosten und Bargeld.
 - **Depot**: alle Positionen mit kleiner Kurve, Kursverlauf und Käufen, dazu ein Kalender für Dividenden und Sparpläne.
 - **Analyse**: Verteilung nach Firma, Art, Branche, Land und Konto. X-Ray zeigt als Ring, wie viel von einer Firma über ETFs dazukommt.
-- **Tagesrückblick**: Gewinner, Verlierer und der Vergleich mit DAX und S&P 500, für jeden Handelstag seit dem ersten Kauf.
+- **Tagesrückblick**: ein Gemälde passend zum Tag, ein trockener Spruch und ein echtes Zitat, dann Gewinner, Verlierer und der Vergleich mit DAX und S&P 500, für jeden Handelstag seit dem ersten Kauf.
 - **Sparziele**: Fortschritt und Prognose mit einstellbarer Sparrate.
 - **Sachwerte**: Motorrad, Uhr oder Technik mit geschätztem Wert und Wertverlust.
 - **Mehrere Nutzer**: Lade deine Familie ein, jeder mit eigenem Login und getrennten, verschlüsselten Daten.
+- **Freunde**: Vergleicht eure Rendite als Kurven, Boxkampf oder wöchentliche Regatta. Du bestimmst für jeden Freund, ob er Prozente, Beträge, die Namen deiner Aktien oder nichts sieht.
 - **Connector für Claude**: Frag Claude oder eine andere KI-App nach deinen Finanzen, oder lass dir etwas eintragen.
 - **Plugins**: Farben, Importe für weitere Depots, Händler mit Kategorie und zusätzliche Zahlen, mit einem Klick hinzugefügt.
 - **Monatsrückblick**: eine kurze Zusammenfassung deines Monats, auf Wunsch per KI geschrieben.
@@ -138,9 +139,15 @@ Eine Lücke gefunden? Melde sie bitte über [Security Advisories](https://github
 
 Eine Installation reicht für eine Familie oder einen Freundeskreis. Wer sie einrichtet, ist der Besitzer und lädt andere unter **Einstellungen → Nutzer** ein. Die Einladung ist ein Link, der sieben Tage und nur einmal gilt.
 
-Jeder hat einen eigenen Login, eine eigene verschlüsselte Datenbank und eigene Zugänge zu Trade Republic, Enable Banking und KI. Nichts davon wird geteilt, und der Besitzer sieht die Daten der anderen in der App nicht. Er kann Nutzer löschen und einen neuen Login-Link schicken, wenn jemand sein Gerät verliert.
+Jeder hat einen eigenen Login, eine eigene verschlüsselte Datenbank und eigene Zugänge zu Trade Republic, Enable Banking und KI. Nichts davon wird geteilt, außer jemand will es selbst, und der Besitzer sieht die Daten der anderen in der App nicht. Er kann Nutzer löschen und einen neuen Login-Link schicken, wenn jemand sein Gerät verliert.
 
 Die Bankverbindung und die Anmeldung bei Trade Republic gehen zuerst nur für den Besitzer. Alle anderen lesen Dateien ein. Unter **Freigaben** neben dem Namen schaltet der Besitzer beides für einzelne Personen ein. Der Grund: Ruft dein Server Bankdaten für andere ab, brauchst du dafür vielleicht eine Erlaubnis als Kontoinformationsdienst. Die Zustimmung der Nutzer ersetzt sie nicht. Kläre das bitte vorher.
+
+### Freunde
+
+Zwei Nutzer können ihre Depots vergleichen, wenn beide zustimmen. Einer schickt einen Link, der andere öffnet ihn, und jeder bestimmt, was der andere sieht: Rendite in Prozent, Beträge in Euro, die Namen der Aktien oder nichts. Voreingestellt wird nichts geteilt. Einzahlungen zählen nicht als Gewinn. Alltag, Konten und Sachwerte sieht nie jemand.
+
+Geteilte Werte liegen außerhalb der verschlüsselten Datenbanken, weil ein Freund deine nicht öffnen kann. Sie sind darum nicht durch dein Datenpasswort geschützt und werden gelöscht, sobald du das Teilen ausschaltest.
 
 ### Andere sich registrieren lassen
 
@@ -149,7 +156,7 @@ Ohne Einladung kommt niemand herein. Unter **Einstellungen → Registrierung** k
 1. Datenschutz, Nutzungsbedingungen und Impressum hinterlegen. Für alle drei gibt es Entwürfe auf Deutsch und Englisch. Sie sind nicht rechtlich geprüft und haben Stellen, die du ausfüllen musst.
 2. **Mit Code** wählen und den Link an die Testpersonen schicken. **Für alle** öffnet die App für jeden im Internet.
 
-Neue Nutzer beginnen nur mit dem Depot und schalten Alltag und Sachwerte unter **Einstellungen → Bereiche** dazu. Beim Besitzer ist alles an.
+Neue Nutzer beginnen nur mit dem Depot und schalten Alltag, Sachwerte und Freunde unter **Einstellungen → Bereiche** dazu. Beim Besitzer ist alles an.
 
 Bei der Registrierung stimmt man den Texten zu. Die App speichert, welcher Fassung jemand wann zugestimmt hat, und fragt nach einer Änderung noch einmal. Wer sich selbst registriert, bekommt 50 MB Platz, die Zahl der Plätze ist begrenzt, und leere, unbenutzte Konten verschwinden nach einer Woche. Auch die KI und den Connector kann der Besitzer für andere abschalten.
 

@@ -83,7 +83,7 @@ function chooseKey(next) {
 /** kind: "owner" richtet die App ein, "invited" kommt über einen Link, "register" legt sich selbst ein Konto an. */
 export function showSetup(done, state, kind) {
   const preset = location.hash.slice(1), documents = kind === "owner" ? [] : state.documents.filter(d => d.kind !== "imprint"), hidden = h("input", { name: "code", type: "hidden", value: preset });
-  const intro = h("p", {}, say("Du bekommst einen eigenen Login und eigene Daten, die kein anderer Nutzer in der App sieht."));
+  const intro = h("p", {}, say("Du bekommst einen eigenen Login und eigene Daten. Kein anderer Nutzer sieht sie in der App, solange du nichts teilst."));
   const code = h("label", {}, say("Registrierungscode"), h("input", { name: "code", value: preset, autocomplete: "off", autocapitalize: "off", required: true, maxlength: 60 }));
   if (kind === "register" && state.mode === "closed") return gate(say("Noch geschlossen"), h("p", {}, say("Hier kommst du nur mit einer Einladung herein.")), h("a.text", { href: "/" }, say("Zur Anmeldung")), footer(state.documents));
   gate({ owner: say("Einrichten"), invited: say("Du bist eingeladen"), register: say("Konto erstellen") }[kind], kind === "register" && state.mode === "code" ? h("p.muted", {}, say("Monet ist noch in einer geschlossenen Testphase. Den Code bekommst du vom Betreiber.")) : null, form(kind !== "owner" ? [intro, kind === "register" && state.mode === "code" ? code : hidden, ...agreements(documents)]
