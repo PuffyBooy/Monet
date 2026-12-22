@@ -56,16 +56,19 @@ services:
       SITE: https://${SITE_DOMAIN:-website.invalid}
       APP: https://${DOMAIN}
       TUNNEL: ${TUNNEL_TOKEN:+1}
-    # Setzt die beiden Adressen ein. Der Hinweis auf Cloudflare bleibt nur stehen, wenn der Tunnel benutzt wird.
+    # Die Vorschau unter /demo/ ist die Oberfläche der App mit aufgenommenen Beispieldaten, siehe site/demo/demo.js.
+    # Danach die beiden Adressen einsetzen. Der Hinweis auf Cloudflare bleibt nur stehen, wenn der Tunnel benutzt wird.
     command:
       - sh
       - -c
       - |
         cp -r /site /tmp/site && cd /tmp/site || exit 1
+        cp -r /app demo/app
+        sed '/manifest/d; s|"/app.js"></script>|"demo.js"></script>|; s|="/|="app/|g' demo/app/index.html > demo/index.html
         [ -n "$$TUNNEL" ] || sed -i '/data-tunnel/d' index.html de/index.html
         sed -i "s|__SITE__|$$SITE|g; s|__APP__|$$APP|g" index.html de/index.html
         exec caddy run --config /etc/caddy/Caddyfile
-    volumes: ["../site:/site:ro", "./website.Caddyfile:/etc/caddy/Caddyfile:ro"]
+    volumes: ["../site:/site:ro", "../app/static:/app:ro", "./website.Caddyfile:/etc/caddy/Caddyfile:ro"]
     ports: ["127.0.0.1:${SITE_PORT:-8018}:8080"]
     read_only: true
     tmpfs: [/tmp, /data, /config]

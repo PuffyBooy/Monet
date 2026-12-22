@@ -24,7 +24,7 @@ export const FIGURES = {
 };
 const at = lang === "de" ? 0 : 1;
 export const figure = id => { const [color, name, line] = FIGURES[id]; return { color, name: name[at], line: line[at] }; };
-export const portrait = (id, alt = "") => h("img.portrait", { src: `/portraits/${id}.webp`, alt, width: 400, height: 500 });
+export const portrait = (id, alt = "") => h("img.portrait", { src: new URL(`portraits/${id}.webp`, import.meta.url).href, alt, width: 400, height: 500 });
 const rgb = color => [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16)), apart = (a, b) => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]));
 /** Jeder behält die Farbe seiner Figur. Ist sie einer vergebenen zu ähnlich, bekommt der Spätere die, die sich am besten abhebt. */
 export function colors(people) {

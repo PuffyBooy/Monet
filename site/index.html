@@ -17,7 +17,8 @@
 <meta property="og:url" content="__SITE__/">
 <meta property="og:image" content="__SITE__/img/share-en.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="favicon.ico">
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preload" href="figtree.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
@@ -27,7 +28,7 @@
 <header class="hero">
   <canvas aria-hidden="true"></canvas><canvas aria-hidden="true"></canvas>
   <nav class="wrap">
-    <a class="brand" href="./"><svg class="mark" viewBox="85 105 342 310" aria-hidden="true"><path d="M93 300V206A95 95 0 0 1 256 139A95 95 0 0 1 419 206V300H365V206A41 41 0 0 0 283 206V300H229V206A41 41 0 0 0 147 206V300Z"/><path opacity=".65" d="M93 322h54v24H93zM229 322h54v24h-54zM365 322h54v24h-54z"/><path opacity=".45" d="M93 358h54v20H93zM229 358h54v20h-54zM365 358h54v20h-54z"/><path opacity=".25" d="M93 390h54v16H93zM229 390h54v16h-54zM365 390h54v16h-54z"/></svg>Monet</a>
+    <a class="brand" href="./"><img src="img/logo.svg" width="64" height="64" alt="">Monet</a>
     <a class="wide" href="#features">Features</a>
     <a class="wide" href="#accounts">Accounts</a>
     <a class="wide" href="#security">Security</a>
@@ -43,21 +44,21 @@
 <main>
 <div class="scene" data-scene="pond"><canvas aria-hidden="true"></canvas>
 <figure class="laptop wrap">
-  <picture><source media="(max-width:759px)" srcset="img/overview-en.webp" width="780" height="1050">
-  <img src="img/laptop-en.webp" srcset="img/laptop-en-small.webp 1100w, img/laptop-en.webp 2200w" sizes="(min-width:1240px) 1140px, 92vw" width="2200" height="1433" alt="Monet overview: net worth over three months"></picture>
-  <figcaption class="note">All numbers in the pictures are made up.</figcaption>
+  <div class="try"><picture><source media="(max-width:759px)" srcset="img/overview-en.webp" width="780" height="1050">
+  <img src="img/laptop-en.webp" srcset="img/laptop-en-small.webp 1100w, img/laptop-en.webp 2200w" sizes="(min-width:1240px) 1140px, 92vw" width="2200" height="1433" alt="Monet overview: net worth over three months"></picture><button type="button" data-demo="home" data-title="Preview of Monet" hidden>Try it out</button></div>
+  <figcaption class="note">The preview runs right here with made-up numbers. Nothing is saved.</figcaption>
 </figure>
 
 <section class="band" id="features">
   <div class="wrap title"><h2>Everything from groceries to ETFs</h2>
     <div class="arrows"><button type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" aria-label="Next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div></div>
   <ul class="phones" tabindex="0" aria-label="Features">
-    <li><img src="img/spending-en.webp" width="640" height="1385" loading="lazy" alt=""><h3>Spending</h3><p>By week and month, with automatic categories, budgets and detected fixed costs.</p></li>
-    <li><img src="img/portfolio-en.webp" width="640" height="1385" loading="lazy" alt=""><h3>Portfolio</h3><p>Every position with its chart, history and purchases. A calendar shows dividends and savings plans.</p></li>
-    <li><img src="img/analysis-en.webp" width="640" height="1385" loading="lazy" alt=""><h3>X-Ray</h3><p>The ring shows how much of a company you hold directly and how much comes on top through ETFs.</p></li>
-    <li><img src="img/recap-en.webp" width="640" height="1385" loading="lazy" alt=""><h3>Daily recap</h3><p>Winners, losers and a comparison with the DAX and S&amp;P 500 for every trading day since your first purchase.</p></li>
-    <li><img src="img/goal-en.webp" width="640" height="1385" loading="lazy" alt=""><h3>Savings goals</h3><p>Progress and a forecast. Set your savings rate and see when you will get there.</p></li>
-    <li><img src="img/things-en.webp" width="640" height="1385" loading="lazy" alt=""><h3>Belongings</h3><p>Bicycle, motorbike or watch with estimated value and depreciation.</p></li>
+    <li><div class="try"><img src="img/spending-en.webp" width="640" height="1385" loading="lazy" alt=""><button type="button" data-demo="daily" data-title="Preview of Monet" aria-label="Try it: Spending" hidden>Try it</button></div><h3>Spending</h3><p>By week and month, with automatic categories, budgets and detected fixed costs.</p></li>
+    <li><div class="try"><img src="img/portfolio-en.webp" width="640" height="1385" loading="lazy" alt=""><button type="button" data-demo="list" data-title="Preview of Monet" aria-label="Try it: Portfolio" hidden>Try it</button></div><h3>Portfolio</h3><p>Every position with its chart, history and purchases. A calendar shows dividends and savings plans.</p></li>
+    <li><div class="try"><img src="img/analysis-en.webp" width="640" height="1385" loading="lazy" alt=""><button type="button" data-demo="split" data-title="Preview of Monet" aria-label="Try it: X-Ray" hidden>Try it</button></div><h3>X-Ray</h3><p>The ring shows how much of a company you hold directly and how much comes on top through ETFs.</p></li>
+    <li><div class="try"><img src="img/recap-en.webp" width="640" height="1385" loading="lazy" alt=""><button type="button" data-demo="recap" data-title="Preview of Monet" aria-label="Try it: Daily recap" hidden>Try it</button></div><h3>Daily recap</h3><p>Winners, losers and a comparison with the DAX and S&amp;P 500 for every trading day since your first purchase.</p></li>
+    <li><div class="try"><img src="img/goal-en.webp" width="640" height="1385" loading="lazy" alt=""><button type="button" data-demo="goal" data-title="Preview of Monet" aria-label="Try it: Savings goals" hidden>Try it</button></div><h3>Savings goals</h3><p>Progress and a forecast. Set your savings rate and see when you will get there.</p></li>
+    <li><div class="try"><img src="img/things-en.webp" width="640" height="1385" loading="lazy" alt=""><button type="button" data-demo="things" data-title="Preview of Monet" aria-label="Try it: Belongings" hidden>Try it</button></div><h3>Belongings</h3><p>Bicycle, motorbike or watch with estimated value and depreciation.</p></li>
   </ul>
   <ul class="wrap facts">
     <li><h3>Everyone separately</h3><p>Family and friends use Monet with their own sign-in and their own encrypted database.</p></li>
