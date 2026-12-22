@@ -26,13 +26,14 @@ Investments, bank accounts, spending, savings goals and belongings in one web ap
 
 ## Features
 
-- **Overview**: net worth over time, today's result, gain since purchase and allocation.
+- **Overview**: net worth over time in euros or percent, from one day to all years, today's result, gain since purchase and allocation.
 - **Spending**: by week and month, with automatic categories, budgets, detected fixed costs and cash in hand.
 - **Portfolio**: every position with a small price chart, history and purchases, plus a calendar for dividends and savings plans.
 - **Analysis**: allocation by company, type, sector, country and account. X-Ray shows as a ring how much of a company you also hold through ETFs.
 - **Daily recap**: a painting that matches the day, a dry joke and a real quote, then winners, losers and a comparison with the DAX and S&P 500 for every trading day since your first purchase.
+- **Weekly recap**: a new painting every Sunday with one poplar for each trading day, the taller the better. With winners, losers, spending and what comes next.
 - **Savings goals**: progress and a forecast with an adjustable savings rate.
-- **Belongings**: motorbike, watch or electronics with their estimated value and depreciation.
+- **Belongings**: motorbike, watch or electronics with their estimated value and depreciation. Tell the AI what has changed, and it estimates again.
 - **Several users**: invite your family, everyone with their own sign-in and separate, encrypted data.
 - **Friends**: compare returns as curves, a boxing match or a weekly regatta. For each friend you choose whether they see percentages, amounts, the names of your shares or nothing.
 - **Claude connector**: ask Claude or another AI app about your finances, or let it make entries for you.
@@ -141,11 +142,22 @@ Found a vulnerability? Please report it through [security advisories](https://gi
 
 ## Several users
 
-One installation has room for a family or a group of friends. The person who sets it up is the owner and invites others under **Settings → Users**. An invitation is a link that works once, for seven days.
+One installation has room for a family or a group of friends. The person who sets it up is the owner and invites others under **Settings → Administration → Users**. An invitation is a link that works once, for seven days.
 
-Everyone has their own sign-in, their own encrypted database and their own access to Trade Republic, Enable Banking and AI. Nothing is shared unless someone chooses to, and the owner cannot see other people's data in the app. The owner can delete users and send a new sign-in link if someone loses their device.
+Everyone has their own sign-in, their own encrypted database and their own access to Trade Republic, Enable Banking and AI. Nothing is shared unless someone chooses to, and the owner cannot see other people's data in the app. The owner can block and delete users and send a new sign-in link if someone loses their device.
 
-The bank connection and the Trade Republic sign-in only work for the owner at first. Everyone else imports files. Under **Permissions** next to a user's name the owner can turn both on for that person. The reason: if your server fetches bank data for other people, you may need a licence as an account information service. Consent from the user does not replace that. Please clarify this first.
+The bank connection and the Trade Republic sign-in only work for the owner at first. Everyone else imports files. Tapping a user's name shows their **Permissions**, where the owner can turn both on for that person. The reason: if your server fetches bank data for other people, you may need a licence as an account information service. Consent from the user does not replace that. Please clarify this first.
+
+### Administration
+
+Only the owner sees it, under **Settings → Administration** or directly at `/admin`:
+
+- **Overview**: users, storage, last backup and errors. For an error the app only stores its kind and place in the code, never amounts or names.
+- **Users**: invite, allow, block, delete, new sign-in. Blocked users no longer get in, their data stays.
+- **System**: registration, legal texts, version and code plugins.
+- **Log**: who signed in when and what was changed, for 90 days, without IP addresses.
+
+Other people's financial data never appears there. Risky steps ask for the passkey again if it was last confirmed more than ten minutes ago.
 
 ### Friends
 
@@ -155,7 +167,7 @@ Shared values are kept outside the encrypted databases, because a friend cannot 
 
 ### Letting people sign up
 
-Without an invitation nobody gets in. Under **Settings → Registration** the owner can open the app, for example for a closed alpha:
+Without an invitation nobody gets in. Under **Settings → Administration → System** the owner can open the app, for example for a closed alpha:
 
 1. Add a privacy notice, terms of use and a legal notice. There are drafts for each in English and German. They have not been checked by a lawyer and have parts you need to fill in.
 2. Choose **With a code** and send the link to your testers. **Everyone** opens the app to anyone on the internet.

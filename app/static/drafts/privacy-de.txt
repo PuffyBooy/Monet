@@ -9,7 +9,7 @@ Worum es geht
 Monet zeigt dir dein Vermögen und deine Ausgaben an einem Ort. Dieser Text sagt dir, welche Daten dabei auf diesem Server liegen, wozu und wie lange.
 
 Welche Daten gespeichert werden
-Anmeldung: der öffentliche Teil deines Passkeys, dein zweiter Faktor, Wiederherstellungscodes als Prüfwert, Zeitpunkte deiner Anmeldungen und wann du welcher Fassung dieser Texte zugestimmt hast.
+Anmeldung: der öffentliche Teil deines Passkeys, dein zweiter Faktor, Wiederherstellungscodes als Prüfwert, Zeitpunkte deiner Anmeldungen und Fehlversuche und wann du welcher Fassung dieser Texte zugestimmt hast.
 Vermögen: Depots, Käufe und Verkäufe, Kontostände, Umsätze mit Datum, Betrag, Name und Verwendungszweck, Sachwerte, Sparziele und Budgets. Sie stammen aus deinen Eingaben, aus Dateien, die du hochlädst, und aus Konten, die du verbindest, falls das hier angeboten wird.
 Freunde: nur wenn du dich mit jemandem verbindest, dein Name und Bild dafür, mit wem du verbunden bist und was du dieser Person zeigst: Tagesergebnisse deines Depots in Prozent, auf Wunsch auch in Euro und die Namen deiner Wertpapiere.
 Zugänge: falls du welche einträgst, zum Beispiel dein Schlüssel für die KI. Sie werden zusätzlich verschlüsselt.
@@ -40,7 +40,7 @@ Apps, die du selbst verbindest: alles, was sie abfragen.
 [Prüfen: Grundlage für die Übermittlung in Länder außerhalb der EU]
 
 Wie lange
-Bis du dein Konto löschst. Deine Datenbank und ihre Sicherungen verschwinden dann sofort. Was du mit Freunden teilst, wird gelöscht, sobald du es ausschaltest, die Verbindung trennst oder dein Konto löschst. Die Angaben zur Anmeldung und mit Freunden geteilte Werte bleiben noch bis zu 14 Tage in den Sicherungen des Servers.
+Bis du dein Konto löschst, das Protokoll der Anmeldungen höchstens 90 Tage. Deine Datenbank und ihre Sicherungen verschwinden dann sofort. Was du mit Freunden teilst, wird gelöscht, sobald du es ausschaltest, die Verbindung trennst oder dein Konto löschst. Die Angaben zur Anmeldung und mit Freunden geteilte Werte bleiben noch bis zu 14 Tage in den Sicherungen des Servers.
 
 Cookies
 Ein Cookie hält dich angemeldet, höchstens 30 Tage. Dazu merkt sich dein Browser Einstellungen der Anzeige. Beides ist nötig, damit die App funktioniert.

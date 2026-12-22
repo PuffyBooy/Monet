@@ -107,7 +107,8 @@ chmod 700 .
 chmod -R a+rX ../extensions  # Code-Plugins liest die App als eigener Nutzer.
 
 compose=("${docker[@]}" compose)
-"${compose[@]}" build --pull || "${compose[@]}" build
+version="$(git log -1 --format='%cs %h' 2>/dev/null || true)"  # Steht in der App unter Verwaltung.
+"${compose[@]}" build --pull --build-arg VERSION="$version" || "${compose[@]}" build --build-arg VERSION="$version"
 "${compose[@]}" pull --ignore-buildable || say "Weiter mit den vorhandenen Images." "Continuing with the images already here."
 # Neu anlegen, damit geänderte Dateien und abgeschaltete Dienste sicher übernommen werden.
 "${compose[@]}" --profile caddy --profile tunnel --profile website rm -sf caddy tunnel website

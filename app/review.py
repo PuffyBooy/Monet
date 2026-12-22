@@ -1,4 +1,4 @@
-"""Rückblicke: jeder Handelstag aus Kursen, jeder Monat dazu mit einem kurzen Text von Claude."""
+"""Rückblicke: jeder Handelstag und jede Woche aus Kursen, jeder Monat dazu mit einem kurzen Text von Claude."""
 import json
 import logging
 import re
@@ -91,6 +91,60 @@ def day(wanted: str | None = None) -> dict:
             "change": r["change"], "pct": r["pct"], "value": r["value"], "marks": marks, "top": [x for x in rows if x["pct"] > 0][:3],
             "flop": [x for x in reversed(rows) if x["pct"] < 0][:3], "money": _money(chosen),
             "coming": dates.calendar()["next"][:3] if i == len(days) - 1 else []}
+
+
+# --- Woche -----------------------------------------------------------------------
+
+def _monday(day: str) -> str:
+    d = date.fromisoformat(day)
+    return (d - timedelta(days=d.weekday())).isoformat()
+
+
+def _later(day: str, days: int) -> str:
+    return (date.fromisoformat(day) + timedelta(days=days)).isoformat()
+
+
+def _index_week(isin: str, first: str, last: str) -> float | None:
+    """Letzter Schlusskurs der Woche gegen den letzten davor."""
+    end = db.one("SELECT close FROM closes WHERE isin=? AND day>=? AND day<=? ORDER BY day DESC LIMIT 1", isin, first, last)
+    start = db.one("SELECT close FROM closes WHERE isin=? AND day<? ORDER BY day DESC LIMIT 1", isin, first)
+    return (end["close"] / start["close"] - 1) * 100 if end and start else None
+
+
+def _money_week(first: str, today: str) -> dict | None:
+    if "daily" not in areas.on():
+        return None
+    offset = (date.fromisoformat(_monday(today)) - date.fromisoformat(first)).days // 7
+    s = spending.summary("week", offset)
+    return {"out": s["current"]["out"], "in": s["current"]["in"], "before": next(p["out"] for p in s["bars"] if p["offset"] == offset + 1) if offset + 1 < len(s["bars"]) else None,
+            "categories": [{k: c[k] for k in ("id", "name", "value")} for c in s["categories"] if c["value"] > 0][:3]} if s["any"] else None
+
+
+def week(wanted: str | None = None) -> dict:
+    """Eine Woche von Montag bis Sonntag. Sie erscheint am Sonntag, eine laufende Woche gibt es nicht."""
+    days, today = _days(), quotes.vienna_day()
+    weeks = [w for w in sorted({_monday(d) for d in days}) if _later(w, 6) <= today]
+    if not weeks:
+        return {"week": None}
+    i = max((k for k, w in enumerate(weeks) if w <= (wanted or today)), default=0)
+    first, last = weeks[i], _later(weeks[i], 6)
+    points = engine.history("MAX", False)
+    results = [_result(d, today, points) for d in days if first <= d <= last]
+    grown, rows = 1.0, {}
+    for r in results:
+        grown *= 1 + (r["pct"] or 0) / 100
+        for x in r["rows"]:
+            row = rows.setdefault(x["isin"], {"isin": x["isin"], "name": x["name"], "change": 0.0, "pct": 1.0})
+            row["change"] += x["change"]
+            row["pct"] *= 1 + x["pct"] / 100
+    ranked = sorted(({**r, "pct": (r["pct"] - 1) * 100} for r in rows.values()), key=lambda r: -r["pct"])
+    newest = i == len(weeks) - 1
+    return {"week": first, "end": last, "sunday": last == today, "prev": weeks[i - 1] if i else None, "next": None if newest else weeks[i + 1],
+            "change": round(sum(r["change"] for r in results), 2), "pct": (grown - 1) * 100 if any(r["pct"] is not None for r in results) else None,
+            "days": [{k: r[k] for k in ("day", "change", "pct")} for r in results],
+            "marks": [{"name": name, "pct": _index_week(isin, first, last)} for isin, name in [*engine.INDICES.items(), (WORLD, "MSCI World")]],
+            "top": [r for r in ranked if r["pct"] > 0][:3], "flop": [r for r in reversed(ranked) if r["pct"] < 0][:3], "money": _money_week(first, today),
+            "coming": [e for e in dates.calendar()["events"] if e["day"] <= _later(last, 7)][:4] if newest else []}
 
 
 # --- Monat -----------------------------------------------------------------------

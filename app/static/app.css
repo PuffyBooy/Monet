@@ -38,7 +38,7 @@ svg{display:block}.icon svg,.named svg,.tabs svg,.more svg,.primary svg,.row>svg
 /* Abschnitte */
 .card{display:flex;flex-direction:column;gap:14px;min-width:0}
 .head{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:30px}
-.more{display:flex;align-items:center;gap:2px;color:var(--accent);font-weight:600;font-size:15px;min-height:44px;margin:-8px 0}.more svg{width:16px;height:16px}
+.more{display:flex;align-items:center;gap:2px;color:var(--accent);font-weight:600;font-size:15px;min-height:44px;margin:-8px 0}a.more{text-decoration:none}.more svg{width:16px;height:16px}
 .sub{display:flex;flex-wrap:wrap;gap:2px 8px;margin-top:-14px;font-weight:600}
 .total{font-size:40px;line-height:46px;font-weight:700;letter-spacing:-.04em;white-space:nowrap}
 .big{font-size:62px;line-height:1.04;letter-spacing:-.05em;margin-left:-3px}.big small{font-size:.5em;letter-spacing:-.03em}.big.mid{font-size:52px}.big.tiny{font-size:40px}
@@ -168,6 +168,9 @@ dialog{width:540px;height:100dvh;margin:0 0 0 auto;box-shadow:-20px 0 60px rgba(
 .painted{position:relative;isolation:isolate}.scene{position:absolute;z-index:-1;left:0;top:0;width:100%;height:450px;object-fit:cover;-webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent)}
 .painted::before{content:"";position:absolute;z-index:-1;left:0;right:0;top:0;height:170px;background:linear-gradient(rgba(5,10,14,.72),transparent)}.painted .bar,.painted .pager,.painted .done{color:#fff}
 .result{margin-top:230px}.result .muted{color:var(--ink);font-weight:600}.result .total{margin-top:6px}.result .lead{margin-top:8px;font-size:18px}
+.week .scene{height:560px;object-fit:fill;-webkit-mask-image:linear-gradient(#000 66%,transparent 94%);mask-image:linear-gradient(#000 66%,transparent 94%)}.week .result{margin-top:52px}
+.trees{display:flex;height:236px;margin:0 -8px}.trees button{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:end;align-items:center;font-size:13px;line-height:18px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.75),0 0 10px rgba(0,0,0,.5);white-space:nowrap}
+.banner{width:100%;height:170px;object-fit:cover;border-radius:18px}
 .saying{margin:0;padding:18px 0 8px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.saying blockquote{margin:0;font-size:25px;line-height:1.24;font-weight:650;letter-spacing:-.02em;text-wrap:pretty}.saying .long{font-size:18px;line-height:1.35}
 .saying figcaption{display:flex;justify-content:space-between;align-items:end;gap:12px;margin-top:12px;font-size:14px}.saying figcaption span{padding-bottom:8px}.saying small{display:block}.saying .text{flex:none;font-size:15px}
 

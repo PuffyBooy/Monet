@@ -6,7 +6,7 @@ import { flow, mood } from "./water.js";
 import { arrive, glide, grow, parts, tween } from "./feel.js";
 import { I, icon, tint, seg, tone, delta, card, more, chip, glyph, tile, amount, facts, brandColor, setLogos, shareRow, strip, logo, opening, waiting } from "./ui.js";
 import { daily, dailyCard, loadDaily, connected } from "./daily.js";
-import { dayCard, loadReview } from "./review.js";
+import { recapCards, loadReview } from "./review.js";
 import { friends, openFriendLink, staleFriends } from "./friends.js";
 import { goalsCard, calendarCard, loadPlan } from "./plan.js";
 import { DOCUMENTS, form, gate, showConfirm, showDocument, showLogin, showSetup } from "./auth.js";
@@ -14,6 +14,7 @@ import { consent } from "./apps.js";
 import { newDepot, openDepot } from "./depot.js";
 import { loadExtras, openPlugins, tilesCard } from "./plugins.js";
 import { useTheme } from "./theme.js";
+import { showAdmin } from "./admin.js";
 import { openSettings, welcome } from "./settings.js";
 
 const app = document.getElementById("app"), dialog = document.getElementById("dialog");
@@ -108,7 +109,7 @@ function home() {
       chart, guessed ? h("p.small.muted", {}, guessed) : null, ranges(),
       h("div.stats", {}, tile(say("Heute"), brief(data.day, true), pct(data.day_pct, true, 2), data.day), tile(say("Seit Kauf"), brief(data.gain, true), data.gain_pct == null ? "" : pct(data.gain_pct), data.gain),
         tile(say("Investiert"), brief(data.cost)), tile("Cash", brief(data.cash), data.total ? pct(data.cash / data.total * 100, false) : ""))),
-    h("div.columns", {}, h("div.main", {}, card(say("Größte Positionen"), more(say("Alle"), () => go("list")), h("p.small.muted.under", {}, say("Veränderung {0}", SINCE[ui.span])), h("ul.rows", {}, ...data.positions.slice(0, 5).map(positionRow))), dayCard()),
+    h("div.columns", {}, h("div.main", {}, card(say("Größte Positionen"), more(say("Alle"), () => go("list")), h("p.small.muted.under", {}, say("Veränderung {0}", SINCE[ui.span])), h("ul.rows", {}, ...data.positions.slice(0, 5).map(positionRow))), ...recapCards()),
     h("div.side", {}, tilesCard(), goalsCard(load), has("daily") ? dailyCard(() => go("daily")) : null,
       card(say("Verteilung"), more(say("Analyse"), () => go("split")), strip(k), h("ul.shares", {}, ...k.map(i => h("li", {}, shareRow(i, money(i.value), pct(i.share * 100, false)))))),
       has("things") && data.assets.length ? card(say("Sachwerte"), more(say("Alle"), () => go("things")), h("ul.rows", {}, ...data.assets.slice(0, 3).map(thingRow))) : null)),
@@ -364,6 +365,7 @@ async function start() {
   // Der Server braucht die Sprache für die Texte von Claude.
   if (!s.lang || store("langsync")) { await api("/language", { lang }, "PUT"); store("langsync", ""); }
   if (location.pathname === "/connect") return consent();
+  if (page === "admin") { if (s.owner) return showAdmin(); history.replaceState(null, "", "/"); }
   const link = connected();
   link?.catch(() => {});
   if (!s.welcome) {
@@ -378,7 +380,7 @@ async function start() {
   clearInterval(timer); timer = setInterval(() => document.visibilityState === "visible" && refresh(true), 300_000);
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && data) refresh(true); });
-addEventListener("loggedout", () => { if (data) logout(); });
+addEventListener("loggedout", () => { if (data || location.pathname === "/admin") logout(); });
 let resize, width = innerWidth; addEventListener("resize", () => { if (innerWidth === width) return; width = innerWidth; clearTimeout(resize); resize = setTimeout(render, 120); });
 // Erst mit diesem Zuhörer zeigt Safari am iPhone den gedrückten Zustand sofort.
 document.addEventListener("touchstart", () => {}, { passive: true });
