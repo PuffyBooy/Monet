@@ -7,6 +7,7 @@ Wer etwas zurücknimmt, löscht damit auch die abgelegten Werte. Zu sehen bekomm
 import json
 import secrets
 import time
+from pathlib import Path
 
 from fastapi import HTTPException
 
@@ -14,7 +15,8 @@ from . import areas, auth, config, db, review
 
 # Was ein Freund sehen darf. Ohne Prozente gibt es nichts zu vergleichen, darum gehören sie immer dazu.
 SHOW = ("pct", "eur", "names")
-FIGURES = ("herr", "it", "graefin", "kapitaen", "punk", "prof", "ober", "diva")
+# Wer mitspielt, bestimmen die Bilder. Name und Satz dazu stehen in static/figures.js.
+FIGURES = tuple(sorted(p.stem for p in (Path(__file__).parent / "static" / "portraits").glob("*.webp")))
 # Drei Wochen, damit neben den letzten fünf Handelstagen auch die ganze letzte Woche dabei ist.
 DAYS = 15
 LINK_DAYS = 7
@@ -24,8 +26,8 @@ GONE = "Dieser Link gilt nicht mehr. Lass dir einen neuen schicken."
 
 def profile(user: int) -> dict:
     row = db.login.one("SELECT name, picture FROM profiles WHERE user=?", user)
-    if not row:
-        db.login.q("INSERT OR IGNORE INTO profiles VALUES(?,(SELECT name FROM users WHERE id=?),?)", user, user, secrets.choice(FIGURES))
+    if not row or row["picture"] not in FIGURES:  # Neu, oder die Figur gibt es nicht mehr.
+        db.login.q("INSERT INTO profiles VALUES(?,(SELECT name FROM users WHERE id=?),?) ON CONFLICT(user) DO UPDATE SET picture=excluded.picture", user, user, secrets.choice(FIGURES))
         row = db.login.one("SELECT name, picture FROM profiles WHERE user=?", user)
     return dict(row)
 
@@ -151,7 +153,7 @@ def overview() -> dict:
         friends.append({"id": r["friend"], **profile(r["friend"]), "show": [s for s in r["show"].split(",") if s], "at": r["at"] if seen else None,
                         # Freigegeben, aber seine Daten waren seither nicht offen.
                         "waiting": bool(r["show"] and r["back"] and not r["data"]), "days": seen.get("days", []), "names": seen.get("names")})
-    return {"me": {**profile(user), **values}, "friends": friends, "figures": FIGURES}
+    return {"me": {**profile(user), **values}, "friends": friends}
 
 
 def export(user: int) -> dict:

@@ -117,14 +117,21 @@ function openFriend(f) {
 /** Auswahl der Figur und des Namens. Nur Freunde sehen beides. */
 function openMe() {
   let chosen = data.me.picture;
-  const show = h("div.me"), grid = h("div.figures"), draw = () => {
+  const now = h("div.me"), grid = h("div.figures"), draw = () => {
     const f = figure(chosen);
-    show.replaceChildren(portrait(chosen, f.name), tint(h("div", {}, h("i.dash"), h("h2", {}, f.name), h("p.muted", {}, f.line)), f.color));
-    grid.replaceChildren(...Object.keys(FIGURES).map(id => tint(h("button", { type: "button", "aria-pressed": String(id === chosen), onclick: () => { chosen = id; draw(); } }, portrait(id), h("span", {}, figure(id).name)), figure(id).color)));
+    now.replaceChildren(portrait(chosen, f.name), tint(h("div", {}, h("i.dash"), h("h2", {}, f.name), h("p.muted", {}, f.line)), f.color));
+    for (const [id, b] of tiles) b.setAttribute("aria-pressed", String(id === chosen));
   };
+  const pick = id => { chosen = id; draw(); };
+  const tiles = Object.keys(FIGURES).map(id => [id, tint(h("button", { type: "button", onclick: () => pick(id) }, portrait(id), h("span", {}, figure(id).name)), figure(id).color)]);
+  const surprise = () => { const rest = tiles.filter(([id]) => id !== chosen), [id, tile] = rest[Math.floor(Math.random() * rest.length)]; pick(id); show(tile); };
+  // Nur das Raster rollt, nicht die ganze Seite.
+  const show = tile => { grid.scrollTop = tile.offsetTop - (grid.clientHeight - tile.offsetHeight) / 2; };
+  grid.append(...tiles.map(([, tile]) => tile));
   draw();
-  sheet(say("Dein Bild"), null, show, grid, form([h("label", {}, say("Dein Name für Freunde"), h("input", { name: "name", value: data.me.name, maxlength: 24, autocomplete: "nickname", required: true }))], say("Speichern"), async fd => {
+  sheet(say("Wer bist du?"), null, now, grid, h("button.text", { onclick: surprise }, say("Überrasch mich")), form([h("label", {}, say("Dein Name für Freunde"), h("input", { name: "name", value: data.me.name, maxlength: 24, autocomplete: "nickname", required: true }))], say("Speichern"), async fd => {
     await api("/friends/me", { name: fd.get("name"), picture: chosen }, "PUT"); dialog.close(); await fetchAll(); }));
+  show(tiles.find(([id]) => id === chosen)[1]);
 }
 const nameField = me => me.name ? null : h("label", {}, say("Dein Name für Freunde"), h("input", { name: "name", maxlength: 24, autocomplete: "nickname", required: true }));
 const saveName = async (fd, me) => { if (fd.get("name")) await api("/friends/me", { name: fd.get("name"), picture: me.picture }, "PUT"); };
@@ -149,7 +156,7 @@ export async function openFriendLink(code, after) {
 }
 
 // ---------- Seite ----------
-const intro = () => [h("section.card.welcome", {}, h("div.trio", { "aria-hidden": "true" }, portrait("herr"), portrait("punk"), portrait("ober")), h("p.lead", {}, say("Wer hat diese Woche das bessere Händchen? Vergleich dein Depot mit Freunden, ganz ohne Beträge, wenn du willst.")),
+const intro = () => [h("section.card.welcome", {}, h("div.trio", { "aria-hidden": "true" }, ...Object.keys(FIGURES).filter(id => ["astro", "oma", "graefin"].includes(id)).map(id => portrait(id))), h("p.lead", {}, say("Wer hat diese Woche das bessere Händchen? Vergleich dein Depot mit Freunden, ganz ohne Beträge, wenn du willst.")),
   h("button.primary", { onclick: openInvite }, say("Freund einladen"))), h("button.text", { onclick: openMe }, say("Dein Bild und Name"))];
 export function friends({ render }) {
   redraw = render;

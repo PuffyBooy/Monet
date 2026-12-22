@@ -1,5 +1,6 @@
 """Freunde: verbinden, freigeben, zurücknehmen. Nichts darf ohne Freigabe zu sehen oder abgelegt sein."""
 import json
+import re
 import time
 
 import pytest
@@ -108,8 +109,11 @@ def test_old_links_end(two):
 
 
 def test_every_figure_has_a_picture():
-    assert {p.stem for p in (main.STATIC / "portraits").glob("*.webp")} == set(friends.FIGURES)
-    assert friends.profile(db.OWNER)["picture"] in friends.FIGURES
+    listed = re.findall(r'^  (\w+): \["#[0-9a-f]{6}"', (main.STATIC / "figures.js").read_text("utf-8"), re.M)
+    assert sorted(listed) == list(friends.FIGURES)
+    friends.set_profile(db.OWNER, "Anna", "oma")
+    db.login.q("UPDATE profiles SET picture='weg'")
+    assert friends.profile(db.OWNER)["picture"] in friends.FIGURES and friends.profile(db.OWNER)["name"] == "Anna"
 
 
 def test_background_update_publishes(two):
