@@ -115,8 +115,13 @@ def parse(text: str) -> dict:
 def run(text: str, name: str = "", balance: float | None = None) -> str:
     """balance: Kontostand laut Bank. Er steht in keiner der Dateien und ist nur beim ersten Mal nötig."""
     found = parse(text)
+    mark, connected = spending.iban_mark(found["own"]), _connected(found)
+    if connected:
+        # Dieses Konto ist schon verbunden. Die Datei ergänzt nur ältere Umsätze, der Stand kommt von der Bank.
+        new = spending.add(connected["id"], found["rows"])
+        return _done(connected["name"], new, len(found["rows"]))
     name = name.strip()[:60] or found["bank"]
-    aid = "csv-" + (hashlib.sha256(found["own"].encode()).hexdigest()[:16] if found["own"] else re.sub(r"\W+", "-", name.lower()).strip("-") or "konto")
+    aid = "csv-" + (mark or re.sub(r"\W+", "-", name.lower()).strip("-") or "konto")
     known = db.one("SELECT name, cash FROM accounts WHERE id=?", aid)
     if not known and balance is None:
         raise Unreadable("Gib beim ersten Mal auch den Kontostand an, der gerade bei deiner Bank steht.")
@@ -132,4 +137,18 @@ def run(text: str, name: str = "", balance: float | None = None) -> str:
         # Ohne neue Angabe wandert der Stand mit den Umsätzen, die seit dem letzten Mal dazugekommen sind.
         cash = balance if balance is not None else known["cash"] + total() - before
         db.q("UPDATE accounts SET cash=?, as_of=? WHERE id=?", round(cash, 2), int(time.time()), aid)
-    return f"{known['name'] if known else name}: {new} neue Umsätze übernommen, {len(found['rows']) - new} waren schon da."
+    return _done(known["name"] if known else name, new, len(found["rows"]))
+
+
+def _connected(found: dict):
+    """Das Konto, wenn es schon über die Bankverbindung da ist, erkannt an der IBAN oder an den gleichen Umsätzen."""
+    mark, rows = spending.iban_mark(found["own"]), [(r["day"], round(r["amount"] * 100)) for r in found["rows"]]
+    for aid, link in db.get("bank_links", {}).items():
+        same_iban = mark and link.get("iban") == mark
+        if same_iban or (not (mark and link.get("iban")) and spending.same_account(spending.bookings(aid), rows)):
+            return db.one("SELECT id, name FROM accounts WHERE id=?", aid)
+    return None
+
+
+def _done(name: str, new: int, total: int) -> str:
+    return f"{name}: {new} neue Umsätze übernommen, {total - new} waren schon da."

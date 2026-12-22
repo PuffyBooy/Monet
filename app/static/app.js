@@ -1,15 +1,16 @@
 import { say, message, adopt, lang } from "./i18n.js";
-import { api, h, money, whole, pct, num, day, clock, toast, setHidden, isHidden, store } from "./util.js";
+import { api, h, money, whole, pct, num, day, clock, sleep, toast, setHidden, isHidden, store } from "./util.js";
 import { lineChart, ring, spark, outlook } from "./charts.js";
 import { drawing } from "./art.js";
 import { flow, mood } from "./water.js";
-import { I, icon, tint, seg, tone, delta, card, more, chip, glyph, tile, amount, facts, brandColor, setLogos, shareRow, strip, logo } from "./ui.js";
+import { I, icon, tint, seg, tone, delta, card, more, chip, glyph, tile, amount, facts, brandColor, setLogos, shareRow, strip, logo, opening, waiting } from "./ui.js";
 import { daily, dailyCard, loadDaily, connected } from "./daily.js";
 import { dayCard, loadReview } from "./review.js";
 import { friends, openFriendLink, staleFriends } from "./friends.js";
 import { goalsCard, calendarCard, loadPlan } from "./plan.js";
 import { DOCUMENTS, form, gate, showConfirm, showDocument, showLogin, showSetup } from "./auth.js";
 import { consent } from "./apps.js";
+import { newDepot, openDepot } from "./depot.js";
 import { loadExtras, openPlugins, tilesCard } from "./plugins.js";
 import { useTheme } from "./theme.js";
 import { openSettings, welcome } from "./settings.js";
@@ -22,11 +23,11 @@ const COLORS = ["#e76624", "#338ced", "#00a888", "#d28e05", "#e24d8b", "#0aac23"
 const KIND = { etf: "#338ced", stock: "#e76624", cash: CASH, crypto: "#9887ef", thing: THING, giro: GIRO };
 const CATEGORIES = { vehicle: say("Fahrzeug"), watch: say("Uhr und Schmuck"), tech: say("Technik"), property: say("Immobilie"), collectible: say("Sammlerstück"), other: say("Sonstiges") };
 const ui = { page: "home", span: store("span") ?? "3M", scope: store("scope") ?? "all", sort: "value", by: "firm", more: false, thing: null, fresh: true };
-let data = null, points = [], xray = null, colors = {}, busy = false, timer = null;
+let data = null, points = [], xray = null, colors = {}, busy = null, timer = null;
 
 // ---------- Bausteine ----------
 const set = patch => { Object.assign(ui, patch); render(); };
-const go = page => { Object.assign(ui, { page, fresh: true }); render(); scrollTo(0, 0); };
+const go = page => { Object.assign(ui, { page, fresh: true }); render(); scrollTo(0, 0); app.querySelector(".page").classList.add("in"); };
 
 function paint() {
   // Farbe des Logos. Ohne bekannte Marke entscheidet der Kaufwert, damit nichts mit dem Tageskurs springt.
@@ -36,10 +37,12 @@ function paint() {
 
 // ---------- Übersicht ----------
 function notice() {
-  const tr = data.accounts.find(a => a.id === "tr");
+  const tr = data.accounts.find(a => a.id === "tr"), giro = data.wallet.find(a => a.status === "reauth");
+  if (trouble) return [trouble, say("Noch einmal")];
   if (!data.positions.length && !data.wallet.length && !data.assets.length) return [say("Noch keine Daten in der App."), say("Einrichten")];
   if (tr?.status === "reauth") return [say("Trade Republic braucht eine neue Bestätigung."), say("Verbinden")];
-  if (data.missing.length) return [say("Kein Kurs für {0}.", data.missing.join(", ")), null];
+  if (giro) return [say("{0} braucht eine neue Freigabe.", giro.name), say("Erneuern")];
+  if (data.missing.length && !jobs.includes("prices")) return [say("Kein Kurs für {0}.", data.missing.join(", ")), null];
   if (data.last_sync && Date.now() / 1000 - data.last_sync > 3 * data.sync_minutes * 60) return [say("Die Daten sind gerade nicht aktuell."), null];
 }
 
@@ -69,6 +72,7 @@ const brief = (v, signed) => Math.abs(v) < 100 ? money(v, signed) : money(Math.r
 function home() {
   const n = notice(), extra = data.assets.length || data.wallet.length, all = ui.scope === "all" || !extra, chart = h("div.chart.wide"), first = points[0], last = points.at(-1), k = kinds(), now = all ? data.net : data.total;
   const names = { "1T": say("heute"), "1W": say("in einer Woche"), "1M": say("in einem Monat"), "3M": say("in drei Monaten"), "1J": say("in einem Jahr"), MAX: say("seit Beginn") };
+  const guessed = data.assumed && first && first.t.slice(0, 10) < data.assumed ? say("Vor dem {0} zum Teil mit dem Bestand von diesem Tag gerechnet.", day(Date.parse(data.assumed) / 1000)) : null;
   const label = h("span.muted"), sum = h("div"), change = h("p.change"), draw = ui.fresh;
   const show = p => {
     label.textContent = p ? day(Date.parse(p.t) / 1000) : all ? say("Gesamtvermögen") : say("Depot und Cash"); sum.replaceChildren(big(p ? p.value : now));
@@ -76,9 +80,9 @@ function home() {
     change.replaceChildren(...(v == null ? [] : [delta(v, money(v, true)), h("span.muted", {}, p ? say("über dem Einsatz") : names[ui.span])]));
   };
   show(null);
-  return [n ? h("div.notice", {}, n[0], n[1] ? h("button", { onclick: settings }, n[1]) : null) : null,
+  return [n ? h("div.notice", {}, n[0], n[1] ? h("button", { onclick: () => { trouble = ""; return settings(); } }, n[1]) : null) : null,
     h("section.hero", {}, h("header.head", {}, label, extra ? seg(say("Umfang"), [["all", say("Alles")], ["depot", say("Depot")]], ui.scope, async v => { ui.scope = v; store("scope", v); await reload(); }) : null), sum, change,
-      chart, seg(say("Zeitraum"), RANGES.map(r => [r, RANGE[r] ?? r]), ui.span, async r => { ui.span = r; store("span", r); await reload(); }),
+      chart, guessed ? h("p.small.muted", {}, guessed) : null, seg(say("Zeitraum"), RANGES.map(r => [r, RANGE[r] ?? r]), ui.span, async r => { ui.span = r; store("span", r); await reload(); }),
       h("div.stats", {}, tile(say("Heute"), brief(data.day, true), pct(data.day_pct, true, 2), data.day), tile(say("Seit Kauf"), brief(data.gain, true), data.gain_pct == null ? "" : pct(data.gain_pct), data.gain),
         tile(say("Investiert"), brief(data.cost)), tile("Cash", brief(data.cash), data.total ? pct(data.cash / data.total * 100, false) : ""))),
     h("div.columns", {}, h("div.main", {}, card(say("Größte Positionen"), more(say("Alle"), () => go("list")), h("ul.rows", {}, ...data.positions.slice(0, 5).map(positionRow))), dayCard()),
@@ -105,7 +109,10 @@ function list() {
   const rest = fold ? h("li", {}, h("button.row", { "aria-expanded": String(ui.more), onclick: () => set({ more: !ui.more }) }, h("i.chip", { "aria-hidden": "true" }, String(small.length)), h("span.grow", {}, say("Weitere"), h("small", {}, say("kleine Positionen"))), h("span.end", {}, money(small.reduce((s, p) => s + p.value, 0))), icon(I.down))) : null;
   return [h("p.sub", {}, h("b", {}, money(data.total)), delta(data.day, say("{0} heute", money(data.day, true)))),
     h("div.columns", {}, h("div.main", {}, h("section.card", {}, seg(say("Sortieren"), [["value", say("Wert")], ["day", say("Heute")], ["gain", say("Rendite")]], ui.sort, sort => set({ sort })), h("ul.rows", {}, ...[...shown.map(positionRow), rest, ...(fold && ui.more ? small.map(positionRow) : [])].filter(Boolean)), items.length ? null : h("p.muted", {}, say("Noch keine Positionen. Lies in den Einstellungen deinen Bestand ein.")))),
-      h("div.side", {}, calendarCard(), card(say("Depotkonten"), null, h("ul.rows", {}, ...data.accounts.map(a => h("li.row", {}, h("span.grow", {}, a.name, h("small", {}, state(a))), h("span.end", {}, money(a.value), h("small", {}, a.cash > 0 ? say("davon Cash {0}", money(a.cash)) : say("ohne Cash")))))))))];
+      h("div.side", {}, calendarCard(), card(say("Depotkonten"), null, h("ul.rows", {}, ...data.accounts.map(a => {
+        const line = [h("span.grow", {}, a.name, h("small", {}, state(a))), h("span.end", {}, money(a.value), h("small", {}, a.cash > 0 ? say("davon Cash {0}", money(a.cash)) : say("ohne Cash")))];
+        return a.status === "file" ? h("li", {}, h("button.row", { onclick: () => openDepot(a.id, a.name, depots) }, ...line)) : h("li.row", {}, ...line);
+      })), h("button.text", { onclick: () => newDepot(depots) }, say("Depot ohne Verbindung hinzufügen")))))];
 }
 
 // ---------- Analyse ----------
@@ -175,8 +182,10 @@ function editThing(a) {
   dialog.scrollTop = 0;
 }
 async function openThing(id) {
-  const a = await api("/assets/" + id), e = a.estimate, chart = h("div.chart.low"), again = async () => { await load(); if (dialog.open) openThing(id); };
-  const estimate = async () => { try { await api(`/assets/${id}/estimate`, {}); openThing(id); } catch (x) { toast(x.message); } };
+  const a = await opening(data.assets.find(x => x.id === id)?.name ?? say("Sachwerte"), () => api("/assets/" + id));
+  if (!a) return;
+  const e = a.estimate, chart = h("div.chart.low"), again = async () => { await load(); if (dialog.open) openThing(id); };
+  const estimate = async () => { await api(`/assets/${id}/estimate`, {}); await openThing(id); };
   dialog.replaceChildren(h("div.sheet", { "data-id": id }, h("header.bar", {}, h("h1", {}, a.name), h("button.done", { onclick: () => dialog.close() }, say("Fertig"))),
     h("section.card", {}, h("div", {}, h("span.muted", {}, say("Wert {0}", { buy: say("laut Kaufpreis"), ai: say("laut Schätzung"), manual: say("laut dir") }[a.source])), h("div.total", {}, money(a.value)), h("p.change", {}, delta(a.gain, `${money(a.gain, true)}  ${pct(a.gain_pct)}`), h("span.muted", {}, say("seit Kauf")))), chart),
     card(say("Schätzung per KI"), null, a.running ? h("p", { role: "status" }, say("Claude sucht gerade nach vergleichbaren Angeboten. Das dauert meist unter einer Minute.")) : null,
@@ -204,13 +213,14 @@ const branded = (color, ...kids) => tint(h("div.sheet.brand", {}, ...kids), colo
 async function openPosition(p, from) {
   let span = "1J"; const chart = h("div.chart.low"), ranges = h("div");
   const need = p.buy_price && p.price < p.buy_price ? (p.buy_price / p.price - 1) * 100 : null;
-  const draw = async () => { ranges.replaceChildren(seg(say("Zeitraum"), ["1M", "3M", "1J", "MAX"].map(r => [r, RANGE[r] ?? r]), span, v => { span = v; draw(); })); lineChart(chart, await api(`/history/${p.isin}?span=${span}`), { price: true, span }); };
+  const draw = async v => { span = v; const line = await api(`/history/${p.isin}?span=${v}`); if (v === span && chart.isConnected) lineChart(chart, line, { price: true, span }); };
+  ranges.append(seg(say("Zeitraum"), ["1M", "3M", "1J", "MAX"].map(r => [r, RANGE[r] ?? r]), span, draw)); chart.append(waiting());
   dialog.replaceChildren(branded(colors[p.name], h("header.bar", {}, chip(p.name), h("h1", {}, p.name), h("button.done", { onclick: () => dialog.close() }, say("Fertig"))),
     h("section.card", {}, h("div", {}, h("span.muted", {}, say("Dein Wert")), big(p.value), p.gain == null ? null : h("p.change", {}, delta(p.gain, `${money(p.gain, true)}  ${pct(p.gain_pct)}`), h("span.muted", {}, say("seit Kauf"))))),
     card(say("Kurs"), p.price == null ? null : h("b", {}, say("{0} €", num(p.price, 2))), chart, ranges, need == null ? null : h("p.muted", {}, say("Bis zu deinem Einstand fehlen {0}.", pct(need, false)))),
     card("Details", null, facts([[say("Heute"), money(p.day, true)], [say("Stück"), num(p.qty, 6)], [say("Einstand"), p.buy_price ? say("{0} €", num(p.buy_price, 2)) : say("unbekannt")], [say("Anteil am Depot"), pct(p.share * 100, false)], [say("Konto"), p.accounts.map(a => a.name).join(", ")], p.ts ? [say("Kurs von"), `${day(p.ts)}, ${clock(p.ts)}`] : null, ["ISIN", p.isin]]))));
   const start = from?.getBoundingClientRect();
-  dialog.showModal(); dialog.scrollTop = 0; if (start) grow(start); await draw();
+  dialog.showModal(); dialog.scrollTop = 0; if (start) grow(start); await draw(span);
 }
 /** Das Fenster wächst aus der angetippten Zeile heraus. */
 function grow(r) {
@@ -226,24 +236,82 @@ function render() {
   if (!has(ui.page)) ui.page = "home";
   const title = PAGES.find(p => p[0] === ui.page)[1], body = { home, daily: () => daily({ data, load, settings, render }), list, split, things, friends: () => friends({ render }) }[ui.page](), after = typeof body.at(-1) === "function" ? body.pop() : null;
   app.replaceChildren(h("div.rail", {}, h("div.name", {}, logo(), "Monet"), h("nav.tabs", { "aria-label": say("Bereiche") }, ...PAGES.filter(([id]) => has(id)).map(([id, name, d]) => h("button", { "aria-current": id === ui.page ? "page" : null, onclick: () => go(id) }, icon(d), h("span", {}, name))))),
-    h("div.page", {}, h("header.top", {}, logo(), h("span.stand", {}, data.last_sync ? say("Stand {0}", clock(data.last_sync)) : ""), h("div.icons", {},
+    h("div.page", {}, h("header.top", {}, logo(), h("span.stand", { role: "status" }, standing()), h("div.icons", {},
       h("button.icon", { "aria-label": say("Beträge ausblenden"), "aria-pressed": String(isHidden()), onclick: () => { setHidden(!isHidden()); render(); } }, icon(I.eye)),
       h("button.icon#refresh" + (busy ? ".spin" : ""), { "aria-label": say("Aktualisieren"), onclick: () => refresh() }, icon(I.refresh)),
       h("button.icon", { "aria-label": say("Einstellungen"), onclick: settings }, icon(I.gear)))), h(ui.page === "home" ? "h1.unseen" : "h1", {}, title), ...body.filter(Boolean)));
-  app.removeAttribute("aria-busy"); after?.(); ui.fresh = false; mood(data.day);
+  app.removeAttribute("aria-busy"); shown = snapshot(); after?.(); ui.fresh = false; mood(data.day);
 }
-const history_ = () => api(`/history?span=${ui.span}&scope=${ui.scope}`);
-async function reload() { points = await history_(); ui.fresh = true; render(); }
-async function load() { [data, points, xray] = await Promise.all([api("/portfolio"), history_(), api("/xray"), loadDaily(), loadReview(), loadPlan(), loadExtras()]); setLogos(data.logos); staleFriends(); paint(); render(); }
+let lines = new Map(), wanted = 0;
+/** Verlauf, je Zeitraum nur einmal geholt, bis neue Daten kommen. */
+const history_ = (span = ui.span) => {
+  const key = `span=${span}&scope=${ui.scope}`, mine = lines;
+  if (!mine.has(key)) mine.set(key, api("/history?" + key).catch(e => { mine.delete(key); throw e; }));
+  return mine.get(key);
+};
+async function reload() { const mine = ++wanted, next = await history_(); if (mine !== wanted) return; points = next; ui.fresh = true; render(); }
+let extra = null, shown = "";
+/** Alles Sichtbare ohne die Uhrzeit des Abgleichs. Bleibt es gleich, wird nicht neu gezeichnet. */
+const snapshot = () => JSON.stringify([{ ...data, last_sync: 0, running: 0 }, points, xray, extra, trouble, isHidden(), ui.page]);
+async function load(quiet) {
+  lines = new Map(); wanted++;
+  [data, points, xray, ...extra] = await Promise.all([api("/portfolio"), history_(), api("/xray"), loadDaily(), loadReview(), loadPlan(), loadExtras()]);
+  setLogos(data.logos); staleFriends(); paint();
+  if (quiet !== true) render(); else settle();
+  follow(data.running);
+  // Die anderen Zeiträume gleich mitholen, damit der Wechsel ohne Warten geht.
+  setTimeout(() => RANGES.forEach(r => history_(r).catch(() => {})), 400);
+}
+/** Zeichnet nach einem Abgleich im Hintergrund neu, aber nie, während ein Finger auf dem Schirm ist. Sonst ginge der Tipp ins Leere. */
+let touching = false, late = false;
+function settle() {
+  if (touching) { late = true; return; }
+  if (snapshot() === shown) progress(); else render();
+}
+const release = () => setTimeout(() => { touching = false; if (late) { late = false; settle(); } }, 80);
+addEventListener("pointerdown", () => { touching = true; }, { capture: true, passive: true });
+for (const end of ["pointerup", "pointercancel"]) addEventListener(end, release, { capture: true, passive: true });
+
+/** Was gerade im Hintergrund läuft, steht oben neben dem Logo. */
+let jobs = [], watching = false, trouble = "";
+const DOING = { link: say("Bank wird verbunden …"), bank: say("Umsätze laden …"), prices: say("Kurse laden …") };
+const standing = () => jobs.length ? DOING[jobs[0]] : data.last_sync ? say("Stand {0}", clock(data.last_sync)) : "";
+const progress = () => { const el = app.querySelector(".stand"); if (el && el.textContent !== standing()) el.textContent = standing(); };
+/** Wartet auf Arbeit am Server und lädt neu, sobald etwas fertig ist. */
+async function follow(names) {
+  jobs = [...new Set([...jobs, ...names ?? []])]; progress();
+  if (watching || !jobs.length) return;
+  watching = true;
+  try {
+    for (let n = 1; jobs.length; n++) {
+      await sleep(n < 10 ? 1200 : 4000);
+      const { running } = await api("/work"), done = jobs.some(j => j !== "link" && !running.includes(j));
+      jobs = [...jobs.filter(j => j === "link"), ...running]; progress();
+      if (done || n % 5 === 0) await load(true);
+    }
+  } catch { jobs = []; } finally { watching = false; progress(); }
+}
+async function sync() {
+  document.getElementById("refresh")?.classList.add("spin");
+  try { const r = await api("/refresh", {}); await load(true); follow(r.running); } finally { busy = null; document.getElementById("refresh")?.classList.remove("spin"); }
+}
 async function refresh(quiet) {
-  if (busy) return;
-  busy = true; document.getElementById("refresh")?.classList.add("spin");
-  try { await api("/refresh", {}); await load(); } catch (e) { if (!quiet) toast(e.message); } finally { busy = false; document.getElementById("refresh")?.classList.remove("spin"); }
+  // Läuft schon einer, wartet nur, wer ihn selbst verlangt hat, und bekommt danach einen frischen.
+  if (busy) { if (quiet) return; await busy.catch(() => {}); }
+  busy ??= sync();
+  try { await busy; } catch (e) { if (!quiet) toast(e.message); }
 }
 // Neu laden, damit nichts von diesem Nutzer im Speicher bleibt.
 const logout = () => { store("welcome", ""); useTheme(null); location.replace("/"); };
+/** Die App ist schon offen, während die Freigabe der Bank abgeschlossen wird. */
+async function finishing(link) {
+  try { await link; toast(say("Die Bank ist verbunden. Deine Umsätze kommen gleich.")); } catch (e) { trouble = e.message; }
+  jobs = jobs.filter(j => j !== "link");
+  await load(); follow(trouble ? [] : ["bank"]); refresh(true);
+}
 let off = [];
-const settings = () => openSettings({ off, data: () => data, load, refresh, logout, plugins: () => openPlugins({ load, back: settings }).catch(e => toast(e.message)) }).catch(e => toast(e.message));
+const depots = { load: () => load(), follow };
+const settings = () => openSettings({ off, data: () => data, load: () => load(), follow, refresh, logout, byHand: () => newDepot(depots), plugins: () => openPlugins({ load, back: settings }).catch(e => toast(e.message)) }).catch(e => toast(e.message));
 async function start() {
   const s = await api("/state");
   if (adopt(s.lang)) return;
@@ -259,9 +327,15 @@ async function start() {
   // Der Server braucht die Sprache für die Texte von Claude.
   if (!s.lang || store("langsync")) { await api("/language", { lang }, "PUT"); store("langsync", ""); }
   if (location.pathname === "/connect") return consent();
-  await connected();
-  if (!s.welcome) return welcome(start, off);
-  await load(); refresh(true);
+  const link = connected();
+  link?.catch(() => {});
+  if (!s.welcome) {
+    if (link) { gate(say("Bank wird verbunden …"), waiting(say("Das dauert ein paar Sekunden."))); await link.then(() => toast(say("Die Bank ist verbunden.")), e => toast(e.message)); }
+    return welcome(start, off);
+  }
+  if (link) jobs = ["link"];
+  await load();
+  if (link) finishing(link); else refresh(true);
   const friend = sessionStorage.getItem("friend");
   if (friend) { sessionStorage.removeItem("friend"); openFriendLink(friend, async () => { await load(); go("friends"); }).catch(e => toast(e.message)); }
   clearInterval(timer); timer = setInterval(() => document.visibilityState === "visible" && refresh(true), 300_000);
@@ -269,5 +343,9 @@ async function start() {
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && data) refresh(true); });
 addEventListener("loggedout", () => { if (data) logout(); });
 let resize, width = innerWidth; addEventListener("resize", () => { if (innerWidth === width) return; width = innerWidth; clearTimeout(resize); resize = setTimeout(render, 120); });
+// Erst mit diesem Zuhörer zeigt Safari am iPhone den gedrückten Zustand sofort.
+document.addEventListener("touchstart", () => {}, { passive: true });
+// Wer von der Bank mit „Zurück“ kommt, bekommt sonst die eingefrorene Seite.
+addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
 flow();
 start().catch(e => gate(say("Nicht erreichbar"), h("p", {}, e.message), h("button.primary", { onclick: () => location.reload() }, say("Noch einmal versuchen"))));

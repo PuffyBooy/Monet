@@ -6,7 +6,7 @@ import { I, icon, card, more, tile, amount, facts, seg, sheet, text } from "./ui
 import { eventRow } from "./review.js";
 
 let plan = null, dates = null, reload = null;
-export async function loadPlan() { [plan, dates] = await Promise.all([api("/goals"), api("/calendar")]); }
+export async function loadPlan() { return [plan, dates] = await Promise.all([api("/goals"), api("/calendar")]); }
 const dialog = document.getElementById("dialog");
 
 // ---------- Prognose ----------

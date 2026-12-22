@@ -94,6 +94,7 @@ def _unknown() -> ImportFailed:
 
 def _list(text: str) -> str:
     """Eigene Liste für jedes andere Depot: je Zeile ein Kauf, ein Verkauf hat eine negative Stückzahl."""
+    from . import depot
     sep, accounts, meta = ";" if ";" in text.split("\n", 1)[0] else ",", defaultdict(list), {}
     english = "date" in text.split("\n", 1)[0].lower()
     number = _en if english or sep == "," else _de
@@ -122,7 +123,7 @@ def _list(text: str) -> str:
         for isin, (name, kind) in meta.items():
             save_instrument(isin, name, kind)
         for name, trades in accounts.items():
-            aid = "liste-" + re.sub(r"\W+", "-", name.lower()).strip("-")
+            aid = depot.by_name(name) or "liste-" + re.sub(r"\W+", "-", name.lower()).strip("-")
             _account(aid, name[:60])
             _history(aid, trades, {})
             replace_positions(aid, holdings(trades))
@@ -145,6 +146,7 @@ def _template(text: str) -> dict | None:
 
 
 def _from_template(text: str, t: dict) -> str:
+    from . import depot
     c, number, trades, meta, skipped = t["columns"], _de if t["decimal"] == "," else _en, [], {}, 0
     for n, raw in enumerate(csv.DictReader(io.StringIO(text), delimiter=t["delimiter"]), 2):
         row = {(k or "").strip(): v.strip() for k, v in raw.items() if isinstance(v, str)}
@@ -170,7 +172,7 @@ def _from_template(text: str, t: dict) -> str:
     # Neueste zuerst ist bei Exporten üblich, gerechnet wird der Reihe nach.
     if trades[0][0] > trades[-1][0]:
         trades.reverse()
-    aid = "plugin-" + re.sub(r"\W+", "-", t["account"].lower()).strip("-")
+    aid = depot.by_name(t["account"]) or "plugin-" + re.sub(r"\W+", "-", t["account"].lower()).strip("-")
     with db.tx():
         for isin, name in meta.items():
             save_instrument(isin, name[:80], "etf" if t["kind"] == "stock" and FUND.search(name) else t["kind"])

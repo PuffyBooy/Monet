@@ -1,4 +1,5 @@
 """Abgleich, Bewertung und Verlauf."""
+import copy
 import logging
 import threading
 import time
@@ -6,7 +7,7 @@ from bisect import bisect_right
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 
-from . import areas, assets, config, dates, db, logos, quotes, spending, traderepublic
+from . import areas, assets, config, dates, db, logos, quotes, spending, traderepublic, work
 from .importer import replace_positions, save_instrument
 
 log = logging.getLogger("engine")
@@ -149,10 +150,14 @@ def _snapshot() -> None:
     with db.tx():
         db.q("DELETE FROM held WHERE day=?", today)
         db.q("INSERT INTO held SELECT ?, isin, SUM(qty) FROM positions GROUP BY isin", today)
+    now = int(time.time())
+    if note_start():
+        # Messungen von heute kennen das neue Depot noch nicht und ergäben einen Sprung.
+        midnight = datetime.combine(date.fromisoformat(today), datetime.min.time(), quotes.VIENNA).timestamp()
+        db.q("DELETE FROM snapshots WHERE ts>=?", midnight)
     v = value_now()
     if not v["complete"]:
         return
-    now = int(time.time())
     db.q("INSERT OR REPLACE INTO snapshots VALUES(?,?,?)", now, v["value"], v["invested"])
     # Nach 60 Tagen reicht ein Wert pro Tag.
     db.q("DELETE FROM snapshots WHERE ts<? AND ts NOT IN (SELECT MAX(ts) FROM snapshots GROUP BY date(ts,'unixepoch'))",
@@ -227,7 +232,7 @@ def portfolio() -> dict:
         "day": day, "day_pct": day / (total - day) * 100 if total - day else 0,
         "assets": things, "assets_total": things_total, "logos": logos.known(), "wallet": wallet, "wallet_total": wallet_total,
         "net": total + things_total + wallet_total,
-        "areas": areas.on(), "positions": positions, "accounts": accounts, "kinds": KIND_NAMES,
+        "areas": areas.on(), "running": work.running(), "assumed": assumed_until(), "positions": positions, "accounts": accounts, "kinds": KIND_NAMES,
         "missing": [p["name"] for p in positions if p["price"] is None],
         "price_errors": db.get("price_errors", []), "last_sync": db.get("last_sync"),
         "sync_minutes": config.SYNC_MINUTES,
@@ -239,23 +244,41 @@ def portfolio() -> dict:
 RANGES = {"1T": 1, "1W": 7, "1M": 31, "3M": 92, "1J": 366, "MAX": 36500}
 
 
-def _past(until: str) -> list[dict]:
-    """Rechnet die Tage vor der ersten Messung aus Käufen, Tagesschlüssen und Kontoständen nach."""
-    trades = db.q("SELECT * FROM trades ORDER BY day, id")
-    if not trades:
+def note_start() -> bool:
+    """Merkt sich, seit wann jedes Depot in der App ist und was damals darin lag. Gibt True zurück, wenn etwas dazugekommen ist.
+
+    Ein Depotauszug sagt nicht, wann gekauft wurde. Der Verlauf davor rechnet dann mit dem Bestand vom ersten Tag.
+    Titel, die später ohne Käufe auftauchen, gelten als neu gekauft und wirken nicht zurück.
+    """
+    today, kept = quotes.vienna_day(), db.get("start")
+    first = db.one("SELECT MIN(ts) t FROM snapshots")["t"]
+    # Wer die App schon länger hat, bekommt keinen Verlauf doppelt: Alles gilt als von Anfang an dabei.
+    since = quotes.vienna_day(first) if kept is None and first else today
+    start, grown = copy.deepcopy(kept or {}), False
+    for a in db.q("SELECT id, cash FROM accounts WHERE kind='broker'"):
+        held = {r["isin"]: [r["qty"], r["cost"]] for r in db.q("SELECT isin, qty, cost FROM positions WHERE account=?", a["id"])}
+        entry = start.get(a["id"])
+        if not entry and (held or a["cash"]):
+            entry = start[a["id"]] = {"day": since, "cash": 0, "titles": {}}
+        if entry and entry["day"] == since:
+            grown = grown or not held.keys() <= entry["titles"].keys()
+            entry.update(cash=a["cash"], titles=held)
+    for gone in start.keys() - {a["id"] for a in db.q("SELECT id FROM accounts")}:
+        del start[gone]
+    if start != kept:
+        db.put("start", start)
+    return grown
+
+
+def _replay(until: str, trades: list, assumed: dict[str, list], cash_rows: dict, fixed_cash: float, closes) -> list[dict]:
+    """Wert und Einsatz je Tag vor until. assumed: Titel ohne bekannte Käufe, mit Stückzahl und Einstand."""
+    begin = [t["day"] for t in trades[:1]] + ([min(cash_rows)] if cash_rows else [])
+    if assumed or fixed_cash:
+        begin.append((date.fromisoformat(until) - timedelta(days=ASSUMED_DAYS)).isoformat())
+    if not begin:
         return []
-    closes = defaultdict(lambda: ([], []))
-    for r in db.q("SELECT * FROM closes ORDER BY day"):
-        closes[r["isin"]][0].append(r["day"])
-        closes[r["isin"]][1].append(r["close"])
-    cash_rows = defaultdict(dict)
-    for r in db.q("SELECT * FROM cash_days"):
-        cash_rows[r["day"]][r["account"]] = r["balance"]
     qty, cost, last, cash = defaultdict(float), defaultdict(float), {}, {}
-    out, i = [], 0
-    day, end = date.fromisoformat(trades[0]["day"]), date.fromisoformat(until)
-    if cash_rows:
-        day = min(day, date.fromisoformat(min(cash_rows)))
+    out, i, day, end = [], 0, date.fromisoformat(min(begin)), date.fromisoformat(until)
     while day < end:
         key = day.isoformat()
         while i < len(trades) and trades[i]["day"] <= key:
@@ -274,10 +297,63 @@ def _past(until: str) -> list[dict]:
             days, prices = closes[isin]
             k = bisect_right(days, key)
             value += n * (prices[k - 1] if k else last[isin])
-        money = sum(cash.values())
-        out.append({"t": key, "value": round(value + money, 2), "invested": round(sum(cost.values()) + money, 2)})
+        money = invested = sum(cash.values()) + fixed_cash
+        invested += sum(cost.values())
+        for isin, n, price in assumed:
+            days, prices = closes[isin]
+            if k := bisect_right(days, key):
+                value += n * prices[k - 1]
+                invested += n * (price if price is not None else prices[-1])
+        out.append({"t": key, "value": round(value + money, 2), "invested": round(invested, 2)})
         day += timedelta(days=1)
     return out
+
+
+ASSUMED_DAYS = 365
+
+
+def _past(first: str) -> tuple[list[dict], dict[str, tuple[float, float]]]:
+    """Rechnet nach, was vor der ersten Messung war: aus Käufen, Kontoständen und dem Bestand vom ersten Tag.
+
+    Dazu je Tag nach der ersten Messung, was Depots wert waren, die erst später in die App kamen.
+    """
+    closes = defaultdict(lambda: ([], []))
+    for r in db.q("SELECT * FROM closes ORDER BY day"):
+        closes[r["isin"]][0].append(r["day"])
+        closes[r["isin"]][1].append(r["close"])
+    trades, start = db.q("SELECT * FROM trades ORDER BY day, id"), db.get("start", {})
+    bought, balances = {(t["account"], t["isin"]) for t in trades}, defaultdict(lambda: defaultdict(dict))
+    for r in db.q("SELECT * FROM cash_days"):
+        balances[r["account"]][r["day"]][r["account"]] = r["balance"]
+    groups = defaultdict(set)
+    for aid in {t["account"] for t in trades} | set(balances) | set(start):
+        groups[max(first, start.get(aid, {}).get("day", first))].add(aid)
+    groups[first] |= set()
+    lines = {}
+    for until, accounts in groups.items():
+        cash, fixed, assumed = defaultdict(dict), 0.0, []
+        for aid in accounts:
+            for day, row in balances[aid].items():
+                cash[day].update(row)
+            entry = start.get(aid, {"cash": 0, "titles": {}})
+            assumed += [(isin, *held) for isin, held in entry["titles"].items() if (aid, isin) not in bought]
+            if aid not in balances or not balances[aid]:
+                fixed += entry["cash"]
+        lines[until] = _replay(until, [t for t in trades if t["account"] in accounts], assumed, cash, fixed, closes)
+    before, later = defaultdict(lambda: [0.0, 0.0]), {}
+    for line in lines.values():
+        for p in line:
+            total = before[p["t"]]
+            total[0] += p["value"]
+            total[1] += p["invested"]
+    later = {day: tuple(v) for day, v in before.items() if day >= first}
+    return [{"t": day, "value": round(v[0], 2), "invested": round(v[1], 2)} for day, v in sorted(before.items()) if day < first], later
+
+
+def assumed_until() -> str | None:
+    """Bis zu welchem Tag der Verlauf zum Teil nur mit dem damaligen Bestand gerechnet ist."""
+    bought = {(r["account"], r["isin"]) for r in db.q("SELECT DISTINCT account, isin FROM trades")}
+    return max((e["day"] for aid, e in db.get("start", {}).items() if any((aid, isin) not in bought for isin in e["titles"])), default=None)
 
 
 def history(span: str, everything: bool = True) -> list[dict]:
@@ -294,10 +370,14 @@ def history(span: str, everything: bool = True) -> list[dict]:
     else:
         per_day = {quotes.vienna_day(s["ts"]): s for s in snaps}
         recent = [s for d, s in per_day.items() if d >= start]
-    points = [{"t": datetime.fromtimestamp(s["ts"], quotes.VIENNA).isoformat(timespec="minutes"),
-               "value": round(s["value"], 2), "invested": round(s["invested"], 2)} for s in recent]
+    past, later = _past(first_day)
+    points = []
+    for s in recent:
+        value, invested = later.get(quotes.vienna_day(s["ts"]), (0, 0))
+        points.append({"t": datetime.fromtimestamp(s["ts"], quotes.VIENNA).isoformat(timespec="minutes"),
+                       "value": round(s["value"] + value, 2), "invested": round(s["invested"] + invested, 2)})
     if span != "1T":
-        points = [p for p in _past(first_day) if p["t"] >= start] + points
+        points = [p for p in past if p["t"] >= start] + points
     # Käufe hängen am ersten Punkt ihres Tages.
     bought = {r["day"]: r["paid"] for r in db.q("SELECT day, SUM(qty*price) paid FROM trades WHERE qty>0 GROUP BY day")}
     for p in points:

@@ -96,7 +96,7 @@ def guess(name: str, note: str, mcc: str, amount: float) -> tuple[str, str]:
         for low, high, category in MCC:
             if low <= int(mcc) <= high:
                 return category, "auto"
-    if old := db.one("SELECT category FROM tx WHERE key=? AND source<>'none' ORDER BY day DESC LIMIT 1", k):
+    if old := db.one("SELECT category FROM tx WHERE key=? AND source NOT IN ('none','pair') ORDER BY day DESC LIMIT 1", k):
         return old["category"], "auto"
     return "other", "none"
 
@@ -112,9 +112,10 @@ def add(account: str, rows: list[dict]) -> int:
     """rows: id, day, amount, name, note, mcc, optional category. Bekannte Umsätze bleiben unverändert."""
     new = 0
     with db.tx():
+        again = _renumbered(account, rows)
         for r in rows:
             tid = f"{account}:{r['id']}"
-            if not r["amount"] or db.one("SELECT 1 FROM tx WHERE id=?", tid):
+            if not r["amount"] or r["id"] in again or db.one("SELECT 1 FROM tx WHERE id=?", tid):
                 continue
             name, note, mcc = (r.get("name") or "").strip(), (r.get("note") or "").strip(), r.get("mcc") or ""
             fixed = r.get("category")
@@ -129,11 +130,144 @@ def add(account: str, rows: list[dict]) -> int:
     return new
 
 
+def _cents(amount: float) -> int:
+    return round(amount * 100)
+
+
+def _renumbered(account: str, rows: list[dict]) -> set[str]:
+    """Umsätze, die unter einer anderen Nummer schon da sind.
+
+    Das passiert, wenn eine Bank ihre Nummern ändert oder dasselbe Konto einmal als Datei und einmal über die Verbindung kommt.
+    Jeder vorhandene Umsatz deckt höchstens einen neuen ab, zwei gleiche Einkäufe am selben Tag bleiben also zwei.
+    """
+    if not rows:
+        return set()
+    ids, days = {f"{account}:{r['id']}" for r in rows}, [date.fromisoformat(r["day"]) for r in rows]
+    have = db.q("SELECT id, day, amount FROM tx WHERE account=? AND day>=? AND day<=?", account,
+                (min(days) - timedelta(days=1)).isoformat(), (max(days) + timedelta(days=1)).isoformat())
+    known, free = {h["id"] for h in have}, defaultdict(list)
+    for h in have:
+        if h["id"] not in ids:
+            free[(h["day"], _cents(h["amount"]))].append(h["id"])
+    out, live = set(), lambda tid: tid.startswith("tr:live-")
+    # Datei und Verbindung von Trade Republic datieren denselben Umsatz manchmal um einen Tag verschieden.
+    for shift in (0, -1, 1) if account == "tr" else (0,):
+        for r in rows:
+            tid = f"{account}:{r['id']}"
+            if tid in known or r["id"] in out:
+                continue
+            twins = free[((date.fromisoformat(r["day"]) + timedelta(days=shift)).isoformat(), _cents(r["amount"]))]
+            # Trade Republic ändert seine Nummern nicht, doppelt ist dort nur Datei gegen Verbindung.
+            twin = next((t for t in twins if account != "tr" or live(t) != live(tid)), None)
+            if twin:
+                twins.remove(twin)
+                out.add(r["id"])
+    return out
+
+
+# --- Dasselbe Konto aus zwei Quellen ---------------------------------------------
+
+def iban_mark(iban: str) -> str:
+    """Kennzeichen eines Kontos, ohne die Nummer selbst zu speichern."""
+    iban = re.sub(r"\s", "", iban).upper()
+    return hashlib.sha256(iban.encode()).hexdigest()[:16] if iban else ""
+
+
+def bookings(account: str) -> list[tuple[str, int]]:
+    return [(r["day"], _cents(r["amount"])) for r in db.q("SELECT day, amount FROM tx WHERE account=?", account)]
+
+
+def same_account(a: list[tuple[str, int]], b: list[tuple[str, int]]) -> bool:
+    """Decken sich im gemeinsamen Zeitraum fast alle Tage und Beträge, ist es dasselbe Konto."""
+    if not a or not b:
+        return False
+    start, end = max(min(a)[0], min(b)[0]), min(max(a)[0], max(b)[0])
+    left, right = (Counter(x for x in rows if start <= x[0] <= end) for rows in (a, b))
+    both = (left & right).total()
+    return both >= 5 and both >= .8 * max(left.total(), right.total())
+
+
+def merge(old: str, new: str) -> None:
+    """Übernimmt die Umsätze von old in das Konto new. Was beide haben, bleibt einmal, eine eigene Zuordnung geht nicht verloren."""
+    if not db.one("SELECT 1 FROM accounts WHERE id=?", old):
+        return
+    with db.tx():
+        there = defaultdict(list)
+        for r in db.q("SELECT id, day, amount, source FROM tx WHERE account=?", new):
+            there[(r["day"], _cents(r["amount"]))].append(r)
+        for r in db.q("SELECT id, day, amount, category, source FROM tx WHERE account=?", old):
+            tid = new + r["id"][len(old):]
+            if twins := there[(r["day"], _cents(r["amount"]))]:
+                twin = twins.pop()
+                if r["source"] == "user" and twin["source"] != "user":
+                    db.q("UPDATE tx SET category=?, source='user' WHERE id=?", r["category"], twin["id"])
+                db.q("DELETE FROM tx WHERE id=?", r["id"])
+            else:
+                db.q("UPDATE OR IGNORE tx SET id=?, account=? WHERE id=?", tid, new, r["id"])
+        db.q("DELETE FROM tx WHERE account=?", old)
+        db.q("DELETE FROM accounts WHERE id=?", old)
+    pair_transfers()
+
+
+# --- Umbuchungen zwischen eigenen Konten -----------------------------------------
+
+def _words(name: str) -> frozenset[str]:
+    return frozenset(w for w in re.findall(r"[A-Z]+", plain(name)) if len(w) > 1)
+
+
+def _own_names() -> dict[str, list[str]]:
+    """Wie die eigenen Banken und Depots in einem Umsatz genannt werden."""
+    names = {a["id"]: [plain(a["name"])] for a in db.q("SELECT id, name FROM accounts") if len(a["name"]) >= 5 and plain(a["name"]) not in ("DEPOT", "GIROKONTO", "KONTO")}
+    if "dadat" in names:
+        names["dadat"] += ["DAD.AT", "DAD AT", "DAD."]
+    return names
+
+
 def pair_transfers() -> None:
-    """Gleicher Betrag mit umgekehrtem Vorzeichen auf zwei eigenen Konten binnen drei Tagen ist eine Umbuchung."""
-    db.q("""UPDATE tx SET category='transfer', source='auto' WHERE source<>'user' AND category<>'transfer' AND EXISTS(
-            SELECT 1 FROM tx o WHERE o.account<>tx.account AND o.account<>'cash' AND tx.account<>'cash'
-            AND ABS(o.amount+tx.amount)<0.005 AND ABS(julianday(o.day)-julianday(tx.day))<=3 AND tx.mcc='' AND o.mcc='')""")
+    """Findet Umbuchungen: Was von einem eigenen Konto auf ein anderes geht, ist weder Ausgabe noch Einnahme.
+
+    Ein Abgang gehört zu höchstens einem Eingang. Sicher ist ein Paar, wenn beide Seiten denselben Namen tragen oder eine die andere Bank
+    nennt. Sonst muss der Abgang noch ohne Kategorie sein, damit ein Einkauf nicht mit einer zufällig gleich hohen Einnahme verrechnet wird.
+    """
+    with db.tx():
+        # Frühere Versionen haben Umbuchungen als „auto“ vermerkt.
+        db.q("UPDATE tx SET source='pair' WHERE category='transfer' AND source='auto'")
+        rows = [dict(r) for r in db.q("SELECT id, account, day, amount, name, note, category, source FROM tx "
+                                      "WHERE account<>'cash' AND mcc='' AND (source<>'user' OR category='transfer') ORDER BY day, id")]
+        own, incoming = _own_names(), defaultdict(list)
+        for r in rows:
+            r["text"], r["who"], r["date"] = f"{plain(r['name'])} {plain(r['note'])}", _words(r["name"]), date.fromisoformat(r["day"])
+            r["was"] = guess(r["name"], r["note"], "", r["amount"]) if r["source"] == "pair" else (r["category"], r["source"])
+            if r["amount"] > 0:
+                incoming[_cents(r["amount"])].append(r)
+        names = lambda r, account: any(mentions(r["text"], w, whole=True) for w in own.get(account, []))  # noqa: E731
+        found = []
+        for o in (r for r in rows if r["amount"] < 0):
+            for i in incoming.get(-_cents(o["amount"]), []):
+                gap = abs((i["date"] - o["date"]).days)
+                if i["account"] == o["account"] or gap > 6:
+                    continue
+                same = len(o["who"]) >= 2 and o["who"] == i["who"]
+                sure = same or names(o, i["account"]) or names(i, o["account"])
+                strangers = _person(o["name"]) and _person(i["name"]) and not o["who"] & i["who"]
+                if sure or (gap <= 3 and o["was"][0] in ("other", "transfer") and i["was"][0] in ("income", "other", "transfer") and not strangers):
+                    found.append((not sure, gap, o["id"], i["id"], o["who"] if same else None))
+        pairs, me = set(), Counter()
+        for _, _, a, b, who in sorted(found, key=lambda f: f[:4]):
+            if a not in pairs and b not in pairs:
+                pairs |= {a, b}
+                me[who] += who is not None
+        # Vom Gegenkonto kennt die App manchmal keine Umsätze, etwa beim Verrechnungskonto eines Depots ohne Verbindung.
+        brokers = {r["id"] for r in db.q("SELECT id FROM accounts WHERE kind='broker'")}
+        for r in rows:
+            if r["id"] not in pairs and r["was"][0] in ("other", "income", "transfer") and (
+                    me[r["who"]] >= 2 or any(names(r, b) for b in brokers if b != r["account"])):
+                pairs.add(r["id"])
+        for r in rows:
+            if r["id"] in pairs and r["source"] not in ("user", "pair"):
+                db.q("UPDATE tx SET category='transfer', source='pair' WHERE id=?", r["id"])
+            elif r["id"] not in pairs and r["source"] == "pair":
+                db.q("UPDATE tx SET category=?, source=? WHERE id=?", *r["was"], r["id"])
 
 
 def set_category(tid: str, category: str, everywhere: bool) -> None:
@@ -142,6 +276,7 @@ def set_category(tid: str, category: str, everywhere: bool) -> None:
         db.q("UPDATE tx SET category=?, source='user' WHERE id=?", category, tid)
         if everywhere and row:
             set_rule(row["key"], category, "user")
+    pair_transfers()
 
 
 def set_rule(k: str, category: str, source: str) -> None:
@@ -169,8 +304,8 @@ def from_tr_csv(rows: list[dict]) -> list[dict]:
 
 
 def from_tr_timeline(items: list[dict]) -> list[dict]:
-    """Live-Umsätze von Trade Republic. Was schon aus der Datei da ist, wird nicht doppelt gezählt."""
-    out, taken = [], set()
+    """Live-Umsätze von Trade Republic."""
+    out = []
     for e in items:
         kind, amount = (e.get("eventType") or "").upper(), (e.get("amount") or {}).get("value")
         cash = ("CARD_", "PAYMENT_", "BANK_TRANSACTION_", "INCOMING_TRANSFER", "OUTGOING_TRANSFER", "ACCOUNT_TRANSFER_INCOMING", "INTEREST_PAYOUT")
@@ -178,13 +313,9 @@ def from_tr_timeline(items: list[dict]) -> list[dict]:
         if not amount or not (kind.startswith(cash) or (payout and amount > 0)) or "FAILED" in kind or "VERIFICATION" in kind or e.get("status") == "CANCELED":
             continue
         day, name = quotes.vienna_day(_stamp(e["timestamp"])), "Zinsen" if kind.startswith("INTEREST") else f"Dividende {e.get('title') or ''}".strip() if payout else e.get("title") or ""
-        near = [(date.fromisoformat(day) + timedelta(days=d)).isoformat() for d in (0, -1, 1)]
-        twin = next((r["id"] for d in near for r in db.q("SELECT id FROM tx WHERE account='tr' AND day=? AND ABS(amount-?)<0.005", d, amount)
-                     if r["id"] not in taken and r["id"] != f"tr:{e['id']}"), None)
-        if twin and not twin.startswith("tr:live-"):
-            taken.add(twin)
-            continue
         out.append({"id": f"live-{e['id']}", "day": day, "amount": float(amount), "name": name, "note": e.get("subtitle") or "",
+                    # Kartenzahlungen haben hier keinen Händlercode, sind aber nie eine Umbuchung.
+                    "mcc": "card" if kind.startswith("CARD") else "",
                     "category": "atm" if "ATM" in kind else "income" if amount > 0 and not kind.startswith("CARD") else None})
     return out
 

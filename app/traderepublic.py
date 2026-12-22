@@ -88,6 +88,8 @@ def _finish(p: dict, code: str | None) -> None:
     try:
         p["api"].complete_weblogin(code)
         db.put_secret("tr_session", {"phone": p["phone"], "cookies": p["api"].export_cookies()})
+        # Der nächste Abgleich soll das Depot gleich holen, auch wenn der letzte gerade erst war.
+        db.put("last_sync", 0)
         p.update(state="done", message=None, api=None)
     except TimeoutError:
         p.update(state="failed", message="Die Anmeldung wurde nicht rechtzeitig bestätigt.")

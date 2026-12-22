@@ -88,3 +88,34 @@ def test_typed_balance():
     assert statement.balance(" ") is None and statement.balance("1.234,5") == 1234.5
     with pytest.raises(statement.Unreadable):
         statement.balance("viel")
+
+
+def connected(iban, rows):
+    """Ein Konto, das über die Bankverbindung da ist."""
+    db.q("INSERT INTO accounts(id,name,kind,status,cash) VALUES('b1','George','giro','live',700)")
+    db.put("bank_links", {"b1": {"uid": "u", "session": "s", "until": 9e9, "fetched": 0, "iban": spending.iban_mark(iban)}})
+    spending.add("b1", rows)
+
+
+def test_file_for_a_connected_account_only_adds_older_bookings():
+    connected("AT00 0001", [{"id": "x", "day": "2026-08-04", "amount": 2500.0, "name": "ACME", "note": ""}])
+    assert importer.run(GEORGE.encode()) == "George: 1 neue Umsätze übernommen, 1 waren schon da."
+    assert account()["value"] == 700 and len(rows()) == 2
+
+
+def test_file_first_and_connection_later():
+    importer.run(GEORGE.encode(), balance=3000)
+    spending.set_category(db.one("SELECT id FROM tx WHERE amount<0")["id"], "fun", False)
+    connected("AT99", [{"id": "x", "day": "2026-08-01", "amount": -45.32, "name": "BILLA", "note": ""}])
+    spending.merge("csv-" + spending.iban_mark("AT000001"), "b1")
+    assert account()["id"] == "b1" and [r[3] for r in rows()] == ["fun", "income"]
+
+
+def test_accounts_are_recognised_by_their_bookings():
+    lines = [f"{d:02}.02.2026;x;;EUR;-{d},50" for d in range(1, 9)]
+    text = "Buchungsdatum;Buchungstext;Interne Notiz;Währung;Betrag\n" + "\n".join(lines)
+    connected("AT1", [{"id": f"r{d}", "day": f"2026-02-{d:02}", "amount": -d - .5, "name": "Laden", "note": ""} for d in range(2, 9)])
+    assert importer.run(text.encode()).startswith("George: 1 neue Umsätze")
+    other = text.replace(",50", ",70")
+    importer.run(other.encode(), balance=1)
+    assert len(spending.wallet()) == 2

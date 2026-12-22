@@ -1,12 +1,34 @@
 import { say, message, lang, choose, LANGS } from "./i18n.js";
-import { api, passkeyCreate, h, day, clock, toast, store } from "./util.js";
+import { act, api, passkeyCreate, h, day, clock, sleep, toast, store } from "./util.js";
 import { form, gate, codeField, recovery, strong, warning, automaticWarning, footer } from "./auth.js";
-import { seg } from "./ui.js";
+import { I, icon, opening, seg, waiting } from "./ui.js";
 import { appsCard } from "./apps.js";
 import { pluginsCard } from "./plugins.js";
 import { accountCard, serviceCard } from "./service.js";
 const dialog = document.getElementById("dialog");
-const act = fn => async () => { try { await fn(); } catch (e) { toast(e.message); } };
+
+let names = null;
+/** Die Liste lädt schon beim Öffnen der Einstellungen, damit sie beim Tippen da ist. */
+const bankNames = () => names ??= api("/bank/list").catch(e => { names = null; throw e; });
+/** Bank suchen und antippen. Danach geht es zur Anmeldung bei der Bank. */
+function bankPicker(all) {
+  const list = h("ul.rows.scroll"), state = h("p", { role: "status" }), search = h("input", { type: "search", autocomplete: "off", placeholder: say("Name der Bank"), oninput: () => show() });
+  const pick = async name => {
+    list.inert = true; state.textContent = say("Verbindung zu {0} wird vorbereitet …", name);
+    try {
+      const r = await strong(() => api("/bank/connect", { name }));
+      state.textContent = say("Du wirst zu {0} weitergeleitet …", name); location.assign(r.url);
+      // Der Knopf bleibt beschäftigt, bis die Seite der Bank da ist.
+      await sleep(15_000);
+    } catch (e) { state.textContent = ""; throw e; } finally { list.inert = false; }
+  };
+  const show = () => {
+    const words = search.value.toLowerCase().split(/\s+/).filter(Boolean), found = all.filter(n => words.every(w => n.toLowerCase().includes(w)));
+    list.replaceChildren(...found.map(n => h("li", {}, h("button.row.slim", { type: "button", onclick: () => pick(n) }, h("span.grow", {}, n), icon(I.go)))), ...(found.length ? [] : [h("li.muted", {}, say("Keine Bank gefunden."))]));
+  };
+  show();
+  return h("div.stack", {}, h("label", {}, say("Welche Bank?"), search), state, list);
+}
 
 function bankSetup(bank, again, ctx) {
   const copy = act(async () => { await navigator.clipboard.writeText(bank.redirect); toast(say("Adresse kopiert.")); });
@@ -16,16 +38,19 @@ function bankSetup(bank, again, ctx) {
     form([h("label", {}, say("Anwendungs-ID"), h("input", { name: "id", autocomplete: "off", required: true, maxlength: 100 })), h("label", {}, say("Schlüsseldatei (.pem)"), h("input", { name: "pem", type: "file", required: true }))], say("Speichern"), async fd => {
       const pem = await fd.get("pem").text(); await strong(() => api("/bank/app", { id: fd.get("id"), pem })); again(); })];
   const box = h("div");
-  const choose = act(async () => { const names = await api("/bank/list"); box.replaceChildren(form([h("label", {}, "Bank", h("select", { name: "name" }, ...names.map(n => h("option", { value: n }, n))))], say("Weiter zur Bank"), async fd => {
-    const r = await strong(() => api("/bank/connect", { name: fd.get("name") })); location.assign(r.url); })); });
+  bankNames().catch(() => {});
+  const choose = async () => {
+    box.replaceChildren(waiting(say("Banken werden geladen …")));
+    try { box.replaceChildren(bankPicker(await bankNames())); box.querySelector("input").focus({ preventScroll: true }); } catch (e) { box.replaceChildren(); throw e; }
+  };
   const remove = a => { const b = h("button.text", { onclick: act(async () => { if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = say("Samt Umsätzen löschen?"); return; } await api("/bank/" + a.id, null, "DELETE"); await ctx.load(); again(); }) }, say("Entfernen")); return b; };
-  return [bank.accounts.length ? h("ul.rows", {}, ...bank.accounts.map(a => h("li.row", {}, h("span.grow", {}, a.name, h("small" + (a.status === "live" ? "" : ".down"), {}, a.status === "live" ? say("freigegeben bis {0}", day(a.until)) : message(a.message))), remove(a)))) : h("p.muted", {}, say("Der Dienst ist eingerichtet. Jetzt noch deine Banken verbinden.")),
-    box, h("button.text", { onclick: choose }, bank.accounts.length ? say("Bank hinzufügen oder erneuern") : say("Bank verbinden"))];
+  return [bank.accounts.length ? h("ul.rows", {}, ...bank.accounts.map(a => h("li.row", {}, h("span.grow", {}, a.name, h("small" + (["live", "loading"].includes(a.status) ? "" : ".down"), {}, a.status === "loading" ? say("Umsätze werden geladen …") : a.status === "live" ? say("freigegeben bis {0}", day(a.until)) : message(a.message))), remove(a)))) : h("p.muted", {}, say("Der Dienst ist eingerichtet. Jetzt noch deine Banken verbinden.")),
+    box, h("button.text", { onclick: e => { const b = e.currentTarget; return choose().then(() => { b.hidden = true; }); } }, bank.accounts.length ? say("Bank hinzufügen oder erneuern") : say("Bank verbinden"))];
 }
 
 const card = (title, ...kids) => h("section.card", {}, h("h2", {}, title), ...kids);
 /** Knopf für etwas, das sich nicht zurücknehmen lässt: erst der zweite Druck zählt. */
-const sure = (label, question, fn) => { const b = h("button.text", { onclick: act(async () => { if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = question; return; } await fn(); }) }, label); return b; };
+const sure = (label, question, fn) => { const b = h("button.text", { onclick: async () => { if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = question; return; } await fn(); } }, label); return b; };
 
 function brokerCard(tr, again, ctx) {
   const out = h("div"), live = tr && tr.status !== "file";
@@ -33,12 +58,15 @@ function brokerCard(tr, again, ctx) {
     for (;;) {
       const s = await api("/tr/status");
       if (!out.isConnected) return;
-      if (s.state === "done") { toast(say("Trade Republic ist verbunden.")); await ctx.refresh(); return again(); }
+      if (s.state === "done") {
+        out.replaceChildren(waiting(say("Verbunden. Dein Depot wird geladen …")));
+        await ctx.refresh(); toast(say("Trade Republic ist verbunden.")); return out.isConnected ? again() : null;
+      }
       if (s.state === "failed") return out.replaceChildren(h("p.bad", { role: "alert" }, message(s.message)));
-      if (s.state === "code") return out.replaceChildren(form([codeField(say("Code für Trade Republic"))], say("Bestätigen"), async fd => { await api("/tr/code", { code: fd.get("code") }); wait(); }));
+      if (s.state === "code") return out.replaceChildren(form([codeField(say("Code für Trade Republic"))], say("Bestätigen"), async fd => { await api("/tr/code", { code: fd.get("code") }); wait().catch(e => toast(e.message)); }));
       if (s.state === "none") return;
       out.replaceChildren(h("p", { role: "status" }, say("Bitte jetzt in der Trade-Republic-App bestätigen. Noch {0} Sekunden.", s.seconds)));
-      await new Promise(r => setTimeout(r, 2000));
+      await sleep(1000);
     }
   };
   return card("Trade Republic",
@@ -47,7 +75,9 @@ function brokerCard(tr, again, ctx) {
       h("label", {}, say("Telefonnummer"), h("input", { name: "phone", type: "tel", autocomplete: "tel", placeholder: "+43", required: true })),
       h("label", {}, "PIN", h("input", { name: "pin", type: "password", inputmode: "numeric", autocomplete: "off", maxlength: 4, required: true })),
       h("p.small.muted", {}, say("Die PIN wird nur für die Anmeldung verwendet und nicht gespeichert."))], say("Verbinden"), async (fd, el) => {
-      await strong(() => api("/tr/connect", { phone: fd.get("phone"), pin: fd.get("pin") })); el.reset(); wait();
+      out.replaceChildren(h("p", { role: "status" }, say("Verbindung zu Trade Republic wird aufgebaut …")));
+      try { await strong(() => api("/tr/connect", { phone: fd.get("phone"), pin: fd.get("pin") })); } catch (e) { out.replaceChildren(); throw e; }
+      el.reset(); wait().catch(e => out.replaceChildren(h("p.bad", { role: "alert" }, e.message)));
     }), out,
     live ? h("button.text", { onclick: act(async () => { await api("/tr/disconnect", {}); await ctx.load(); again(); }) }, say("Verbindung trennen")) : null);
 }
@@ -56,7 +86,8 @@ const bankCard = (bank, again, ctx) => card(say("Girokonten"), ...bankSetup({ ..
 
 const fileCard = (again, ctx) => card(say("Bestand aus Datei"), h("p.muted", {}, say("Trade-Republic-Export, DADAT-Depotbestand, Startdatei oder für jedes andere Depot eine eigene Liste deiner Käufe. Für manche Depots gibt es auch ein Plugin. Aus dem Trade-Republic-Export kommen auch deine Umsätze.")),
   form([h("input", { type: "file", name: "file", accept: ".csv,.json", "aria-label": say("Datei"), required: true })], say("Importieren"), async fd => {
-    const r = await api("/import", fd); await ctx.load(); await again(); toast(message(r.message)); }));
+    const r = await api("/import", fd); await ctx.load(); ctx.follow(r.running); toast(message(r.message)); await again(); }),
+  ctx.byHand ? h("button.text", { onclick: ctx.byHand }, say("Lieber von Hand eintragen")) : null);
 
 /** Kontoauszug aus dem Online-Banking, für alle ohne Bankverbindung. */
 function csvCard(bank, again, ctx) {
@@ -67,7 +98,7 @@ function csvCard(bank, again, ctx) {
     form([h("input", { type: "file", name: "file", accept: ".csv,.txt", "aria-label": say("Datei"), required: true }),
       h("label", {}, say("Kontostand laut Bank"), h("input", { name: "balance", inputmode: "decimal", autocomplete: "off", maxlength: 20, placeholder: "1.234,56", required: !mine.length }), h("small", {}, mine.length ? say("Nur nötig, wenn der Stand in der App nicht mehr stimmt.") : say("Er steht nicht in der Datei. Beim nächsten Mal rechnet die App ihn weiter."))),
       h("label", {}, say("Name des Kontos"), h("input", { name: "name", autocomplete: "off", maxlength: 60, placeholder: names[0] ?? "George" }), h("small", {}, say("Nur nötig, wenn du bei einer Bank mehrere Konten hast. Verwende dann immer denselben Namen.")))], say("Importieren"), async fd => {
-      const r = await api("/import", fd); await ctx.load(); await again(); toast(message(r.message)); }));
+      const r = await api("/import", fd); await ctx.load(); ctx.follow(r.running); toast(message(r.message)); await again(); }));
 }
 
 /** Übersicht, Depot und Analyse gibt es immer, den Rest schaltet jeder für sich dazu. */
@@ -76,7 +107,7 @@ const areasCard = (areas, again, ctx) => card(say("Bereiche"), h("p.muted", {}, 
     h("input", { type: "checkbox", role: "switch", checked: areas.includes(id), onchange: act(async () => { await api("/areas", { on: areas.includes(id) ? areas.filter(a => a !== id) : [...areas, id] }, "PUT"); await ctx.load(); again(); }) }))));
 
 const aiCard = (ai, again) => card(say("KI"), h("p.muted", {}, ai.ready ? say("Aktiv. Claude schätzt deine Sachwerte alle 30 Tage, ordnet unbekannte Händler zu und schreibt den Monatsrückblick.") : say("Claude schätzt den Wert deiner Sachwerte, ordnet Händler zu, die die App nicht kennt, und schreibt den Monatsrückblick. Dafür brauchst du einen eigenen API-Schlüssel, abgerechnet wird nach Verbrauch.")),
-  ai.ready ? h("label.switch", {}, h("span.grow", {}, say("Monatsrückblick von selbst schreiben")), h("input", { type: "checkbox", role: "switch", checked: ai.review, onchange: e => act(() => api("/review", { on: e.target.checked }, "PUT"))() })) : null,
+  ai.ready ? h("label.switch", {}, h("span.grow", {}, say("Monatsrückblick von selbst schreiben")), h("input", { type: "checkbox", role: "switch", checked: ai.review, onchange: act(e => api("/review", { on: e.target.checked }, "PUT")) })) : null,
   h("p.small.muted", {}, say("An Claude gehen für Sachwerte die Angaben zum Gegenstand, für die Zuordnung nur Händlernamen. Für den Monatsrückblick gehen auch Beträge hin: Summen je Kategorie, die größten Händler, dein Depot und deine Sparziele. Personennamen filtert die App vorher heraus, Kontonummern und Verwendungszwecke gehen nie hinaus.")),
   ai.ready ? h("button.text", { onclick: act(async () => { await api("/ai", null, "DELETE"); again(); }) }, say("Schlüssel löschen"))
     : form([h("label", {}, say("API-Schlüssel"), h("input", { name: "key", type: "password", autocomplete: "off", required: true, maxlength: 200 })),
@@ -134,7 +165,7 @@ export async function welcome(done, off, step = +(store("welcome") || 0)) {
   store("welcome", String(step));
   const [portfolio, ai, bank] = await Promise.all([api("/portfolio"), api("/ai"), api("/bank")]);
   const tr = portfolio.accounts.find(a => a.id === "tr"), nothing = async () => {}, again = () => welcome(done, off, step);
-  const ctx = { load: nothing, refresh: () => api("/refresh", {}) };
+  const ctx = { load: nothing, follow: nothing, refresh: () => api("/refresh", {}) };
   const steps = [
     off.includes("tr") ? null : [tr && tr.status !== "file", () => brokerCard(tr, again, ctx)],
     !portfolio.areas.includes("daily") ? null : off.includes("bank") ? [bank.accounts.length > 0, () => csvCard(bank, again, ctx)] : [bank.accounts.length > 0, () => bankCard(bank, again, ctx)],
@@ -152,12 +183,14 @@ export async function welcome(done, off, step = +(store("welcome") || 0)) {
   scrollTo(0, 0);
 }
 
-/** ctx: { off, data(), load(), refresh(), logout() } */
+/** ctx: { off, data(), load(), follow(), refresh(), logout(), byHand() } */
 export async function openSettings(ctx) {
-  const [keys, ai, bank, privacy, people, apps] = await Promise.all([api("/passkeys"), api("/ai"), api("/bank"), api("/privacy"), api("/users"), api("/apps")]);
-  const service = people.owner ? await api("/service") : null, { documents } = await api("/state"), has = k => !ctx.off.includes(k);
+  const top = dialog.open && dialog.firstChild?.dataset.page === "settings" ? dialog.scrollTop : 0;
+  const got = await opening(say("Einstellungen"), () => Promise.all([api("/passkeys"), api("/ai"), api("/bank"), api("/privacy"), api("/users").then(async p => [p, p.owner ? await api("/service") : null]), api("/apps"), api("/state")]));
+  if (!got) return;
+  const [keys, ai, bank, privacy, [people, service], apps, { documents }] = got, has = k => !ctx.off.includes(k);
   const areas = ctx.data().areas, daily = areas.includes("daily"), again = () => openSettings(ctx), tr = ctx.data().accounts.find(a => a.id === "tr");
-  dialog.replaceChildren(h("div.sheet", {}, h("header.bar", {}, h("h1", {}, say("Einstellungen")), h("button.done", { onclick: () => dialog.close() }, say("Fertig"))),
+  dialog.replaceChildren(h("div.sheet", { "data-page": "settings" }, h("header.bar", {}, h("h1", {}, say("Einstellungen")), h("button.done", { onclick: () => dialog.close() }, say("Fertig"))),
     areasCard(areas, again, ctx), has("tr") ? brokerCard(tr, again, ctx) : null, daily && has("bank") ? bankCard(bank, again, ctx) : null, daily ? csvCard(bank, again, ctx) : null, fileCard(again, ctx), has("ai") ? aiCard(ai, again) : null, has("apps") ? appsCard(apps, card, sure, again) : null, pluginsCard(card, ctx.plugins),
     people.owner ? peopleCard(people, again) : null, service ? serviceCard(service, card, again) : null,
     privacyCard(privacy.strict, again),
@@ -170,6 +203,6 @@ export async function openSettings(ctx) {
       h("button.text", { onclick: act(async () => { const r = await strong(() => api("/recovery", {})); dialog.replaceChildren(h("div.sheet", {}, h("h1", {}, say("Neue Codes")), ...recovery(r.recovery), h("button.primary", { onclick: again }, say("Gespeichert")))); }) }, say("Neue Wiederherstellungscodes")),
       h("button.text", { onclick: act(async () => { await api("/logout/others", {}); toast(say("Alle anderen Geräte sind abgemeldet.")); }) }, say("Andere Geräte abmelden")),
       h("button.text", { onclick: act(async () => { await api("/logout", {}); ctx.logout(); }) }, say("Abmelden"))), accountCard(people.owner, card, sure, ctx), footer(documents)));
-  if (!dialog.open) dialog.showModal();
-  dialog.scrollTop = 0;
+  // Nach einer Änderung bleibt man dort, wo man war.
+  dialog.scrollTop = top;
 }

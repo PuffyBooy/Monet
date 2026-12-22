@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.routing import Route
 
-from . import actions, areas, assets, auth, bank, config, connector, dates, db, engine, extensions, friends, goals, logos, importer, oauth, plugins, review, service, spending, statement, texts, traderepublic, transfer, valuation, xray
+from . import actions, areas, assets, auth, bank, config, connector, dates, db, depot, engine, extensions, friends, goals, logos, importer, oauth, plugins, quotes, review, service, spending, statement, texts, traderepublic, transfer, valuation, work, xray
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 log = logging.getLogger("app")
@@ -177,6 +177,17 @@ class Service(BaseModel):
     mode: Literal[*service.MODES] | None = None
     limit: int | None = Field(None, ge=0, le=service.MAX_OPEN)
     off: list[Literal[*service.FEATURES]] | None = None
+
+
+class DepotName(BaseModel):
+    name: str = Field(max_length=60)
+
+
+class Holding(BaseModel):
+    qty: float = Field(gt=0, lt=1e9, allow_inf_nan=False)
+    cost: float | None = Field(None, gt=0, lt=1e9, allow_inf_nan=False)
+    name: str = Field("", max_length=80)
+    day: date | None = Field(None, ge=date(1970, 1, 1))
 
 
 class Switch(BaseModel):
@@ -582,10 +593,12 @@ def _visitor(request: Request) -> dict:
 @app.post("/api/refresh")
 def refresh(request: Request, sess=Depends(auth.require)):
     engine.sync(config.OPEN_REFRESH_SECONDS, wait=True)
-    bank.refresh(_visitor(request))
+    visitor = _visitor(request)
+    if bank.due(visitor):
+        work.start("bank", bank.refresh, visitor)
     if db.strict(sess["user"]):
         db.spawn(_update_on_open)
-    return engine.portfolio()
+    return {"running": work.running()}
 
 
 @app.post("/api/import")
@@ -595,10 +608,67 @@ def import_file(file: UploadFile = File(), name: str = Form("", max_length=60), 
         message = importer.run(file.file.read(), name, statement.balance(balance))
     except (importer.ImportFailed, statement.Unreadable) as e:
         raise HTTPException(400, str(e)) from None
+    work.start("prices", _load_prices)
+    return {"message": message, "running": work.running()}
+
+
+def _load_prices() -> None:
+    """Kurse, Dividenden und Fondsinhalte für neue Titel. Das dauert, darum wartet niemand darauf."""
     engine.sync(wait=True)
     dates.refresh()
     xray.refresh()
-    return {"message": message}
+
+
+@app.get("/api/work")
+def work_running(_=Depends(auth.require)):
+    """Was gerade im Hintergrund läuft."""
+    return {"running": work.running()}
+
+
+# --- Depots ohne Verbindung --------------------------------------------------------
+
+def _depot(action):
+    try:
+        return action()
+    except (depot.Refused, importer.ImportFailed) as e:
+        raise HTTPException(400, str(e)) from None
+
+
+@app.post("/api/depots")
+def depot_create(body: DepotName, _=Depends(auth.require)):
+    return {"id": _depot(lambda: depot.create(body.name))}
+
+
+@app.get("/api/depots/{aid}")
+def depot_view(aid: str, _=Depends(auth.require)):
+    return _depot(lambda: depot.view(aid))
+
+
+@app.delete("/api/depots/{aid}")
+def depot_remove(aid: str, _=Depends(auth.require)):
+    _depot(lambda: depot.remove(aid))
+    return {"ok": True}
+
+
+@app.get("/api/titles/{isin}")
+def title_view(isin: str, sess=Depends(auth.require)):
+    auth.slow_down("title", str(sess["user"]), 60, 60)
+    return _depot(lambda: depot.look_up(isin.upper()))
+
+
+@app.put("/api/depots/{aid}/{isin}")
+def depot_save(aid: str, isin: str, body: Holding, _=Depends(auth.require)):
+    if body.day and body.day.isoformat() > quotes.vienna_day():
+        raise HTTPException(400, "Der Kauftag liegt in der Zukunft.")
+    _depot(lambda: depot.save(aid, isin.upper(), body.qty, body.cost, body.name, body.day))
+    work.start("prices", _load_prices)
+    return {"ok": True}
+
+
+@app.delete("/api/depots/{aid}/{isin}")
+def depot_drop(aid: str, isin: str, _=Depends(auth.require)):
+    _depot(lambda: depot.drop(aid, isin.upper()))
+    return {"ok": True}
 
 
 # --- Freunde -----------------------------------------------------------------------
@@ -860,8 +930,10 @@ def bank_connect(body: BankName, _=Depends(auth.needs("bank", recent=True))):
 
 
 @app.post("/api/bank/finish")
-def bank_finish(body: BankFinish, _=Depends(auth.needs("bank"))):
-    return {"accounts": _bank(lambda: bank.finish(body.code, body.state))}
+def bank_finish(body: BankFinish, request: Request, _=Depends(auth.needs("bank"))):
+    accounts = _bank(lambda: bank.finish(body.code, body.state))
+    work.start("bank", bank.refresh, _visitor(request))
+    return {"accounts": accounts}
 
 
 @app.delete("/api/bank/{aid}")

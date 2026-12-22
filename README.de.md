@@ -49,8 +49,8 @@ Die App läuft im Browser und lässt sich am iPhone und auf Android wie eine App
 | Girokonten bei vielen europäischen Banken | [Enable Banking](https://enablebanking.com), eigene Anmeldung dort nötig | alle 6 Stunden und beim Öffnen |
 | George (Erste Bank, Sparkasse), Bank Austria | CSV-Export deiner Umsätze | nach neuem Import |
 | Andere Banken | ebenso, wenn die Spalten ähnlich heißen | nach neuem Import |
-| DADAT | Export des Depotbestands | Kurse automatisch, Bestand nach neuem Export |
-| Jedes andere Depot | [Liste deiner Käufe](#eigene-liste) als CSV | Kurse automatisch, Käufe nach neuem Import |
+| DADAT | Export des Depotbestands oder selbst eintragen | Kurse automatisch, Bestand nach neuem Export |
+| Jedes andere Depot | Bestand selbst eintragen oder [Liste deiner Käufe](#eigene-liste) als CSV | Kurse automatisch, Käufe nach neuem Import |
 | Scalable Capital | CSV-Export der Transaktionen, mit einem [Plugin](#plugins) | Kurse automatisch, Käufe nach neuem Import |
 | Sachwerte und Bargeld | in der App eintragen | Schätzung auf Wunsch per KI |
 
@@ -102,6 +102,8 @@ Datum;ISIN;Name;Art;Stück;Kurs;Konto
 ```
 
 `Art` ist Aktie, ETF, Krypto oder Anleihe. `Name`, `Art` und `Konto` dürfen fehlen. Die englischen Spaltennamen `Date`, `Type`, `Shares`, `Price` und `Account` gehen auch, dann mit Zahlen wie `1,234.50`. Ein neuer Import ersetzt die Käufe der Konten, die in der Datei stehen.
+
+Du kannst den Bestand auch selbst eintragen: **Depot → Depot ohne Verbindung hinzufügen**, dann ISIN, Stückzahl und Einstandskurs. Fehlt der Kauftag, rechnet der Verlauf die Zeit davor mit dem Bestand vom ersten Tag. Monet schreibt das unter die Kurve.
 
 ## Kontoauszug als Datei
 

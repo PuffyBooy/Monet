@@ -14,18 +14,24 @@ let month = null, view = null, ctx = null;
 const at = d => new Date(d + "T12:00:00Z");
 const name = (p, short) => ui.period === "week" ? short ? text(p.start, { day: "numeric", month: "numeric" }) : p.offset === 0 ? say("Diese Woche") : say("{0} bis {1}", dm(p.start), dm(p.end)) : text(p.start, short ? { month: "short" } : { month: "long", year: "numeric" });
 const fetchView = () => api(`/spending?period=${ui.period}&offset=${ui.offset}`);
-const show = async patch => { Object.assign(ui, patch); try { view = await fetchView(); ctx.render(); } catch (e) { toast(e.message); } };
+let asked = 0;
+/** Zeigt einen anderen Zeitraum. Kommt eine ältere Antwort später an, zählt sie nicht mehr. */
+const show = async patch => {
+  const before = { ...ui }, mine = ++asked; Object.assign(ui, patch);
+  try { const next = await fetchView(); if (mine !== asked) return; view = next; } catch (e) { if (mine === asked) Object.assign(ui, before); toast(e.message); }
+  ctx.render();
+};
 const saved = async () => { dialog.close(); await ctx.load(); };
 
-export async function loadDaily() { [month, view] = await Promise.all([api("/spending?period=month"), fetchView()]); }
+export async function loadDaily() { const mine = ++asked, got = await Promise.all([api("/spending?period=month"), fetchView()]); if (mine === asked) [month, view] = got; return got; }
 
-/** Kommt der Browser gerade von der Bank zurück, wird die Freigabe abgeschlossen. */
-export async function connected() {
-  if (location.pathname !== "/bank") return;
+/** Kommt der Browser gerade von der Bank zurück, wird die Freigabe abgeschlossen. Sonst null. */
+export function connected() {
+  if (location.pathname !== "/bank") return null;
   const q = new URLSearchParams(location.search);
   history.replaceState(null, "", "/");
-  if (!q.get("code")) return toast(say("Die Bank wurde nicht verbunden."));
-  try { await api("/bank/finish", { code: q.get("code"), state: q.get("state") ?? "" }); toast(say("Die Bank ist verbunden.")); } catch (e) { toast(e.message); }
+  if (!q.get("code")) return Promise.reject(new Error(say("Die Bank wurde nicht verbunden.")));
+  return api("/bank/finish", { code: q.get("code"), state: q.get("state") ?? "" });
 }
 
 // ---------- Karte in der Übersicht ----------
@@ -97,22 +103,22 @@ function list() {
 
 function accountCard() {
   const tr = ctx.data.accounts.find(a => a.id === "tr"), cash = view.accounts.find(a => a.id === "cash");
-  const state = a => a.status === "live" ? say("wird automatisch abgeglichen") : a.status === "file" ? say("aus Datei, Stand {0}", day(a.as_of)) : message(a.message);
+  const state = a => a.status === "loading" ? say("Umsätze werden geladen …") : a.status === "live" ? say("wird automatisch abgeglichen") : a.status === "file" ? say("aus Datei, Stand {0}", day(a.as_of)) : message(a.message);
   return card(say("Konten"), null, h("ul.rows", {}, tr ? h("li.row", {}, h("span.grow", {}, "Trade Republic", h("small", {}, say("Verrechnungskonto"))), h("span.end", {}, money(tr.cash))) : null,
-    ...view.accounts.filter(a => a.id !== "cash").map(a => h("li.row", {}, h("span.grow", {}, a.name, h("small" + (["live", "file"].includes(a.status) ? "" : ".down"), {}, state(a))), h("span.end", {}, money(a.value)))),
+    ...view.accounts.filter(a => a.id !== "cash").map(a => h("li.row", {}, h("span.grow", {}, a.name, h("small" + (["live", "file", "loading"].includes(a.status) ? "" : ".down"), {}, state(a))), h("span.end", {}, money(a.value)))),
     cash ? h("li", {}, h("button.row", { onclick: setCash }, h("span.grow", {}, say("Bargeld"), h("small", {}, say("Behebungen zählen automatisch dazu"))), h("span.end", {}, money(cash.value)))) : null),
   h("button.text", { onclick: ctx.settings }, say("Girokonto verbinden")), cash ? null : h("button.text", { onclick: setCash }, say("Bargeld mitführen")));
 }
 
 // ---------- Fenster ----------
 const pickCategory = current => h("label", {}, say("Kategorie"), h("select", { name: "category" }, ...Object.entries(view.names).map(([v, t]) => h("option", { value: v, selected: v === current }, say(t)))));
-const source = { user: say("von dir"), ai: say("von der KI"), auto: say("automatisch"), none: say("noch offen") };
+const source = { user: say("von dir"), ai: say("von der KI"), auto: say("automatisch"), none: say("noch offen"), pair: say("zwischen deinen Konten erkannt") };
 
 function openTx(t) {
   sheet(payee(t.name), brandColor(t.name, color(t.category)), h("section.card", {}, h("div.total", {}, money(t.amount, t.amount > 0)), facts([[say("Datum"), day(at(t.day) / 1000)], [say("Zugeordnet"), source[t.source]], t.note ? [say("Verwendungszweck"), t.note] : null])),
     card(say("Zuordnung"), null, form([pickCategory(t.category), h("label.switch", {}, h("span.grow", {}, say("Für alle Umsätze von {0}", t.name)), h("input", { type: "checkbox", role: "switch", name: "all", checked: t.account !== "cash" }))], say("Übernehmen"), async fd => {
       await api("/tx/" + encodeURIComponent(t.id), { category: fd.get("category"), everywhere: fd.has("all") }, "PUT"); await saved(); })),
-    t.account === "cash" ? h("button.text.bad", { onclick: async () => { try { await api("/tx/" + encodeURIComponent(t.id), null, "DELETE"); await saved(); } catch (e) { toast(e.message); } } }, say("Eintrag löschen")) : null);
+    t.account === "cash" ? h("button.text.bad", { onclick: async () => { await api("/tx/" + encodeURIComponent(t.id), null, "DELETE"); await saved(); } }, say("Eintrag löschen")) : null);
 }
 function openCategory(c) {
   const tx = view.tx.filter(t => t.category === c.id);

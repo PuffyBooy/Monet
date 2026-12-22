@@ -11,8 +11,10 @@ export const gate = (title, ...rest) => { dialog.close(); app.replaceChildren(h(
 export function form(fields, label, submit) {
   const err = h("p.bad", { role: "alert" }), btn = h("button.primary", { type: "submit" }, label);
   return h("form", { onsubmit: async e => {
-    e.preventDefault(); btn.disabled = true; err.textContent = "";
-    try { await submit(new FormData(e.target), e.target); } catch (x) { err.textContent = x.message; } finally { btn.disabled = false; }
+    e.preventDefault();
+    if (btn.disabled) return;
+    btn.disabled = true; btn.ariaBusy = "true"; err.textContent = "";
+    try { await submit(new FormData(e.target), e.target); } catch (x) { err.textContent = x.message; } finally { btn.disabled = false; btn.ariaBusy = null; }
   } }, ...fields, err, btn);
 }
 export const codeField = (text = say("Code aus der Authenticator-App")) => h("label", {}, text,

@@ -1,12 +1,11 @@
 import { say } from "./i18n.js";
-import { api, day as stamp, h, money, pct, toast } from "./util.js";
+import { act, api, day as stamp, h, money, pct, toast } from "./util.js";
 import { form } from "./auth.js";
 import { figure, FIGURES, portrait, colors } from "./figures.js";
 import { paintSea } from "./paint.js";
 import { card, seg, sheet, text, tint } from "./ui.js";
 
 const NS = "http://www.w3.org/2000/svg", dialog = document.getElementById("dialog");
-const act = fn => async () => { try { await fn(); } catch (e) { toast(e.message); } };
 const ui = { view: "curves", who: null, foe: null, week: 0 };
 let data = null, loaded = 0, redraw = () => {};
 

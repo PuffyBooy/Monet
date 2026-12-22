@@ -6,7 +6,7 @@ import { icon, I, card, more, chip, tile, tone, delta, sheet, text, dm, pager, t
 
 const dialog = document.getElementById("dialog");
 let today = null, latest = null;
-export async function loadReview() { [today, latest] = await Promise.all([api("/day"), api("/review")]); }
+export async function loadReview() { return [today, latest] = await Promise.all([api("/day"), api("/review")]); }
 
 const long = d => text(d, { weekday: "long", day: "numeric", month: "long" });
 const monthName = m => text(m + "-01", { month: "long", year: "numeric" });

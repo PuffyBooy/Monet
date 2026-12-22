@@ -10,7 +10,7 @@ from .importer import MAX_INSTRUMENTS, ImportFailed
 # Kurse und Fondsinhalte fehlen, die lädt jede App selbst.
 TABLES = ("accounts", "instruments", "positions", "trades", "cash_days", "snapshots", "held", "assets", "asset_values", "tx", "goals", "reviews", "rules")
 # Zugänge zu Banken, Trade Republic und KI stehen hier absichtlich nicht.
-SETTINGS = {"language": str, "areas": list, "budgets": dict, "cash": dict, "not_recurring": list, "plans": list, "plugins": list, "theme": str, "review_auto": bool}
+SETTINGS = {"language": str, "areas": list, "budgets": dict, "cash": dict, "not_recurring": list, "plans": list, "plugins": list, "start": dict, "theme": str, "review_auto": bool}
 DAYS, JSON = ("day", "bought", "due"), (("assets", "estimate"), ("reviews", "data"))
 
 
@@ -45,6 +45,16 @@ def _value(table: str, column, value):
     return value
 
 
+def _start(value: dict) -> dict:
+    """Bestand vom ersten Tag je Depot, siehe engine.note_start()."""
+    number = lambda v: isinstance(v, int | float) and not isinstance(v, bool) and math.isfinite(v)  # noqa: E731
+    for entry in value.values():
+        date.fromisoformat(entry["day"])
+        if not number(entry["cash"]) or not all(number(qty) and (cost is None or number(cost)) for qty, cost in entry["titles"].values()):
+            raise ValueError
+    return value
+
+
 def restore(data: dict) -> str:
     """Nur in eine leere App, damit nichts überschrieben oder vermischt wird."""
     if any(db.one(f"SELECT 1 FROM {t} LIMIT 1") for t in ("accounts", "tx", "assets", "goals")):
@@ -65,6 +75,8 @@ def restore(data: dict) -> str:
                 if (value := data["settings"].get(key)) is not None:
                     if not isinstance(value, kind):
                         raise ValueError
+                    if key == "start":
+                        _start(value)
                     db.put(key, [plugins.check(p) for p in value][:plugins.MAX_INSTALLED] if key == "plugins" else value)
             db.q("UPDATE accounts SET status='reauth', message='Bitte neu verbinden.' WHERE status<>'file'")
     except (KeyError, TypeError, ValueError, AttributeError, RecursionError, db.sqlite3.Error):

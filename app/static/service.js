@@ -1,9 +1,8 @@
 import { say, lang, LANGS } from "./i18n.js";
-import { api, h, day, toast } from "./util.js";
+import { act, api, h, day, toast } from "./util.js";
 import { form, strong, DOCUMENTS } from "./auth.js";
 import { seg, sheet } from "./ui.js";
 
-const act = fn => async () => { try { await fn(); } catch (e) { toast(e.message); } };
 const FEATURES = { tr: "Trade Republic", bank: say("Bankverbindung"), ai: say("KI"), apps: say("Andere Apps verbinden") };
 const change = body => strong(() => api("/service", body, "PUT"));
 
