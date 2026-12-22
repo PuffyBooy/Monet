@@ -6,7 +6,7 @@ from bisect import bisect_right
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 
-from . import assets, config, dates, db, logos, quotes, spending, traderepublic
+from . import areas, assets, config, dates, db, logos, quotes, spending, traderepublic
 from .importer import replace_positions, save_instrument
 
 log = logging.getLogger("engine")
@@ -227,7 +227,7 @@ def portfolio() -> dict:
         "day": day, "day_pct": day / (total - day) * 100 if total - day else 0,
         "assets": things, "assets_total": things_total, "logos": logos.known(), "wallet": wallet, "wallet_total": wallet_total,
         "net": total + things_total + wallet_total,
-        "positions": positions, "accounts": accounts, "kinds": KIND_NAMES,
+        "areas": areas.on(), "positions": positions, "accounts": accounts, "kinds": KIND_NAMES,
         "missing": [p["name"] for p in positions if p["price"] is None],
         "price_errors": db.get("price_errors", []), "last_sync": db.get("last_sync"),
         "sync_minutes": config.SYNC_MINUTES,

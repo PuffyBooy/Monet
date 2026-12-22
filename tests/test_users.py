@@ -1,6 +1,8 @@
 """Mehrere Nutzer: Einladung, Anmeldung, getrennte Daten, Verschlüsselung."""
+import json
 import sqlite3
 import time
+from pathlib import Path
 from types import SimpleNamespace
 
 import pyotp
@@ -36,10 +38,10 @@ class Device:
     def credential(self):
         return {"id": auth.bytes_to_base64url(self.passkey.encode())}
 
-    def set_up(self, code: str) -> dict:
-        begun = self("POST", "/setup/begin", {"code": code})
+    def set_up(self, code: str, path: str = "/setup/begin", agreed=(), **choice) -> dict:
+        begun = self("POST", path, {"code": code, "agreed": list(agreed), "data": bool(agreed)})
         self.secret = begun["secret"]
-        return self("POST", "/setup/finish", {"flow": begun["flow"], "credential": {"id": self.passkey}, "code": pyotp.TOTP(self.secret).now()})
+        return self("POST", "/setup/finish", {"flow": begun["flow"], "credential": {"id": self.passkey}, "code": pyotp.TOTP(self.secret).now()} | (choice or {"automatic": True}))
 
     def sign_in(self, code: str) -> str:
         flow = self("POST", "/login/begin")["flow"]
@@ -80,7 +82,8 @@ def test_everyone_sees_only_their_own_data(two):
 
 def test_every_data_route_needs_a_user():
     stranger = Device("x")
-    open_routes = {"/api/state", "/api/setup/begin", "/api/setup/finish", "/api/login/begin", "/api/login/passkey", "/api/login/code", "/api/login/unlock"}
+    open_routes = {"/api/state", "/api/setup/begin", "/api/setup/finish", "/api/login/begin", "/api/login/passkey", "/api/login/code", "/api/login/unlock",
+                   "/api/register/begin", "/api/documents/{kind}"}
     for route in main.app.routes:
         if route.path.startswith("/api/") and route.path not in open_routes:
             for method in route.methods - {"HEAD"}:
@@ -136,7 +139,7 @@ def test_invitations(two, monkeypatch):
     second = late("POST", "/setup/begin", {"code": token})
     eve.set_up(token)
     late("POST", "/setup/begin", {"code": token}, status=401)
-    late("POST", "/setup/finish", {"flow": second["flow"], "credential": {"id": "late"}, "code": pyotp.TOTP(second["secret"]).now()}, status=401)
+    late("POST", "/setup/finish", {"flow": second["flow"], "credential": {"id": "late"}, "code": pyotp.TOTP(second["secret"]).now(), "automatic": True}, status=401)
     late("POST", "/setup/begin", {"code": "geheim"}, status=401)
     token = anna("POST", "/invites", {"name": "Spät"})["url"].split("#")[1]
     db.login.q("UPDATE invites SET until=1")
@@ -282,3 +285,12 @@ def test_old_installation_is_taken_over(tmp_path):
     with db.as_user(db.OWNER):
         assert db.get("language") == "en" and db.get("budgets") == {"food": 350} and db.get("totp") is None and db.get("welcome")
     assert b"SQLite format" not in _bytes(tmp_path)
+
+
+def test_everyone_picks_their_own_plugins(two):
+    anna, ben = two
+    anna("POST", "/plugins", json.loads((Path(__file__).parent.parent / "plugins" / "sunrise.json").read_text("utf-8")))
+    assert anna("GET", "/plugins")["theme"] == "sunrise" and anna("GET", "/plugins/extras")["theme"]
+    assert ben("GET", "/plugins")["installed"] == [] and ben("GET", "/plugins/extras") == {"theme": None, "tiles": []}
+    anna("DELETE", "/plugins/sunrise")
+    assert anna("GET", "/plugins")["installed"] == []

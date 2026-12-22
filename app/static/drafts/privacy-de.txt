@@ -1,0 +1,51 @@
+ENTWURF, NICHT RECHTLICH GEPRÜFT. [Diese Zeile löschen, wenn der Text geprüft ist]
+
+Wer verantwortlich ist
+[Vor- und Nachname]
+[Anschrift]
+E-Mail: [E-Mail-Adresse]
+
+Worum es geht
+Monet zeigt dir dein Vermögen und deine Ausgaben an einem Ort. Dieser Text sagt dir, welche Daten dabei auf diesem Server liegen, wozu und wie lange.
+
+Welche Daten gespeichert werden
+Anmeldung: der öffentliche Teil deines Passkeys, dein zweiter Faktor, Wiederherstellungscodes als Prüfwert, Zeitpunkte deiner Anmeldungen und wann du welcher Fassung dieser Texte zugestimmt hast.
+Vermögen: Depots, Käufe und Verkäufe, Kontostände, Umsätze mit Datum, Betrag, Name und Verwendungszweck, Sachwerte, Sparziele und Budgets. Sie stammen aus deinen Eingaben, aus Dateien, die du hochlädst, und aus Konten, die du verbindest, falls das hier angeboten wird.
+Zugänge: falls du welche einträgst, zum Beispiel dein Schlüssel für die KI. Sie werden zusätzlich verschlüsselt.
+Technik: Deine IP-Adresse wird kurz im Arbeitsspeicher verwendet, um Angriffe zu bremsen. Die App schreibt kein Protokoll darüber. [Hier ergänzen, was Hoster oder Webserver aufzeichnen]
+
+Umsätze können auch viel Persönliches verraten, etwa Arztbesuche, Spenden oder Mitgliedschaften, und sie enthalten Namen anderer Personen. Lade nur hoch, was du hier speichern willst.
+
+Wozu und auf welcher Grundlage
+Damit die App für dich funktioniert (Vertrag, Art. 6 Abs. 1 lit. b DSGVO).
+Für das Speichern deiner Kontodaten samt solcher persönlicher Angaben und dafür, dass die App von selbst aktualisiert, mit deiner Einwilligung (Art. 6 Abs. 1 lit. a und Art. 9 Abs. 2 lit. a DSGVO). Du kannst sie jederzeit widerrufen, indem du dein Konto löschst oder in den Einstellungen auf „Nur mit Login“ stellst. Was vorher geschehen ist, bleibt rechtmäßig.
+Zum Schutz vor Missbrauch (berechtigtes Interesse, Art. 6 Abs. 1 lit. f DSGVO).
+Es gibt keine Werbung, keine Statistik über dich, keinen Verkauf von Daten und keine automatischen Entscheidungen über dich.
+
+Wer deine Daten lesen kann
+Deine Daten liegen in einer eigenen, verschlüsselten Datenbank. Voreingestellt ist „Nur mit Login“: Der Schlüssel dafür öffnet sich nur mit deinem Datenpasswort oder deinem Gerät. Solange du die App benutzt und bis zu 15 Minuten danach ist er im Arbeitsspeicher des Servers.
+Wählst du „Automatisch“, liegt der Schlüssel am Server. Dann kann der Betreiber technisch an deine Daten kommen, und ebenso jemand, der in den Server einbricht.
+Schaltest du ein Plugin des Betreibers ein, kann dessen Code deine Daten in Monet lesen.
+
+Wohin Daten gehen
+Server: [Name und Land des Hosters, oder: ein eigener Server in Österreich]
+Yahoo Finance und iShares: Kennnummern der Wertpapiere für Kurse und Fondsinhalte, ohne Stückzahlen und ohne deinen Namen.
+Trade Republic: Kennnummern der Wertpapiere für Markenfarben. Verbindest du dein Konto, auch deine Anmeldung.
+Enable Banking (Finnland): nur wenn du eine Bank verbindest, die Abfragen zu deinen Konten.
+Anthropic (USA): nur wenn du einen eigenen Schlüssel für die KI einträgst. Dann gehen Händlernamen, Angaben zu Sachwerten und für den Monatsrückblick Summen hin, ohne Personennamen und Kontonummern.
+GitHub (USA): nur wenn du die Plugin-Seite öffnest, ohne Daten von dir.
+Apps, die du selbst verbindest: alles, was sie abfragen.
+[Prüfen: Grundlage für die Übermittlung in Länder außerhalb der EU]
+
+Wie lange
+Bis du dein Konto löschst. Deine Datenbank und ihre Sicherungen verschwinden dann sofort. Die Angaben zur Anmeldung bleiben noch bis zu 14 Tage in den Sicherungen des Servers.
+
+Cookies
+Ein Cookie hält dich angemeldet, höchstens 30 Tage. Dazu merkt sich dein Browser Einstellungen der Anzeige. Beides ist nötig, damit die App funktioniert.
+
+Deine Rechte
+Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung, Widerspruch und Übertragbarkeit. Unter Einstellungen kannst du alle Daten selbst herunterladen und dein Konto löschen. Für alles andere schreib an die Adresse oben.
+Du kannst dich auch bei der Österreichischen Datenschutzbehörde beschweren: Barichgasse 40-42, 1030 Wien, dsb.gv.at.
+
+Musst du Daten angeben?
+Nein. Ohne Konto und Einwilligung kannst du die App hier aber nicht verwenden.

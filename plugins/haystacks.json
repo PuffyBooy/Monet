@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "id": "haystacks",
+  "version": "1.0",
+  "author": "Monet",
+  "name": {
+    "de": "Heuschober",
+    "en": "Haystacks"
+  },
+  "about": {
+    "de": "Gold und Abendlicht, wie auf den Feldern bei Giverny.",
+    "en": "Gold and evening light, like the fields near Giverny."
+  },
+  "theme": {
+    "dark": {
+      "accent": "#e6c15a",
+      "background": "#0d0c09"
+    },
+    "light": {
+      "accent": "#795600",
+      "background": "#f8f5ea"
+    },
+    "water": [
+      44,
+      36,
+      28,
+      52,
+      262,
+      340
+    ]
+  }
+}

@@ -24,3 +24,11 @@ jobs:
           docker run -d --name monet -p 8000:8000 -e DOMAIN=localhost -e SETUP_CODE=test monet
           for i in $(seq 20); do curl -fs localhost:8000/healthz && exit 0; sleep 1; done
           docker logs monet; exit 1
+      - name: Installationsskript mit App und Website
+        run: |
+          docker rm -f monet
+          printf 'app.monet.internal\nmonet.internal\n\n\n' | ./deploy/install.sh
+          for host in app.monet.internal monet.internal; do
+            curl -fsk --retry 10 --retry-all-errors --resolve "$host:443:127.0.0.1" -o /dev/null "https://$host/"
+          done
+          MONET_FETCHED=1 ./deploy/install.sh < /dev/null

@@ -8,13 +8,13 @@ from datetime import date
 from pathlib import Path
 from typing import Literal
 
-from fastapi import Depends, FastAPI, File, HTTPException, Request, Response, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.routing import Route
 
-from . import actions, assets, auth, bank, config, connector, dates, db, engine, goals, logos, importer, oauth, review, spending, texts, traderepublic, valuation, xray
+from . import actions, areas, assets, auth, bank, config, connector, dates, db, engine, extensions, goals, logos, importer, oauth, plugins, review, service, spending, statement, texts, traderepublic, transfer, valuation, xray
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 log = logging.getLogger("app")
@@ -26,7 +26,7 @@ APP_PATHS = (oauth.RESOURCE, "/oauth/register", "/oauth/token")
 
 
 def _extras() -> None:
-    for step in (spending.sort_unknown, xray.refresh, logos.refresh, dates.refresh, valuation.refresh, review.refresh):
+    for step in (spending.sort_unknown, xray.refresh, logos.refresh, dates.refresh, valuation.refresh, review.refresh, extensions.update):
         step()
 
 
@@ -60,19 +60,27 @@ async def _lock_loop():
 
 
 async def _loop():
-    while True:
+    few = asyncio.Semaphore(4)
+
+    async def run(job, *args):
         # Ein Fehler bei einem Nutzer hält die anderen nicht auf.
-        for job, args in [*((_update, (user,)) for user in db.users() if not db.strict(user)), (db.backup, ())]:
+        async with few:
             try:
                 await asyncio.to_thread(job, *args)
             except Exception:
                 log.exception("Abgleich fehlgeschlagen")
+
+    while True:
+        await asyncio.gather(*(run(_update, user) for user in db.users() if not db.strict(user) and service.active(user)))
+        for job in (service.tidy, db.backup):
+            await run(job)
         await asyncio.sleep(config.SYNC_MINUTES * 60)
 
 
 @contextlib.asynccontextmanager
 async def lifespan(_: FastAPI):
     db.init()
+    extensions.init()
     tasks = [asyncio.create_task(_loop()), asyncio.create_task(_lock_loop())]
     async with connector.endpoint.running():
         yield
@@ -82,7 +90,30 @@ async def lifespan(_: FastAPI):
             await task
 
 
+MAX_BODY = 5_000_000
+
+
+class BodyLimit:
+    """Zählt mit, denn die Länge in der Kopfzeile kann fehlen."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        size = 0
+
+        async def counted():
+            nonlocal size
+            message = await receive()
+            size += len(message.get("body", b""))
+            if size > MAX_BODY:
+                raise HTTPException(413, "Die Datei ist zu groß.")
+            return message
+        await self.app(scope, counted if scope["type"] == "http" else receive, send)
+
+
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app.add_middleware(BodyLimit)
 
 
 @app.middleware("http")
@@ -90,7 +121,7 @@ async def guard(request: Request, call_next):
     # Schreibende Anfragen müssen von der eigenen Seite kommen. Verbundene Apps kommen von außen, aber ohne Cookie und mit eigenem Schlüssel.
     if request.method not in ("GET", "HEAD") and request.url.path not in APP_PATHS and request.headers.get("origin") != config.ORIGIN:
         response = JSONResponse({"detail": "Anfrage abgelehnt."}, 403)
-    elif int(request.headers.get("content-length") or 0) > 5_000_000:
+    elif int(request.headers.get("content-length") or 0) > MAX_BODY:
         response = JSONResponse({"detail": "Die Datei ist zu groß."}, 413)
     else:
         response = await call_next(request)
@@ -114,9 +145,55 @@ class Password(BaseModel):
     password: str = Field(max_length=200)
 
 
+class PluginLink(BaseModel):
+    url: str = Field(max_length=500)
+
+
+class PluginChoice(BaseModel):
+    id: str | None = Field(None, max_length=40)
+
+
 class Privacy(BaseModel):
     strict: bool
     password: str = Field("", max_length=200)
+
+
+class Register(BaseModel):
+    code: str = Field("", max_length=200)
+    agreed: list[int] = Field([], max_length=10)
+    data: bool = False
+
+
+class Setup(BaseModel):
+    flow: str = Field(max_length=100)
+    credential: dict
+    name: str = Field("Passkey", max_length=60)
+    code: str = Field("", max_length=40)
+    password: str = Field("", max_length=200)
+    automatic: bool = False
+
+
+class Service(BaseModel):
+    mode: Literal[*service.MODES] | None = None
+    limit: int | None = Field(None, ge=0, le=service.MAX_OPEN)
+    off: list[Literal[*service.FEATURES]] | None = None
+
+
+class Switch(BaseModel):
+    on: bool
+
+
+class Areas(BaseModel):
+    on: list[Literal[*areas.ALL]] = Field(max_length=len(areas.ALL))
+
+
+class Allow(BaseModel):
+    features: list[Literal[*service.FEATURES]] = Field(max_length=len(service.FEATURES))
+
+
+class Document(BaseModel):
+    de: str = Field("", max_length=60_000)
+    en: str = Field("", max_length=60_000)
 
 
 class Text(BaseModel):
@@ -185,9 +262,10 @@ class Value(BaseModel):
 def state(request: Request):
     sess = auth.session(request)
     if not sess:
-        return {"setup": auth.is_set_up(), "authed": False, "lang": None}
+        return {"setup": auth.is_set_up(), "authed": False, "lang": None, "mode": service.settings()["mode"], "documents": service.outline()}
     with db.as_user(sess["user"]):
-        return {"setup": True, "authed": True, "lang": db.get("language"), "welcome": db.get("welcome", False)}
+        return {"setup": True, "authed": True, "lang": db.get("language"), "welcome": db.get("welcome", False), "off": service.off(sess["user"]),
+                "documents": service.outline(), "confirm": service.pending(sess["user"])}
 
 
 @app.put("/api/language")
@@ -203,18 +281,32 @@ def welcome(_=Depends(auth.require)):
     return {"ok": True}
 
 
+@app.put("/api/areas")
+def set_areas(body: Areas, _=Depends(auth.require)):
+    areas.choose(body.on)
+    return {"ok": True}
+
+
 @app.post("/api/setup/begin")
-def setup_begin(body: Text):
-    return auth.setup_begin(body.code)
+def setup_begin(body: Register, request: Request):
+    auth.slow_down("setup", auth.address(request), 20, 900)
+    return auth.setup_begin(body.code, body.agreed, body.data)
+
+
+@app.post("/api/register/begin")
+def register_begin(body: Register, request: Request):
+    auth.slow_down("setup", auth.address(request), 20, 900)
+    return auth.register_begin(body.code, body.agreed, body.data)
 
 
 @app.post("/api/setup/finish")
-def setup_finish(body: Passkey, response: Response):
-    return auth.setup_finish(body.flow, body.credential, body.code, body.name, response)
+def setup_finish(body: Setup, response: Response):
+    return auth.setup_finish(body.flow, body.credential, body.code, body.name, body.password, body.automatic, response)
 
 
 @app.post("/api/login/begin")
-def login_begin():
+def login_begin(request: Request):
+    auth.slow_down("login", auth.address(request), 60, 900)
     return auth.login_begin()
 
 
@@ -312,11 +404,72 @@ def invite_delete(invite_id: int, _=Depends(auth.require_owner)):
     return {"ok": True}
 
 
+@app.put("/api/users/{user_id}/allow")
+def user_allow(user_id: int, body: Allow, _=Depends(auth.require_owner_recent)):
+    """Schaltet einzelne Anbindungen für einen Nutzer frei, die für alle anderen aus sind."""
+    service.allow(user_id, body.features)
+    return {"ok": True}
+
+
 @app.delete("/api/users/{user_id}")
 def user_delete(user_id: int, _=Depends(auth.require_owner_recent)):
     if user_id == db.OWNER:
         raise HTTPException(400, "Der Besitzer kann nicht gelöscht werden.")
     db.remove_user(user_id)
+    return {"ok": True}
+
+
+# --- Betrieb für andere ---------------------------------------------------------------
+
+@app.get("/api/service")
+def service_view(_=Depends(auth.require_owner)):
+    return service.overview()
+
+
+@app.put("/api/service")
+def service_change(body: Service, _=Depends(auth.require_owner_recent)):
+    return service.configure(body.model_dump(exclude_none=True))
+
+
+@app.post("/api/service/code")
+def service_code(_=Depends(auth.require_owner_recent)):
+    """Ein neuer Registrierungscode, der alte gilt nicht mehr."""
+    return service.configure({"code": ""})
+
+
+@app.put("/api/service/documents/{kind}")
+def document_save(kind: str, body: Document, _=Depends(auth.require_owner_recent)):
+    return service.publish(kind, body.de, body.en)
+
+
+@app.get("/api/documents/{kind}")
+def document(kind: str):
+    """Ohne Anmeldung lesbar, denn man liest ihn vor der Registrierung."""
+    if found := service.documents().get(kind):
+        return found
+    raise HTTPException(404, "Diesen Text gibt es nicht.")
+
+
+@app.post("/api/consent")
+def consent(body: Register, sess=Depends(auth.require)):
+    service.record(sess["user"], service.check_agreed(body.agreed, body.data, service.pending(sess["user"])))
+    return {"ok": True}
+
+
+# --- Eigenes Konto ------------------------------------------------------------------
+
+@app.get("/api/export")
+def export(sess=Depends(auth.require_recent)):
+    return transfer.export(sess["user"])
+
+
+@app.delete("/api/account")
+def account_delete(response: Response, sess=Depends(auth.require_recent)):
+    if sess["user"] == db.OWNER:
+        raise HTTPException(400, "Der Besitzer kann nicht gelöscht werden.")
+    bank.leave()
+    db.remove_user(sess["user"])
+    response.delete_cookie(auth.COOKIE, path="/", secure=True, httponly=True, samesite="strict")
     return {"ok": True}
 
 
@@ -328,7 +481,7 @@ def apps(sess=Depends(auth.require)):
 
 
 @app.post("/api/apps/check")
-def app_check(body: oauth.Ask, sess=Depends(auth.require)):
+def app_check(body: oauth.Ask, sess=Depends(auth.needs("apps"))):
     return oauth.check(body) | {"strict": db.strict(sess["user"])}
 
 
@@ -338,7 +491,7 @@ def app_deny(body: oauth.Ask, _=Depends(auth.require)):
 
 
 @app.post("/api/apps/allow")
-def app_allow(body: oauth.Allow, request: Request, sess=Depends(auth.require_recent)):
+def app_allow(body: oauth.Allow, request: Request, sess=Depends(auth.needs("apps", recent=True))):
     return oauth.allow(body, request, sess)
 
 
@@ -405,9 +558,7 @@ def xray_view(_=Depends(auth.require)):
 
 
 def _visitor(request: Request) -> dict:
-    """Caddy hängt die echte Adresse als letzte an, alles davor könnte erfunden sein."""
-    ip = request.headers.get("x-forwarded-for", "").split(",")[-1].strip() or request.client.host
-    return {"Psu-Ip-Address": ip, "Psu-User-Agent": request.headers.get("user-agent", "")[:300]}
+    return {"Psu-Ip-Address": auth.address(request), "Psu-User-Agent": request.headers.get("user-agent", "")[:300]}
 
 
 @app.post("/api/refresh")
@@ -420,10 +571,11 @@ def refresh(request: Request, sess=Depends(auth.require)):
 
 
 @app.post("/api/import")
-def import_file(file: UploadFile = File(), _=Depends(auth.require)):
+def import_file(file: UploadFile = File(), name: str = Form("", max_length=60), balance: str = Form("", max_length=20), sess=Depends(auth.require)):
+    auth.slow_down("import", str(sess["user"]), 30, 3600)
     try:
-        message = importer.run(file.file.read())
-    except importer.ImportFailed as e:
+        message = importer.run(file.file.read(), name, statement.balance(balance))
+    except (importer.ImportFailed, statement.Unreadable) as e:
         raise HTTPException(400, str(e)) from None
     engine.sync(wait=True)
     dates.refresh()
@@ -492,6 +644,85 @@ def goal_delete(goal_id: int, _=Depends(auth.require)):
     return {"ok": True}
 
 
+# --- Plugins ---------------------------------------------------------------------
+
+def _plugin(action):
+    try:
+        return action()
+    except plugins.Invalid as e:
+        raise HTTPException(400, str(e)) from None
+
+
+@app.get("/api/plugins")
+def plugin_list(sess=Depends(auth.require)):
+    return {"code": extensions.listing(sess["user"] == db.OWNER), "installed": plugins.installed(), "theme": db.get("theme"), "repo": config.PLUGINS_REPO}
+
+
+@app.get("/api/plugins/extras")
+def plugin_extras(_=Depends(auth.require)):
+    """Was die Übersicht von den Plugins braucht."""
+    return {"theme": plugins.theme(), "tiles": plugins.tiles() + extensions.tiles()}
+
+
+@app.get("/api/plugins/all")
+def plugin_directory(_=Depends(auth.require)):
+    return _plugin(plugins.listing)
+
+
+@app.post("/api/plugins/check")
+def plugin_check(body: dict, _=Depends(auth.require)):
+    return _plugin(lambda: plugins.check(body))
+
+
+@app.post("/api/plugins/link")
+def plugin_link(body: PluginLink, _=Depends(auth.require)):
+    return _plugin(lambda: plugins.from_link(body.url))
+
+
+@app.post("/api/plugins")
+def plugin_install(body: dict, _=Depends(auth.require)):
+    return _plugin(lambda: plugins.install(body))
+
+
+@app.put("/api/plugins/theme")
+def plugin_theme(body: PluginChoice, _=Depends(auth.require)):
+    plugins.use_theme(body.id)
+    return {"ok": True}
+
+
+@app.delete("/api/plugins/{plugin_id}")
+def plugin_remove(plugin_id: str, _=Depends(auth.require)):
+    plugins.remove(plugin_id)
+    return {"ok": True}
+
+
+@app.put("/api/extensions/{extension}")
+def extension_switch(extension: str, body: Switch, _=Depends(auth.require)):
+    try:
+        extensions.switch(extension, body.on)
+    except KeyError:
+        raise HTTPException(404, "Dieses Plugin gibt es hier nicht.") from None
+    return {"ok": True}
+
+
+@app.get("/api/extensions/{extension}/page.js")
+def extension_page(extension: str, _=Depends(auth.require)):
+    found = extensions.find(extension)
+    if not found or not found.page:
+        raise HTTPException(404, "Dieses Plugin gibt es hier nicht.")
+    return FileResponse(found.folder / "page.js", media_type="text/javascript")
+
+
+@app.post("/api/extensions/{extension}/{action}")
+def extension_answer(extension: str, action: str, body: dict, _=Depends(auth.require)):
+    try:
+        return extensions.answer(extension, action, body)
+    except KeyError:
+        raise HTTPException(404, "Dieses Plugin gibt es hier nicht.") from None
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from None
+
+
 # --- Alltag ----------------------------------------------------------------------
 
 @app.get("/api/spending")
@@ -554,23 +785,23 @@ def bank_state(_=Depends(auth.require)):
 
 
 @app.post("/api/bank/app")
-def bank_app(body: BankApp, _=Depends(auth.require_recent)):
+def bank_app(body: BankApp, _=Depends(auth.needs("bank", recent=True))):
     _bank(lambda: bank.save_app(body.id.strip(), body.pem.strip() + "\n"))
     return {"ok": True}
 
 
 @app.get("/api/bank/list")
-def bank_list(_=Depends(auth.require)):
+def bank_list(_=Depends(auth.needs("bank"))):
     return _bank(bank.banks)
 
 
 @app.post("/api/bank/connect")
-def bank_connect(body: BankName, _=Depends(auth.require_recent)):
+def bank_connect(body: BankName, _=Depends(auth.needs("bank", recent=True))):
     return {"url": _bank(lambda: bank.connect(body.name))}
 
 
 @app.post("/api/bank/finish")
-def bank_finish(body: BankFinish, _=Depends(auth.require)):
+def bank_finish(body: BankFinish, _=Depends(auth.needs("bank"))):
     return {"accounts": _bank(lambda: bank.finish(body.code, body.state))}
 
 
@@ -626,7 +857,7 @@ def ai_state(_=Depends(auth.require)):
 
 
 @app.post("/api/ai")
-def ai_key(body: Text, _=Depends(auth.require_recent)):
+def ai_key(body: Text, _=Depends(auth.needs("ai", recent=True))):
     try:
         valuation.save_key(body.code.strip())
     except valuation.Unavailable as e:
@@ -641,7 +872,8 @@ def ai_remove(_=Depends(auth.require)):
 
 
 @app.post("/api/tr/connect")
-def tr_connect(body: Connect, _=Depends(auth.require_recent)):
+def tr_connect(body: Connect, sess=Depends(auth.needs("tr", recent=True))):
+    auth.slow_down("tr", str(sess["user"]), 10, 86400)
     phone = re.sub(r"[\s/()-]", "", body.phone)
     if phone.startswith("00"):
         phone = "+" + phone[2:]
@@ -653,7 +885,7 @@ def tr_connect(body: Connect, _=Depends(auth.require_recent)):
 
 
 @app.post("/api/tr/code")
-def tr_code(body: Text, _=Depends(auth.require)):
+def tr_code(body: Text, _=Depends(auth.needs("tr"))):
     return _tr(lambda: traderepublic.submit_code(body.code.strip()))
 
 
@@ -679,6 +911,13 @@ def _tr(action):
         raise HTTPException(502, "Trade Republic ist gerade nicht erreichbar.") from None
 
 
+@app.exception_handler(db.sqlite3.OperationalError)
+def full(_: Request, e: db.sqlite3.OperationalError):
+    if "full" not in str(e):
+        raise e
+    return JSONResponse({"detail": "Dein Speicherplatz ist voll."}, 507)
+
+
 @app.get("/healthz")
 def health():
     db.login.one("SELECT 1")
@@ -688,6 +927,10 @@ def health():
 @app.get("/")
 @app.get("/bank")
 @app.get("/connect")
+@app.get("/register")
+@app.get("/privacy")
+@app.get("/terms")
+@app.get("/imprint")
 def index():
     return FileResponse(STATIC / "index.html")
 

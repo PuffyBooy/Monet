@@ -97,9 +97,9 @@ function list() {
 
 function accountCard() {
   const tr = ctx.data.accounts.find(a => a.id === "tr"), cash = view.accounts.find(a => a.id === "cash");
-  const state = a => a.status === "live" ? say("wird automatisch abgeglichen") : message(a.message);
+  const state = a => a.status === "live" ? say("wird automatisch abgeglichen") : a.status === "file" ? say("aus Datei, Stand {0}", day(a.as_of)) : message(a.message);
   return card(say("Konten"), null, h("ul.rows", {}, tr ? h("li.row", {}, h("span.grow", {}, "Trade Republic", h("small", {}, say("Verrechnungskonto"))), h("span.end", {}, money(tr.cash))) : null,
-    ...view.accounts.filter(a => a.id !== "cash").map(a => h("li.row", {}, h("span.grow", {}, a.name, h("small" + (a.status === "live" ? "" : ".down"), {}, state(a))), h("span.end", {}, money(a.value)))),
+    ...view.accounts.filter(a => a.id !== "cash").map(a => h("li.row", {}, h("span.grow", {}, a.name, h("small" + (["live", "file"].includes(a.status) ? "" : ".down"), {}, state(a))), h("span.end", {}, money(a.value)))),
     cash ? h("li", {}, h("button.row", { onclick: setCash }, h("span.grow", {}, say("Bargeld"), h("small", {}, say("Behebungen zählen automatisch dazu"))), h("span.end", {}, money(cash.value)))) : null),
   h("button.text", { onclick: ctx.settings }, say("Girokonto verbinden")), cash ? null : h("button.text", { onclick: setCash }, say("Bargeld mitführen")));
 }

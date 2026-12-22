@@ -35,6 +35,7 @@ Investments, bank accounts, spending, savings goals and belongings in one web ap
 - **Belongings**: motorbike, watch or electronics with their estimated value and depreciation.
 - **Several users**: invite your family, everyone with their own sign-in and separate, encrypted data.
 - **Claude connector**: ask Claude or another AI app about your finances, or let it make entries for you.
+- **Plugins**: colour themes, imports for more brokers, shop categories and extra figures, installed with one click.
 - **Monthly recap**: a short summary of your month, written by AI if you want.
 
 The app runs in the browser and can be added to the home screen on iPhone and Android like a native app. The interface comes in English and German. It follows your browser and can be changed in the settings. Light and dark follow your device.
@@ -45,17 +46,20 @@ The app runs in the browser and can be added to the home screen on iPhone and An
 |---|---|---|
 | Trade Republic | Sign in within the app, through the unofficial project [pytr](https://github.com/pytr-org/pytr) | every 15 minutes and on opening |
 | Accounts at many European banks | [Enable Banking](https://enablebanking.com), needs your own registration there | every 6 hours and on opening |
+| George (Erste Bank, Sparkasse), Bank Austria | CSV export of your transactions | after a new import |
+| Other banks | the same, if the columns have similar names | after a new import |
 | DADAT | Export of your holdings | prices automatic, holdings after a new export |
 | Any other broker | [List of your purchases](#your-own-list) as CSV | prices automatic, purchases after a new import |
+| Scalable Capital | CSV export of your transactions, with a [plugin](#plugins) | prices automatic, purchases after a new import |
 | Belongings and cash | Entered in the app | AI estimate if you want |
 
 All amounts are in euros.
 
 ## Install
 
-You need a Linux server with [Docker](https://docs.docker.com/engine/install/) and a domain. Passkeys do not work with a bare IP address.
+You need a Linux server and a domain. Passkeys do not work with a bare IP address. One script sets up everything, including Docker if it is missing.
 
-1. Point the domain (A record) at your server and open ports 80 and 443.
+1. Point the domain (A record) at your server and open ports 80 and 443. The app and the public [website](site) each need their own address, for example `app.example.com` and `example.com`. The website is optional.
 2. Get the code and start the installation:
 
    ```bash
@@ -64,20 +68,21 @@ You need a Linux server with [Docker](https://docs.docker.com/engine/install/) a
    ./deploy/install.sh
    ```
 
-   The script asks for your domain and country and takes care of HTTPS.
+   The script asks for the addresses and your country, takes care of HTTPS and checks at the end whether everything can be reached.
 3. Open the address it shows, scan the QR code with an authenticator app and create your passkey.
-4. Connect your accounts in the settings or import a file.
-5. For the AI features, create an API key in the [Claude Console](https://platform.claude.com), set a spending limit there and enter the key in the settings. The model used requires that requests are stored there for 30 days. Everything else works without a key.
+4. Choose a data password, or let the server update on its own. The difference is explained under [Security](#security).
+5. Connect your accounts in the settings or import a file.
+6. For the AI features, create an API key in the [Claude Console](https://platform.claude.com), set a spending limit there and enter the key in the settings. The model used requires that requests are stored there for 30 days. Everything else works without a key.
 
 ### At home without open ports
 
 If you have your own public IPv4 address, forward ports 80 and 443 on your router to the server. If the address changes, a dynamic DNS service has to update the A record.
 
-Without your own address, use a Cloudflare Tunnel: move the domain to Cloudflare, create a tunnel under Zero Trust, enter `http://app:8000` as its target and give the token to the install script. Cloudflare can then see the traffic in decrypted form.
+Without your own address, use a Cloudflare Tunnel: move the domain to Cloudflare, create a tunnel under Zero Trust, enter `http://app:8000` as the target for the app and `http://website:8080` for the website, and give the token to the install script. Cloudflare can then see the traffic in decrypted form.
 
 ### Behind another web server
 
-If a web server is already running, forward the domain with HTTPS to `127.0.0.1:8017`.
+If another web server is already running on port 80 or 443, the script leaves it alone and prints the entry for it. The app then listens on `127.0.0.1:8017` and the website on `127.0.0.1:8018`, or on the next free ports. The app uses at most 1 GB of memory. To change that, add a line like `MEMORY=2g` to `deploy/.env`.
 
 ### Try it first
 
@@ -99,6 +104,12 @@ Date,ISIN,Name,Type,Shares,Price,Account
 
 `Type` is Stock, ETF, Crypto or Bond. `Name`, `Type` and `Account` are optional. A new import replaces the purchases of the accounts listed in the file.
 
+## Bank statements as a file
+
+Download your transactions as CSV in your online banking and upload them under **Settings → Current account from a file**. The first time, also enter your balance, because it is not in the file. After that you only upload a new export now and then. Transactions that are already there are not counted twice, and the balance moves along.
+
+The formats of George and Bank Austria follow public examples, not official documentation. Please compare the result with your bank.
+
 ## Security
 
 - You sign in with a passkey plus a one-time code. There is no password.
@@ -106,9 +117,9 @@ Date,ISIN,Name,Type,Shares,Price,Account
 - The Trade Republic PIN is never stored. Credentials are encrypted once more inside the database, with the key kept separately.
 - The browser loads nothing from other sites, and there is no tracking or advertising.
 - The whole database is encrypted, with a separate key for each user. A stolen disk or backup is useless without `app.key`.
-- Each user chooses in the settings who holds that key:
-  - **Automatic** (default): the server can decrypt the data, so it updates every 15 minutes even when nobody is signed in. Anyone with full access to the server can reach the data.
-  - **Only when signed in**: the key opens with your own data password and stays in memory only while you use the app and for up to 15 minutes afterwards. Data updates while the app is open. If you lose both the data password and the rescue key, the data is gone.
+- Each user decides who holds that key:
+  - **Automatic**, only after confirming a warning: the server can decrypt the data, so it updates every 15 minutes even when nobody is signed in. Anyone with full access to the server can reach the data.
+  - **Only when signed in** (default): the key opens with your own data password and stays in memory only while you use the app and for up to 15 minutes afterwards. Data updates while the app is open. If you lose both the data password and the rescue key, the data is gone.
 
 What leaves your server:
 
@@ -116,17 +127,35 @@ What leaves your server:
 |---|---|
 | Trade Republic, Enable Banking | the sign-in to your own accounts |
 | Yahoo Finance, iShares, brand colours from Trade Republic | requests about securities, without quantities |
+| GitHub | only when you open the plugins page or load a plugin by link, without any of your data |
 | Claude, only with your own key | Categories: merchant names only. Belongings: only the details of the item. Monthly recap: totals per category, largest merchants, portfolio figures and savings goals, without people's names, account numbers or payment references. Can be turned off. |
 
 An app connected through the connector gets what it asks for, and passes it on to its own provider. See [Claude and other AI apps](#claude-and-other-ai-apps).
+
+Under **Settings → Your data** everyone can download all their data as a file and delete their account.
 
 Found a vulnerability? Please report it through [security advisories](https://github.com/PuffyBooy/Monet/security/advisories/new), not as a public issue.
 
 ## Several users
 
-One installation can hold up to ten people, for example a family. The person who sets it up is the owner and invites others under **Settings → Users**. An invitation is a link that works once, for seven days.
+One installation has room for a family or a group of friends. The person who sets it up is the owner and invites others under **Settings → Users**. An invitation is a link that works once, for seven days.
 
 Everyone has their own sign-in, their own encrypted database and their own access to Trade Republic, Enable Banking and AI. Nothing is shared, and the owner cannot see other people's data in the app. The owner can delete users and send a new sign-in link if someone loses their device.
+
+The bank connection and the Trade Republic sign-in only work for the owner at first. Everyone else imports files. Under **Permissions** next to a user's name the owner can turn both on for that person. The reason: if your server fetches bank data for other people, you may need a licence as an account information service. Consent from the user does not replace that. Please clarify this first.
+
+### Letting people sign up
+
+Without an invitation nobody gets in. Under **Settings → Registration** the owner can open the app, for example for a closed alpha:
+
+1. Add a privacy notice, terms of use and a legal notice. There are drafts for each in English and German. They have not been checked by a lawyer and have parts you need to fill in.
+2. Choose **With a code** and send the link to your testers. **Everyone** opens the app to anyone on the internet.
+
+New users start with the portfolio only and add spending and belongings under **Settings → Sections**. For the owner everything is on.
+
+People agree to the texts when they sign up. The app stores which version they agreed to and when, and asks again after a change. Those who sign up themselves get 50 MB of space, the number of places is limited, and empty unused accounts disappear after a week. The owner can turn off the AI and the connector for others too.
+
+If you let other people store their financial data with you, you are responsible for it under the GDPR.
 
 ## Claude and other AI apps
 
@@ -144,11 +173,24 @@ Every user connects their own apps, and an app only reaches the data of the user
 
 Monet has to be reachable from the internet for Claude on the web and on the phone.
 
+## Plugins
+
+Under **Settings → Plugins** you add extras with one click: colour themes, imports for more brokers, shops with their category and tiles for the overview. Every user picks their own.
+
+Plugins are plain data files without code. The list comes from the [plugins folder](plugins) of this repository, where each one is checked before it is added. You can also load your own as a file or by a link to GitHub. How to build and share one is explained in the [plugin guide](plugins/README.md).
+
+There are also plugins with code. They can do anything the app can, so only the person who runs the server can install them, as a folder in [extensions](extensions). Each user turns them on for themselves. See the [guide for code plugins](extensions/README.md).
+
+The Scalable Capital import follows an example posted by a user, not official documentation. Please compare the result with your portfolio.
+
+To use a list from a different public repository, set `PLUGINS_REPO=name/repository` in `deploy/.env`.
+
 ## Operation
 
 | Task | Command |
 |---|---|
-| Update | `git pull && ./deploy/install.sh` |
+| Update | `./deploy/install.sh` |
+| Change domains, country or tunnel | `./deploy/install.sh --change` |
 | View the log | `docker compose logs -f app` in the `deploy` folder |
 | Reset the owner's sign-in | `docker compose exec app python -m app.cli reset-login` in the `deploy` folder |
 | Copy the backups | `docker compose cp app:/data/backup ./backup` in the `deploy` folder |

@@ -47,8 +47,19 @@ CREATE TABLE IF NOT EXISTS apps(
   write INTEGER NOT NULL, created INTEGER NOT NULL, seen INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS app_tokens(
   hash TEXT PRIMARY KEY, app INTEGER NOT NULL, user INTEGER NOT NULL, kind TEXT NOT NULL, until INTEGER NOT NULL, used INTEGER, key TEXT);
+CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS documents(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, de TEXT NOT NULL, en TEXT NOT NULL, created INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS consents(
+  user INTEGER NOT NULL, kind TEXT NOT NULL, document INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(user, kind, document));
 """
+# Später dazugekommene Spalten. open: hat sich selbst registriert. empty: war beim letzten Sperren ohne Einträge.
+# allow: Anbindungen, die der Besitzer für diesen Nutzer freigeschaltet hat, mit Beistrich getrennt.
+LOGIN_COLUMNS = {"open": "INTEGER NOT NULL DEFAULT 0", "empty": "INTEGER NOT NULL DEFAULT 0", "allow": "TEXT NOT NULL DEFAULT ''"}
 APP_TABLES = ("apps", "app_tokens")
+# So groß darf die Datei von jemandem werden, der sich selbst registriert hat.
+OPEN_PAGES = 50 * 1024 * 1024 // 4096
+CONTENT = ("accounts", "positions", "tx", "assets", "goals")
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS kv(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS accounts(
@@ -94,7 +105,7 @@ class Locked(RuntimeError):
 class Store:
     """Eine Datenbankdatei mit eigener Verbindung und eigener Sperre."""
 
-    def __init__(self, path: Path, schema: str, key: str):
+    def __init__(self, path: Path, schema: str, key: str, pages: int = 0):
         self.lock, self.used = threading.RLock(), time.time()
         _encrypt_file(path, key)
         self.conn = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
@@ -102,6 +113,8 @@ class Store:
         self.conn.execute(f"PRAGMA key=\"x'{key}'\"")
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA journal_mode=WAL")
+        if pages:
+            self.conn.execute(f"PRAGMA max_page_count={pages}")
         self.conn.executescript(schema)
 
     def close(self) -> None:
@@ -132,7 +145,9 @@ class Store:
             try:
                 yield
             except BaseException:
-                self.conn.execute("ROLLBACK")
+                # Ist die Datei voll, hat SQLite schon selbst abgebrochen.
+                if self.conn.in_transaction:
+                    self.conn.execute("ROLLBACK")
                 raise
             self.conn.execute("COMMIT")
 
@@ -190,6 +205,10 @@ def init() -> None:
     app_key = config.KEY_FILE.read_bytes().strip()
     _fernet = Fernet(app_key)
     login = Store(config.DATA_DIR / "login.db", LOGIN_SCHEMA, hashlib.sha256(b"login.db:" + app_key).hexdigest())
+    known = {c["name"] for c in login.q("PRAGMA table_info(users)")}
+    for name, kind in LOGIN_COLUMNS.items():
+        if name not in known:
+            login.q(f"ALTER TABLE users ADD COLUMN {name} {kind}")
     login.q("INSERT OR IGNORE INTO users(id,name,handle,key,created) VALUES(?,'','owner',?,?)", OWNER, new_key(), int(time.time()))
     _adopt_old_login()
 
@@ -287,12 +306,12 @@ def _store() -> Store:
     with _stores_lock:
         if user not in _stores:
             # Wer gelöscht ist, bekommt keine neue Datei, auch wenn im Hintergrund noch etwas läuft.
-            row = login.one("SELECT key FROM users WHERE id=?", user)
+            row = login.one("SELECT key, open FROM users WHERE id=?", user)
             if not row:
                 raise RuntimeError("Diesen Nutzer gibt es nicht")
             if not row["key"]:
                 raise Locked("Die Daten sind gesperrt")
-            _stores[user] = Store(_path(user), SCHEMA, decrypt(row["key"]))
+            _stores[user] = Store(_path(user), SCHEMA, decrypt(row["key"]), row["open"] * OPEN_PAGES)
         return _stores[user]
 
 
@@ -302,7 +321,7 @@ def remove_user(user: int) -> None:
         raise ValueError("Der Besitzer bleibt")
     with _stores_lock:
         with login.tx():
-            for table in ("passkeys", "recovery", "sessions", "invites", *APP_TABLES):
+            for table in ("passkeys", "recovery", "sessions", "invites", "consents", *APP_TABLES):
                 login.q(f"DELETE FROM {table} WHERE user=?", user)
             login.q("DELETE FROM users WHERE id=?", user)
         if store := _stores.pop(user, None):
@@ -326,16 +345,17 @@ def unlock(user: int, key: str) -> None:
     with _stores_lock:
         if user in _stores:
             return
-        path = _path(user)
+        path, pages = _path(user), login.one("SELECT open FROM users WHERE id=?", user)["open"] * OPEN_PAGES
         try:
-            store = Store(path, SCHEMA, key)
+            store = Store(path, SCHEMA, key, pages)
         except sqlite3.DatabaseError:
             # Der Server ist genau zwischen Schlüsselwechsel und Dateitausch stehen geblieben.
             if not path.with_suffix(".new").exists():
                 raise
             _take_copy(path)
-            store = Store(path, SCHEMA, key)
+            store = Store(path, SCHEMA, key, pages)
         _stores[user] = store
+        login.q("UPDATE users SET empty=0 WHERE id=? AND empty=1", user)
 
 
 def change_key(user: int, key: str, new: str, save) -> None:
@@ -359,7 +379,20 @@ def change_key(user: int, key: str, new: str, save) -> None:
 def lock(user: int) -> None:
     with _stores_lock:
         if user in _stores and strict(user):
+            login.q("UPDATE users SET empty=? WHERE id=?", not _has_content(_stores[user]), user)
             _stores.pop(user).close()
+
+
+def _has_content(store: Store) -> bool:
+    return any(store.one(f"SELECT 1 FROM {table} LIMIT 1") for table in CONTENT)
+
+
+def is_empty(user: int) -> bool:
+    """Ob ein Konto ohne Einträge ist. Bei strenger Verschlüsselung gilt der Stand vom letzten Sperren."""
+    if strict(user):
+        return bool(login.one("SELECT empty FROM users WHERE id=?", user)["empty"])
+    with as_user(user):
+        return not _has_content(_store())
 
 
 def lock_idle() -> None:

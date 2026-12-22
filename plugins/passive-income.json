@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "id": "passive-income",
+  "version": "1.0",
+  "author": "Monet",
+  "name": {
+    "de": "Passives Einkommen",
+    "en": "Passive income"
+  },
+  "about": {
+    "de": "Deine geschätzten Dividenden im Monat und was 4 % deiner Wertpapiere im Jahr monatlich ergeben würden. Eine Faustregel, keine Zusage.",
+    "en": "Your estimated dividends per month, and what 4% a year of your securities would come to each month. A rule of thumb, not a promise."
+  },
+  "tiles": [
+    {
+      "title": {
+        "de": "Dividenden im Monat",
+        "en": "Dividends per month"
+      },
+      "value": "dividends_year",
+      "divide": 12
+    },
+    {
+      "title": {
+        "de": "4 % im Monat",
+        "en": "4% per month"
+      },
+      "value": "securities",
+      "times": 0.04,
+      "divide": 12
+    }
+  ]
+}

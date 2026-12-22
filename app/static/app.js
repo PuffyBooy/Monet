@@ -7,8 +7,10 @@ import { I, icon, tint, seg, tone, delta, card, more, chip, glyph, tile, amount,
 import { daily, dailyCard, loadDaily, connected } from "./daily.js";
 import { dayCard, loadReview } from "./review.js";
 import { goalsCard, calendarCard, loadPlan } from "./plan.js";
-import { form, gate, showLogin, showSetup } from "./auth.js";
+import { DOCUMENTS, form, gate, showConfirm, showDocument, showLogin, showSetup } from "./auth.js";
 import { consent } from "./apps.js";
+import { loadExtras, openPlugins, tilesCard } from "./plugins.js";
+import { useTheme } from "./theme.js";
 import { openSettings, welcome } from "./settings.js";
 
 const app = document.getElementById("app"), dialog = document.getElementById("dialog");
@@ -34,7 +36,7 @@ function paint() {
 // ---------- Übersicht ----------
 function notice() {
   const tr = data.accounts.find(a => a.id === "tr");
-  if (!data.positions.length) return [say("Noch keine Daten in der App."), say("Einrichten")];
+  if (!data.positions.length && !data.wallet.length && !data.assets.length) return [say("Noch keine Daten in der App."), say("Einrichten")];
   if (tr?.status === "reauth") return [say("Trade Republic braucht eine neue Bestätigung."), say("Verbinden")];
   if (data.missing.length) return [say("Kein Kurs für {0}.", data.missing.join(", ")), null];
   if (data.last_sync && Date.now() / 1000 - data.last_sync > 3 * data.sync_minutes * 60) return [say("Die Daten sind gerade nicht aktuell."), null];
@@ -79,9 +81,9 @@ function home() {
       h("div.stats", {}, tile(say("Heute"), brief(data.day, true), pct(data.day_pct, true, 2), data.day), tile(say("Seit Kauf"), brief(data.gain, true), data.gain_pct == null ? "" : pct(data.gain_pct), data.gain),
         tile(say("Investiert"), brief(data.cost)), tile("Cash", brief(data.cash), data.total ? pct(data.cash / data.total * 100, false) : ""))),
     h("div.columns", {}, h("div.main", {}, card(say("Größte Positionen"), more(say("Alle"), () => go("list")), h("ul.rows", {}, ...data.positions.slice(0, 5).map(positionRow))), dayCard()),
-    h("div.side", {}, goalsCard(load), dailyCard(() => go("daily")),
+    h("div.side", {}, tilesCard(), goalsCard(load), has("daily") ? dailyCard(() => go("daily")) : null,
       card(say("Verteilung"), more(say("Analyse"), () => go("split")), strip(k), h("ul.shares", {}, ...k.map(i => h("li", {}, shareRow(i, money(i.value), pct(i.share * 100, false)))))),
-      data.assets.length ? card(say("Sachwerte"), more(say("Alle"), () => go("things")), h("ul.rows", {}, ...data.assets.slice(0, 3).map(thingRow))) : null)),
+      has("things") && data.assets.length ? card(say("Sachwerte"), more(say("Alle"), () => go("things")), h("ul.rows", {}, ...data.assets.slice(0, 3).map(thingRow))) : null)),
     () => { lineChart(chart, points, { second: "invested", span: ui.span, wide: true, draw, scrub: show }); if (draw && !counted) { counted = true; count(sum, now); } }];
 }
 /** Beim ersten Öffnen zählt der Betrag einmal hoch. */
@@ -217,10 +219,12 @@ function grow(r) {
 }
 
 // ---------- Ablauf ----------
+const has = id => !["daily", "things"].includes(id) || data.areas.includes(id);
 function render() {
   if (!data) return;
+  if (!has(ui.page)) ui.page = "home";
   const title = PAGES.find(p => p[0] === ui.page)[1], body = { home, daily: () => daily({ data, load, settings, render }), list, split, things }[ui.page](), after = typeof body.at(-1) === "function" ? body.pop() : null;
-  app.replaceChildren(h("div.rail", {}, h("div.name", {}, logo(), "Monet"), h("nav.tabs", { "aria-label": say("Bereiche") }, ...PAGES.map(([id, name, d]) => h("button", { "aria-current": id === ui.page ? "page" : null, onclick: () => go(id) }, icon(d), h("span", {}, name))))),
+  app.replaceChildren(h("div.rail", {}, h("div.name", {}, logo(), "Monet"), h("nav.tabs", { "aria-label": say("Bereiche") }, ...PAGES.filter(([id]) => has(id)).map(([id, name, d]) => h("button", { "aria-current": id === ui.page ? "page" : null, onclick: () => go(id) }, icon(d), h("span", {}, name))))),
     h("div.page", {}, h("header.top", {}, logo(), h("span.stand", {}, data.last_sync ? say("Stand {0}", clock(data.last_sync)) : ""), h("div.icons", {},
       h("button.icon", { "aria-label": say("Beträge ausblenden"), "aria-pressed": String(isHidden()), onclick: () => { setHidden(!isHidden()); render(); } }, icon(I.eye)),
       h("button.icon#refresh" + (busy ? ".spin" : ""), { "aria-label": say("Aktualisieren"), onclick: () => refresh() }, icon(I.refresh)),
@@ -229,25 +233,31 @@ function render() {
 }
 const history_ = () => api(`/history?span=${ui.span}&scope=${ui.scope}`);
 async function reload() { points = await history_(); ui.fresh = true; render(); }
-async function load() { [data, points, xray] = await Promise.all([api("/portfolio"), history_(), api("/xray"), loadDaily(), loadReview(), loadPlan()]); setLogos(data.logos); paint(); render(); }
+async function load() { [data, points, xray] = await Promise.all([api("/portfolio"), history_(), api("/xray"), loadDaily(), loadReview(), loadPlan(), loadExtras()]); setLogos(data.logos); paint(); render(); }
 async function refresh(quiet) {
   if (busy) return;
   busy = true; document.getElementById("refresh")?.classList.add("spin");
   try { await api("/refresh", {}); await load(); } catch (e) { if (!quiet) toast(e.message); } finally { busy = false; document.getElementById("refresh")?.classList.remove("spin"); }
 }
 // Neu laden, damit nichts von diesem Nutzer im Speicher bleibt.
-const logout = () => { store("welcome", ""); location.replace("/"); };
-const settings = () => openSettings({ data: () => data, load, refresh, logout }).catch(e => toast(e.message));
+const logout = () => { store("welcome", ""); useTheme(null); location.replace("/"); };
+let off = [];
+const settings = () => openSettings({ off, data: () => data, load, refresh, logout, plugins: () => openPlugins({ load, back: settings }).catch(e => toast(e.message)) }).catch(e => toast(e.message));
 async function start() {
   const s = await api("/state");
   if (adopt(s.lang)) return;
-  if (!s.setup) return showSetup(start);
-  if (!s.authed) return location.hash.length > 1 && location.pathname === "/" ? showSetup(start, true) : showLogin(start);
+  const page = location.pathname.slice(1);
+  if (page in DOCUMENTS) return showDocument(page);
+  if (!s.setup) return showSetup(start, s, "owner");
+  if (!s.authed) return page === "register" ? showSetup(start, s, "register") : location.hash.length > 1 && !page ? showSetup(start, s, "invited") : showLogin(start, s);
+  off = s.off;
+  if (page === "register") history.replaceState(null, "", "/");
+  if (s.confirm.length) return showConfirm(start, s.confirm, async () => { await api("/logout", {}); logout(); });
   // Der Server braucht die Sprache für die Texte von Claude.
   if (!s.lang || store("langsync")) { await api("/language", { lang }, "PUT"); store("langsync", ""); }
   if (location.pathname === "/connect") return consent();
   await connected();
-  if (!s.welcome) return welcome(start);
+  if (!s.welcome) return welcome(start, off);
   await load(); refresh(true);
   clearInterval(timer); timer = setInterval(() => document.visibilityState === "visible" && refresh(true), 300_000);
 }

@@ -9,7 +9,7 @@ import time
 
 import anthropic
 
-from . import assets, config, db, quotes, texts
+from . import assets, config, db, quotes, service, texts
 
 log = logging.getLogger("valuation")
 MODEL = "claude-opus-5-6"
@@ -46,7 +46,7 @@ class Unavailable(Exception):
 
 
 def ready() -> bool:
-    return db.get("ai_key") is not None
+    return db.get("ai_key") is not None and service.allowed("ai")
 
 
 def save_key(key: str) -> None:

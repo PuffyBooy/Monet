@@ -1,4 +1,4 @@
-"""Datei-Import: DADAT-Depotbestand (CSV), Trade-Republic-Transaktionen (CSV) und Startbestand (JSON)."""
+"""Datei-Import: DADAT-Depotbestand, Trade-Republic-Transaktionen, Kontoauszüge und eigene Listen (CSV), Startbestand (JSON)."""
 import csv
 import io
 import json
@@ -7,10 +7,14 @@ from collections import defaultdict
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from . import db, goals, spending
+from . import db, goals, spending, statement
 
 ISIN = re.compile(r"\b[A-Z]{2}[A-Z0-9]{9}\d\b")
 KIND = {"STOCK": "stock", "FUND": "etf", "CRYPTO": "crypto", "BOND": "bond", "DERIVATIVE": "derivative"}
+
+
+# Mehr verschiedene Titel hat niemand, und für jeden fragt die App regelmäßig Kurse ab.
+MAX_INSTRUMENTS = 500
 
 
 class ImportFailed(ValueError):
@@ -34,6 +38,8 @@ def _f(value) -> float:
 
 
 def decode(raw: bytes) -> str:
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return raw.decode("utf-16", "replace")
     try:
         return raw.decode("utf-8-sig")
     except UnicodeDecodeError:
@@ -43,6 +49,8 @@ def decode(raw: bytes) -> str:
 def save_instrument(isin: str, name: str | None, kind: str) -> None:
     """Ein schon vergebener Name bleibt, damit ein Import ihn nicht mit Depotkürzeln überschreibt."""
     db.q("INSERT INTO instruments(isin,name,kind) VALUES(?,?,?) ON CONFLICT(isin) DO NOTHING", isin, name or isin, kind)
+    if db.one("SELECT COUNT(*) n FROM instruments")["n"] > MAX_INSTRUMENTS:
+        raise ImportFailed(f"Mehr als {MAX_INSTRUMENTS} verschiedene Wertpapiere gehen nicht.")
 
 
 def replace_positions(account: str, positions: list[dict]) -> None:
@@ -57,7 +65,8 @@ def _account(aid: str, name: str) -> None:
     db.q("INSERT INTO accounts(id,name) VALUES(?,?) ON CONFLICT(id) DO NOTHING", aid, name)
 
 
-def run(raw: bytes) -> str:
+def run(raw: bytes, name: str = "", balance: float | None = None) -> str:
+    """name und balance gelten nur für den Kontoauszug eines Girokontos."""
     text = decode(raw)
     if text.lstrip().startswith("{"):
         return _seed(text)
@@ -65,11 +74,22 @@ def run(raw: bytes) -> str:
         return _dadat(text)
     if '"transaction_id"' in text[:600] or "transaction_id" in text[:600]:
         return _tr_csv(text)
+    if template := _template(text):
+        return _from_template(text, template)
     head = {COLUMNS.get(c.strip().lower(), c.strip().lower()) for c in re.split("[;,]", text.split("\n", 1)[0])}
     if {"isin", "datum", "kurs"} <= head:
         return _list(text)
-    raise ImportFailed("Diese Datei kenne ich nicht. Es gehen der DADAT-Depotbestand, der Trade-Republic-Export, "
-                       "die Startdatei und eine Liste mit Datum, ISIN, Name, Stück, Kurs und Konto.")
+    if statement.matches(text):
+        try:
+            return statement.run(text, name, balance)
+        except statement.Unreadable as e:
+            raise ImportFailed(str(e)) from None
+    raise _unknown()
+
+
+def _unknown() -> ImportFailed:
+    return ImportFailed("Diese Datei kenne ich nicht. Vielleicht gibt es dafür ein Plugin. Ohne Plugin gehen der DADAT-Depotbestand, der Trade-Republic-Export, "
+                        "Kontoauszüge von George und Bank Austria, die Startdatei und eine Liste mit Datum, ISIN, Name, Stück, Kurs und Konto.")
 
 
 def _list(text: str) -> str:
@@ -82,6 +102,9 @@ def _list(text: str) -> str:
         row = {COLUMNS.get(k, k): v for k, v in row.items()}
         if not any(row.values()):
             continue
+        # Der Export eines Depots sieht ähnlich aus, hat aber andere Zahlen und Verkäufe ohne Minus.
+        if row.get("art", "").lower() in ("buy", "sell", "kauf", "verkauf", "savings plan", "sparplan"):
+            raise _unknown()
         try:
             isin, day = row["isin"].upper(), row["datum"]
             day = (datetime.strptime(day, "%d.%m.%Y") if "." in day else datetime.strptime(day, "%Y-%m-%d")).date().isoformat()
@@ -105,6 +128,57 @@ def _list(text: str) -> str:
             replace_positions(aid, holdings(trades))
             db.q("UPDATE accounts SET as_of=? WHERE id=?", int(datetime.now().timestamp()), aid)
     return f"{sum(map(len, accounts.values()))} Käufe und Verkäufe übernommen. Depots: {len(accounts)}."
+
+
+FUND = re.compile(r"\b(ETF|UCITS|ISHARES|XTRACKERS|AMUNDI|VANGUARD|MSCI|SPDR|INVESCO)\b", re.IGNORECASE)
+DATES = {"YYYY-MM-DD": "%Y-%m-%d", "DD.MM.YYYY": "%d.%m.%Y", "DD/MM/YYYY": "%d/%m/%Y", "MM/DD/YYYY": "%m/%d/%Y"}
+
+
+def _cells(line: str, template: dict) -> list[str]:
+    return [c.strip() for c in next(csv.reader([line], delimiter=template["delimiter"]), [])]
+
+
+def _template(text: str) -> dict | None:
+    """Vorlage aus einem Plugin, deren Spalten alle in der Kopfzeile stehen."""
+    head = text.split("\n", 1)[0].strip()
+    return next((t for p in db.get("plugins", []) for t in p["imports"] if set(t["header"]) <= set(_cells(head, t))), None)
+
+
+def _from_template(text: str, t: dict) -> str:
+    c, number, trades, meta, skipped = t["columns"], _de if t["decimal"] == "," else _en, [], {}, 0
+    for n, raw in enumerate(csv.DictReader(io.StringIO(text), delimiter=t["delimiter"]), 2):
+        row = {(k or "").strip(): v.strip() for k, v in raw.items() if isinstance(v, str)}
+        if not any(row.values()):
+            continue
+        kind = row.get(c["type"]) if "type" in c else None
+        if any(row.get(k) not in values for k, values in t["only"].items()) or ("type" in c and kind not in t["buy"] + t["sell"]):
+            skipped += 1
+            continue
+        try:
+            isin, qty, price = row[c["isin"]].upper(), number(row[c["shares"]]), number(row[c["price"]])
+            day = datetime.strptime(row[c["day"]][:10], DATES[t["date"]]).date().isoformat()
+            if not ISIN.fullmatch(isin) or not qty or price <= 0:
+                raise ValueError
+        except (KeyError, ValueError):
+            raise ImportFailed(f"Zeile {n} passt nicht zur Vorlage des Plugins.") from None
+        if "type" in c:
+            qty = -abs(qty) if kind in t["sell"] else abs(qty)
+        trades.append((day, isin, qty, price))
+        meta[isin] = row.get(c.get("name"), "") or isin
+    if not trades:
+        raise ImportFailed("In der Datei stehen keine Käufe oder Verkäufe.")
+    # Neueste zuerst ist bei Exporten üblich, gerechnet wird der Reihe nach.
+    if trades[0][0] > trades[-1][0]:
+        trades.reverse()
+    aid = "plugin-" + re.sub(r"\W+", "-", t["account"].lower()).strip("-")
+    with db.tx():
+        for isin, name in meta.items():
+            save_instrument(isin, name[:80], "etf" if t["kind"] == "stock" and FUND.search(name) else t["kind"])
+        _account(aid, t["account"])
+        _history(aid, trades, {})
+        replace_positions(aid, holdings(trades))
+        db.q("UPDATE accounts SET as_of=? WHERE id=?", int(datetime.now().timestamp()), aid)
+    return f"{t['account']}: {len(trades)} Käufe und Verkäufe übernommen, {skipped} andere Zeilen ausgelassen."
 
 
 def _dadat(text: str) -> str:
@@ -188,6 +262,9 @@ def _history(account: str, trades: list[tuple], cash_days: dict[str, float]) -> 
 def _seed(text: str) -> str:
     try:
         data = json.loads(text)
+        if "monet_export" in data:
+            from .transfer import restore
+            return restore(data)
         with db.tx():
             for i in data["instruments"]:
                 save_instrument(i["isin"], i["name"], i["kind"])

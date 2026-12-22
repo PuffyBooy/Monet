@@ -1,0 +1,137 @@
+{
+  "format": 1,
+  "id": "shops-austria",
+  "version": "1.0",
+  "author": "Monet",
+  "name": {
+    "de": "Händler in Österreich",
+    "en": "Shops in Austria"
+  },
+  "about": {
+    "de": "Rund 80 weitere Geschäfte, Lieferdienste und Anbieter aus Österreich mit ihrer Kategorie.",
+    "en": "About 80 further shops, delivery services and providers in Austria with their category."
+  },
+  "rules": [
+    {
+      "category": "food",
+      "names": [
+        "Gurkerl",
+        "Nah&Frisch",
+        "ADEG",
+        "Metro Cash",
+        "Transgourmet",
+        "Etsan",
+        "Ströck",
+        "Anker Brot",
+        "Der Mann",
+        "Felber",
+        "Too Good To Go",
+        "Alfies"
+      ]
+    },
+    {
+      "category": "eat",
+      "names": [
+        "Mjam",
+        "Vapiano",
+        "Nordsee",
+        "Burgerista",
+        "Swing Kitchen",
+        "Le Burger",
+        "Ikea Restaurant",
+        "Aida Cafe",
+        "Coffeeshop Company",
+        "Figlmüller"
+      ]
+    },
+    {
+      "category": "move",
+      "names": [
+        "Klimaticket",
+        "Wiener Lokalbahnen",
+        "Graz Linien",
+        "Linz AG Linien",
+        "IVB",
+        "Salzburg Verkehr",
+        "Turmöl",
+        "Avanti",
+        "Smatrics",
+        "Tanke Wien Energie",
+        "Easypark",
+        "Handyparken",
+        "Nextbike",
+        "Share Now"
+      ]
+    },
+    {
+      "category": "shop",
+      "names": [
+        "XXXLutz",
+        "Mömax",
+        "Möbelix",
+        "Kika",
+        "Leiner",
+        "Hornbach",
+        "Lagerhaus",
+        "Hartlauer",
+        "Libro",
+        "Pagro",
+        "Peek Cloppenburg",
+        "Kastner",
+        "Deichmann",
+        "Humanic",
+        "Intersport",
+        "Universal Versand"
+      ]
+    },
+    {
+      "category": "home",
+      "names": [
+        "EVN",
+        "Salzburg AG",
+        "Linz AG Strom",
+        "Energie AG",
+        "KELAG",
+        "TIWAG",
+        "Energie Steiermark",
+        "ORF Beitrags"
+      ]
+    },
+    {
+      "category": "health",
+      "names": [
+        "Marionnaud",
+        "Fielmann",
+        "Pearle",
+        "Klipp Frisör",
+        "Öst Gesundheitskasse",
+        "ÖGK"
+      ]
+    },
+    {
+      "category": "insure",
+      "names": [
+        "Wiener Städtische",
+        "Helvetia",
+        "Zürich Versicherung",
+        "Grazer Wechselseitige",
+        "Oberösterreichische Versicherung",
+        "Muki"
+      ]
+    },
+    {
+      "category": "fun",
+      "names": [
+        "Megaplex",
+        "Hollywood Megaplex",
+        "Wien Ticket",
+        "Therme Wien",
+        "Therme Laa",
+        "Tiergarten",
+        "Bergfex",
+        "Clever Fit",
+        "McFit"
+      ]
+    }
+  ]
+}

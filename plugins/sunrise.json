@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "id": "sunrise",
+  "version": "1.0",
+  "author": "Monet",
+  "name": {
+    "de": "Sonnenaufgang",
+    "en": "Sunrise"
+  },
+  "about": {
+    "de": "Warmes Orange über dunklem Blau, nach „Impression, Sonnenaufgang“.",
+    "en": "Warm orange over deep blue, after \"Impression, Sunrise\"."
+  },
+  "theme": {
+    "dark": {
+      "accent": "#ff9d5c",
+      "background": "#0a0c11"
+    },
+    "light": {
+      "accent": "#a34100",
+      "background": "#f6f4f1"
+    },
+    "water": [
+      208,
+      216,
+      222,
+      200,
+      24,
+      16
+    ]
+  }
+}

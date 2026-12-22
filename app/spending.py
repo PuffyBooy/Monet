@@ -7,12 +7,12 @@ import statistics
 import time
 import unicodedata
 from bisect import bisect_right
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import date, timedelta
 
 import anthropic
 
-from . import config, db, quotes, valuation
+from . import areas, config, db, quotes, valuation
 
 log = logging.getLogger("spending")
 CATEGORIES = {
@@ -68,16 +68,29 @@ def title(name: str) -> str:
     return text[:60]
 
 
+def mentions(text: str, word: str, whole: bool = False) -> bool:
+    """Kurze Namen müssen für sich allein stehen, sonst steckt SPAR in jeder Sparkasse. Mit whole gilt das für alle."""
+    return bool(re.search(rf"(?<![A-Z]){re.escape(word)}(?![A-Z])" if whole or len(word) < 5 else re.escape(word), text))
+
+
+def _from_plugins() -> list[tuple[str, str]]:
+    """Kategorie und Händlername aus allen Plugins des Nutzers."""
+    return [(r["category"], plain(n)) for p in db.get("plugins", []) for r in p["rules"] for n in r["names"]]
+
+
 def guess(name: str, note: str, mcc: str, amount: float) -> tuple[str, str]:
-    """Reihenfolge: eigene Regel, Händlercode der Karte, Stichwort, gleicher Händler von früher."""
+    """Reihenfolge: eigene Regel, Plugin, Stichwort, Händlercode der Karte, gleicher Händler von früher."""
     k = key(name)
     if rule := db.one("SELECT category, source FROM rules WHERE key=?", k):
         return rule["category"], rule["source"]
     words = f" {plain(name)} {plain(note)} "
     if amount > 0 and not mcc:
         return "income", "auto"
+    for category, name in _from_plugins():
+        if amount < 0 and mentions(words, name, whole=True):
+            return category, "auto"
     for category, names in WORDS:
-        if any(re.search(rf"(?<![A-Z]){re.escape(w)}(?![A-Z])" if len(w) < 5 else re.escape(w), words) for w in (n.replace("_", " ") for n in names.split())):
+        if any(mentions(words, n.replace("_", " ")) for n in names.split()):
             return category, "auto"
     if mcc.isdigit():
         for low, high, category in MCC:
@@ -86,6 +99,13 @@ def guess(name: str, note: str, mcc: str, amount: float) -> tuple[str, str]:
     if old := db.one("SELECT category FROM tx WHERE key=? AND source<>'none' ORDER BY day DESC LIMIT 1", k):
         return old["category"], "auto"
     return "other", "none"
+
+
+def fingerprint(seen: Counter, day: str, amount: float, name: str, note: str) -> str:
+    """Ohne Nummer der Bank zählt der Inhalt. Gleiche Umsätze am selben Tag werden durchnummeriert."""
+    body = f"{day}|{amount:.2f}|{name}|{note}"
+    seen[body] += 1
+    return hashlib.sha256(f"{body}|{seen[body]}".encode()).hexdigest()[:24]
 
 
 def add(account: str, rows: list[dict]) -> int:
@@ -328,7 +348,7 @@ def _person(name: str) -> bool:
 
 def sort_unknown() -> int:
     """Lässt Claude unbekannte Händler zuordnen. Übermittelt werden nur Händlernamen, keine Beträge, Tage oder Konten."""
-    if not valuation.ready():
+    if not valuation.ready() or "daily" not in areas.on():
         return 0
     asked = set(db.get("ai_asked", []))
     rows = [r for r in db.q("SELECT key, MAX(name) name, MAX(mcc) mcc FROM tx WHERE source='none' AND amount<0 AND account<>'cash' GROUP BY key")

@@ -3,6 +3,7 @@
 .git
 data
 docs
+site
 tests
 tools
 deploy/.env

@@ -3,6 +3,7 @@
 Das ist die Reserve, solange Trade Republic nicht verbunden ist oder einen Titel nicht kennt,
 und die Quelle für den Verlauf.
 """
+import functools
 import logging
 import time
 from datetime import datetime, timezone
@@ -23,12 +24,33 @@ SYMBOLS = {
 }
 
 
+def shared(seconds: int):
+    """Mehrere Nutzer mit demselben Titel fragen nur einmal nach."""
+    def wrap(fn):
+        kept: dict[tuple, tuple[float, object]] = {}
+
+        def ask(*args):
+            now = time.time()
+            if args in kept and kept[args][0] > now:
+                return kept[args][1]
+            value = fn(*args)
+            if value is not None:
+                for old in [k for k, v in list(kept.items()) if v[0] <= now]:
+                    kept.pop(old, None)
+                kept[args] = (now + seconds, value)
+            return value
+        ask.forget = kept.clear
+        return functools.wraps(fn)(ask)
+    return wrap
+
+
 def _get(path: str, **params) -> dict:
     r = requests.get(BASE + path, params=params, impersonate="chrome", timeout=15)
     r.raise_for_status()
     return r.json()
 
 
+@shared(86400)
 def find_symbol(isin: str) -> str | None:
     if isin in SYMBOLS:
         return SYMBOLS[isin]
@@ -37,6 +59,7 @@ def find_symbol(isin: str) -> str | None:
     return next((h for h in hits if h.endswith(".DE")), hits[0] if hits else None)
 
 
+@shared(120)
 def chart(symbol: str, span: str) -> dict:
     """Aktueller Kurs und Tagesschlüsse in der Handelswährung."""
     res = _get(f"/v8/finance/chart/{quote(symbol, safe='=')}", range=span, interval="1d")["chart"]["result"][0]
@@ -60,6 +83,7 @@ def chart(symbol: str, span: str) -> dict:
     }
 
 
+@shared(43200)
 def dividends(symbol: str) -> dict[str, float]:
     """Ausschüttungen der letzten zwei Jahre: Ex-Tag -> Euro je Stück, umgerechnet zum heutigen Kurs."""
     res = _get(f"/v8/finance/chart/{quote(symbol, safe='=')}", range="2y", interval="1d", events="div")["chart"]["result"][0]

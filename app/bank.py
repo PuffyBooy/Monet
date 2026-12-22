@@ -9,7 +9,7 @@ from datetime import date, datetime, timedelta, timezone
 import jwt
 from curl_cffi import requests
 
-from . import config, db, quotes, spending, texts
+from . import config, db, quotes, service, spending, texts
 
 log = logging.getLogger("bank")
 API = "https://api.enablebanking.com"
@@ -127,6 +127,8 @@ def remove(aid: str) -> None:
 
 def refresh(visitor: dict | None = None, force: bool = False) -> None:
     """visitor: IP und Browser des Nutzers, wenn er die App gerade offen hat."""
+    if not service.allowed("bank"):
+        return
     now = time.time()
     for aid, link in db.get("bank_links", {}).items():
         if not force and now - link["fetched"] < (OPEN_SECONDS if visitor else BACKGROUND_SECONDS):
@@ -146,6 +148,12 @@ def refresh(visitor: dict | None = None, force: bool = False) -> None:
         if aid in links:
             links[aid]["fetched"] = int(now)
             db.put("bank_links", links)
+
+
+def leave() -> None:
+    """Beendet alle Freigaben, bevor ein Konto gelöscht wird."""
+    for aid in db.get("bank_links", {}):
+        remove(aid)
 
 
 def _get(path: str, visitor: dict | None, **kw) -> dict:
@@ -198,9 +206,6 @@ def parse(rows: list[dict]) -> list[dict]:
         if ref:
             ref = hashlib.sha256(ref.encode()).hexdigest()[:24]
         else:
-            # Ohne Nummer der Bank zählt der Inhalt. Gleiche Umsätze am selben Tag werden durchnummeriert.
-            body = f"{day}|{amount:.2f}|{name}|{note}"
-            seen[body] += 1
-            ref = hashlib.sha256(f"{body}|{seen[body]}".encode()).hexdigest()[:24]
+            ref = spending.fingerprint(seen, day, amount, name, note)
         out.append({"id": ref, "day": day, "amount": amount, "name": name, "note": note, "mcc": t.get("merchant_category_code") or ""})
     return out

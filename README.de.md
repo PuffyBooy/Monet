@@ -35,6 +35,7 @@ Depot, Girokonten, Ausgaben, Sparziele und Sachwerte in einer Web-App, die sich 
 - **Sachwerte**: Motorrad, Uhr oder Technik mit geschätztem Wert und Wertverlust.
 - **Mehrere Nutzer**: Lade deine Familie ein, jeder mit eigenem Login und getrennten, verschlüsselten Daten.
 - **Connector für Claude**: Frag Claude oder eine andere KI-App nach deinen Finanzen, oder lass dir etwas eintragen.
+- **Plugins**: Farben, Importe für weitere Depots, Händler mit Kategorie und zusätzliche Zahlen, mit einem Klick hinzugefügt.
 - **Monatsrückblick**: eine kurze Zusammenfassung deines Monats, auf Wunsch per KI geschrieben.
 
 Die App läuft im Browser und lässt sich am iPhone und auf Android wie eine App auf den Startbildschirm legen. Die Oberfläche gibt es auf Deutsch und Englisch. Sie richtet sich nach dem Browser und lässt sich in den Einstellungen umstellen. Hell und Dunkel folgen deinem Gerät.
@@ -45,15 +46,18 @@ Die App läuft im Browser und lässt sich am iPhone und auf Android wie eine App
 |---|---|---|
 | Trade Republic | Anmeldung in der App, über das inoffizielle Projekt [pytr](https://github.com/pytr-org/pytr) | alle 15 Minuten und beim Öffnen |
 | Girokonten bei vielen europäischen Banken | [Enable Banking](https://enablebanking.com), eigene Anmeldung dort nötig | alle 6 Stunden und beim Öffnen |
+| George (Erste Bank, Sparkasse), Bank Austria | CSV-Export deiner Umsätze | nach neuem Import |
+| Andere Banken | ebenso, wenn die Spalten ähnlich heißen | nach neuem Import |
 | DADAT | Export des Depotbestands | Kurse automatisch, Bestand nach neuem Export |
 | Jedes andere Depot | [Liste deiner Käufe](#eigene-liste) als CSV | Kurse automatisch, Käufe nach neuem Import |
+| Scalable Capital | CSV-Export der Transaktionen, mit einem [Plugin](#plugins) | Kurse automatisch, Käufe nach neuem Import |
 | Sachwerte und Bargeld | in der App eintragen | Schätzung auf Wunsch per KI |
 
 ## Installieren
 
-Du brauchst einen Linux-Server mit [Docker](https://docs.docker.com/engine/install/) und eine Domain. Passkeys funktionieren nicht mit einer reinen IP-Adresse.
+Du brauchst einen Linux-Server und eine Domain. Passkeys funktionieren nicht mit einer reinen IP-Adresse. Ein einziges Skript richtet alles ein, auch Docker, falls es fehlt.
 
-1. Zeige mit der Domain (A-Eintrag) auf deinen Server und gib die Ports 80 und 443 frei.
+1. Zeige mit der Domain (A-Eintrag) auf deinen Server und gib die Ports 80 und 443 frei. App und öffentliche [Website](site) brauchen je eine eigene Adresse, zum Beispiel `app.example.com` und `example.com`. Die Website ist freiwillig.
 2. Hol den Code und starte die Installation:
 
    ```bash
@@ -62,20 +66,21 @@ Du brauchst einen Linux-Server mit [Docker](https://docs.docker.com/engine/insta
    ./deploy/install.sh
    ```
 
-   Das Skript fragt nach Domain und Land und kümmert sich um HTTPS.
+   Das Skript fragt nach den Adressen und dem Land, kümmert sich um HTTPS und prüft am Schluss, ob alles erreichbar ist.
 3. Öffne die angezeigte Adresse, scanne den QR-Code mit einer Authenticator-App und lege deinen Passkey an.
-4. Verbinde in den Einstellungen deine Konten oder lies eine Datei ein.
-5. Für die KI-Funktionen: Lege in der [Claude Console](https://platform.claude.com) einen API-Schlüssel an, setze dort ein Ausgabenlimit und trage den Schlüssel in den Einstellungen ein. Das verwendete Modell setzt voraus, dass Anfragen dort 30 Tage gespeichert werden. Ohne Schlüssel läuft alles andere normal.
+4. Wähle ein Datenpasswort, oder lass den Server von selbst aktualisieren. Den Unterschied erklärt [Sicherheit](#sicherheit).
+5. Verbinde in den Einstellungen deine Konten oder lies eine Datei ein.
+6. Für die KI-Funktionen: Lege in der [Claude Console](https://platform.claude.com) einen API-Schlüssel an, setze dort ein Ausgabenlimit und trage den Schlüssel in den Einstellungen ein. Das verwendete Modell setzt voraus, dass Anfragen dort 30 Tage gespeichert werden. Ohne Schlüssel läuft alles andere normal.
 
 ### Zu Hause ohne offene Ports
 
 Mit eigener öffentlicher IPv4-Adresse leitest du am Router die Ports 80 und 443 auf den Server weiter. Wechselt die Adresse, muss ein DynDNS-Dienst den A-Eintrag nachführen.
 
-Ohne eigene Adresse nimm einen Cloudflare-Tunnel: Domain zu Cloudflare umziehen, unter Zero Trust einen Tunnel anlegen, als Ziel `http://app:8000` eintragen und das Token bei der Installation angeben. Dabei läuft der Verkehr entschlüsselt über Cloudflare.
+Ohne eigene Adresse nimm einen Cloudflare-Tunnel: Domain zu Cloudflare umziehen, unter Zero Trust einen Tunnel anlegen, als Ziel der App `http://app:8000` und der Website `http://website:8080` eintragen und das Token bei der Installation angeben. Dabei läuft der Verkehr entschlüsselt über Cloudflare.
 
 ### Hinter einem anderen Webserver
 
-Läuft am Server schon ein Webserver, leite die Domain mit HTTPS auf `127.0.0.1:8017` weiter.
+Läuft auf Port 80 oder 443 schon ein anderer Webserver, lässt ihn das Skript in Ruhe und zeigt dir den passenden Eintrag dafür. Die App hört dann auf `127.0.0.1:8017` und die Website auf `127.0.0.1:8018`, oder auf den nächsten freien Ports. Die App nutzt höchstens 1 GB Arbeitsspeicher. Ändern kannst du das mit einer Zeile wie `MEMORY=2g` in `deploy/.env`.
 
 ### Erst einmal ausprobieren
 
@@ -97,6 +102,12 @@ Datum;ISIN;Name;Art;Stück;Kurs;Konto
 
 `Art` ist Aktie, ETF, Krypto oder Anleihe. `Name`, `Art` und `Konto` dürfen fehlen. Die englischen Spaltennamen `Date`, `Type`, `Shares`, `Price` und `Account` gehen auch, dann mit Zahlen wie `1,234.50`. Ein neuer Import ersetzt die Käufe der Konten, die in der Datei stehen.
 
+## Kontoauszug als Datei
+
+Lade in deinem Online-Banking die Umsätze als CSV herunter und unter **Einstellungen → Girokonto per Datei** hoch. Beim ersten Mal gibst du auch den Kontostand an, denn er steht nicht in der Datei. Danach reicht ab und zu ein neuer Export. Umsätze, die schon da sind, zählen nicht doppelt, und der Kontostand läuft mit.
+
+Die Formate von George und Bank Austria folgen öffentlichen Beispielen, nicht einer offiziellen Beschreibung. Vergleiche das Ergebnis bitte mit deiner Bank.
+
 ## Sicherheit
 
 - Anmeldung mit Passkey und zusätzlich einem Einmalcode. Es gibt kein Passwort.
@@ -104,9 +115,9 @@ Datum;ISIN;Name;Art;Stück;Kurs;Konto
 - Die PIN von Trade Republic wird nie gespeichert. Zugänge sind in der Datenbank noch einmal extra verschlüsselt, der Schlüssel liegt getrennt davon.
 - Der Browser lädt nichts von fremden Adressen, und es gibt keine Statistik oder Werbung.
 - Die ganze Datenbank ist verschlüsselt, mit einem eigenen Schlüssel für jeden Nutzer. Eine gestohlene Festplatte oder Sicherung ist ohne `app.key` wertlos.
-- Jeder Nutzer wählt in den Einstellungen, wer diesen Schlüssel hat:
-  - **Automatisch** (Voreinstellung): Der Server kann die Daten entschlüsseln und aktualisiert alle 15 Minuten, auch wenn niemand angemeldet ist. Wer vollen Zugriff auf den Server hat, kommt an die Daten.
-  - **Nur mit Login**: Der Schlüssel öffnet sich mit deinem eigenen Datenpasswort und bleibt nur im Speicher, solange du die App benutzt und bis zu 15 Minuten danach. Aktualisiert wird, während die App offen ist. Gehen Datenpasswort und Rettungsschlüssel verloren, sind die Daten weg.
+- Jeder Nutzer entscheidet, wer diesen Schlüssel hat:
+  - **Automatisch**, erst nach Bestätigung einer Warnung: Der Server kann die Daten entschlüsseln und aktualisiert alle 15 Minuten, auch wenn niemand angemeldet ist. Wer vollen Zugriff auf den Server hat, kommt an die Daten.
+  - **Nur mit Login** (Voreinstellung): Der Schlüssel öffnet sich mit deinem eigenen Datenpasswort und bleibt nur im Speicher, solange du die App benutzt und bis zu 15 Minuten danach. Aktualisiert wird, während die App offen ist. Gehen Datenpasswort und Rettungsschlüssel verloren, sind die Daten weg.
 
 Was den Server verlässt:
 
@@ -114,17 +125,35 @@ Was den Server verlässt:
 |---|---|
 | Trade Republic, Enable Banking | die Anmeldung an deinen eigenen Konten |
 | Yahoo Finance, iShares, Markenfarben von Trade Republic | Abfragen zu Wertpapieren, ohne Stückzahlen |
+| GitHub | nur wenn du die Plugin-Seite öffnest oder ein Plugin per Link lädst, ohne Daten von dir |
 | Claude, nur mit eigenem Schlüssel | Kategorien: nur Händlernamen. Sachwerte: nur Angaben zum Gegenstand. Monatsrückblick: Summen je Kategorie, größte Händler, Depotzahlen und Sparziele, ohne Personennamen, Kontonummern und Verwendungszwecke. Abschaltbar. |
 
 Eine App, die du über den Connector verbindest, bekommt, was sie abfragt, und gibt es an ihren eigenen Anbieter weiter. Mehr dazu unter [Claude und andere KI-Apps](#claude-und-andere-ki-apps).
+
+Unter **Einstellungen → Deine Daten** kann jeder alle seine Daten als Datei herunterladen und sein Konto löschen.
 
 Eine Lücke gefunden? Melde sie bitte über [Security Advisories](https://github.com/PuffyBooy/Monet/security/advisories/new) und nicht als öffentliches Issue.
 
 ## Mehrere Nutzer
 
-Eine Installation reicht für bis zu zehn Personen, zum Beispiel für eine Familie. Wer sie einrichtet, ist der Besitzer und lädt andere unter **Einstellungen → Nutzer** ein. Die Einladung ist ein Link, der sieben Tage und nur einmal gilt.
+Eine Installation reicht für eine Familie oder einen Freundeskreis. Wer sie einrichtet, ist der Besitzer und lädt andere unter **Einstellungen → Nutzer** ein. Die Einladung ist ein Link, der sieben Tage und nur einmal gilt.
 
 Jeder hat einen eigenen Login, eine eigene verschlüsselte Datenbank und eigene Zugänge zu Trade Republic, Enable Banking und KI. Nichts davon wird geteilt, und der Besitzer sieht die Daten der anderen in der App nicht. Er kann Nutzer löschen und einen neuen Login-Link schicken, wenn jemand sein Gerät verliert.
+
+Die Bankverbindung und die Anmeldung bei Trade Republic gehen zuerst nur für den Besitzer. Alle anderen lesen Dateien ein. Unter **Freigaben** neben dem Namen schaltet der Besitzer beides für einzelne Personen ein. Der Grund: Ruft dein Server Bankdaten für andere ab, brauchst du dafür vielleicht eine Erlaubnis als Kontoinformationsdienst. Die Zustimmung der Nutzer ersetzt sie nicht. Kläre das bitte vorher.
+
+### Andere sich registrieren lassen
+
+Ohne Einladung kommt niemand herein. Unter **Einstellungen → Registrierung** kann der Besitzer die App öffnen, zum Beispiel für eine geschlossene Alpha:
+
+1. Datenschutz, Nutzungsbedingungen und Impressum hinterlegen. Für alle drei gibt es Entwürfe auf Deutsch und Englisch. Sie sind nicht rechtlich geprüft und haben Stellen, die du ausfüllen musst.
+2. **Mit Code** wählen und den Link an die Testpersonen schicken. **Für alle** öffnet die App für jeden im Internet.
+
+Neue Nutzer beginnen nur mit dem Depot und schalten Alltag und Sachwerte unter **Einstellungen → Bereiche** dazu. Beim Besitzer ist alles an.
+
+Bei der Registrierung stimmt man den Texten zu. Die App speichert, welcher Fassung jemand wann zugestimmt hat, und fragt nach einer Änderung noch einmal. Wer sich selbst registriert, bekommt 50 MB Platz, die Zahl der Plätze ist begrenzt, und leere, unbenutzte Konten verschwinden nach einer Woche. Auch die KI und den Connector kann der Besitzer für andere abschalten.
+
+Speichern andere ihre Finanzdaten bei dir, bist du nach der DSGVO dafür verantwortlich.
 
 ## Claude und andere KI-Apps
 
@@ -142,11 +171,24 @@ Jeder Nutzer verbindet seine eigenen Apps, und eine App erreicht nur die Daten d
 
 Für Claude im Web und am Handy muss Monet aus dem Internet erreichbar sein.
 
+## Plugins
+
+Unter **Einstellungen → Plugins** fügst du mit einem Klick etwas hinzu: Farben, Importe für weitere Depots, Händler mit ihrer Kategorie und Kacheln für die Übersicht. Jeder Nutzer wählt seine eigenen.
+
+Plugins sind reine Datendateien ohne Code. Die Liste kommt aus dem [Ordner plugins](plugins) in diesem Repository, und jedes wird vor der Aufnahme geprüft. Eigene lädst du als Datei oder über einen Link zu GitHub. Wie du eines baust und teilst, steht in der [Anleitung](plugins/README.md).
+
+Es gibt auch Plugins mit Code. Sie können alles, was die App kann. Darum installiert sie nur, wer den Server betreibt, als Ordner in [extensions](extensions). Jeder Nutzer schaltet sie für sich ein. Mehr dazu in der [Anleitung für Code-Plugins](extensions/README.md).
+
+Der Import für Scalable Capital folgt einem Beispiel aus einem Nutzerforum und keiner offiziellen Beschreibung. Vergleiche das Ergebnis bitte mit deinem Depot.
+
+Für eine Liste aus einem anderen öffentlichen Repository setzt du `PLUGINS_REPO=name/repository` in `deploy/.env`.
+
 ## Betrieb
 
 | Aufgabe | Befehl |
 |---|---|
-| Aktualisieren | `git pull && ./deploy/install.sh` |
+| Aktualisieren | `./deploy/install.sh` |
+| Domains, Land oder Tunnel ändern | `./deploy/install.sh --change` |
 | Protokoll ansehen | `docker compose logs -f app` im Ordner `deploy` |
 | Anmeldung des Besitzers zurücksetzen | `docker compose exec app python -m app.cli reset-login` im Ordner `deploy` |
 | Sicherung kopieren | `docker compose cp app:/data/backup ./backup` im Ordner `deploy` |

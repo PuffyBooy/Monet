@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "id": "water-lilies",
+  "version": "1.0",
+  "author": "Monet",
+  "name": {
+    "de": "Seerosen",
+    "en": "Water Lilies"
+  },
+  "about": {
+    "de": "Rosa und Violett, wie die Blüten auf Monets Teich.",
+    "en": "Pink and violet, like the blossoms on Monet's pond."
+  },
+  "theme": {
+    "dark": {
+      "accent": "#f29bc4",
+      "background": "#0d0a0e"
+    },
+    "light": {
+      "accent": "#9c2c68",
+      "background": "#faf3f7"
+    },
+    "water": [
+      318,
+      332,
+      286,
+      262,
+      210,
+      150
+    ]
+  }
+}

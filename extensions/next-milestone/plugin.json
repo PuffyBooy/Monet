@@ -1,0 +1,5 @@
+{
+  "name": {"de": "Nächster Meilenstein", "en": "Next milestone"},
+  "about": {"de": "Zeigt, wie viel bis zur nächsten runden Summe fehlt.", "en": "Shows how much is missing to the next round amount."},
+  "version": "1.0"
+}

@@ -1,16 +1,24 @@
 name: monet
+# Protokolle bleiben klein, damit sie den Server nicht füllen.
+x-logging: &logs
+  driver: json-file
+  options: {max-size: 10m, max-file: "5"}
 services:
   app:
     build: {context: .., dockerfile: deploy/Dockerfile}
     restart: unless-stopped
+    logging: *logs
+    mem_limit: ${MEMORY:-1g}
     environment:
       DOMAIN: ${DOMAIN}
       SETUP_CODE: ${SETUP_CODE}
       COUNTRY: ${COUNTRY:-AT}
+      PLUGINS_REPO: ${PLUGINS_REPO:-PuffyBooy/Monet}
+      EXTENSIONS_DIR: /extensions
       KEY_FILE: /run/secrets/app_key
     secrets: [app_key]
-    volumes: ["data:/data"]
-    ports: ["127.0.0.1:8017:8000"]
+    volumes: ["data:/data", "../extensions:/extensions:ro"]
+    ports: ["127.0.0.1:${APP_PORT:-8017}:8000"]
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]
@@ -20,8 +28,10 @@ services:
     image: caddy:2-alpine
     profiles: [caddy]
     restart: unless-stopped
+    logging: *logs
     environment:
       DOMAIN: ${DOMAIN}
+      SITE_DOMAIN: ${SITE_DOMAIN:-http://website.invalid}
     ports: ["80:80", "443:443", "443:443/udp"]
     volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data"]
     depends_on: [app]
@@ -30,10 +40,36 @@ services:
     image: cloudflare/cloudflared:latest
     profiles: [tunnel]
     restart: unless-stopped
+    logging: *logs
     command: tunnel --no-autoupdate run
     environment:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
     depends_on: [app]
+  # Öffentliche Website aus site/ unter eigener Adresse. Die Adresse fragt install.sh ab.
+  website:
+    image: caddy:2-alpine
+    profiles: [website]
+    restart: unless-stopped
+    logging: *logs
+    mem_limit: 128m
+    environment:
+      SITE: https://${SITE_DOMAIN:-website.invalid}
+      APP: https://${DOMAIN}
+      TUNNEL: ${TUNNEL_TOKEN:+1}
+    # Setzt die beiden Adressen ein. Der Hinweis auf Cloudflare bleibt nur stehen, wenn der Tunnel benutzt wird.
+    command:
+      - sh
+      - -c
+      - |
+        cp -r /site /tmp/site && cd /tmp/site || exit 1
+        [ -n "$$TUNNEL" ] || sed -i '/data-tunnel/d' index.html de/index.html
+        sed -i "s|__SITE__|$$SITE|g; s|__APP__|$$APP|g" index.html de/index.html
+        exec caddy run --config /etc/caddy/Caddyfile
+    volumes: ["../site:/site:ro", "./website.Caddyfile:/etc/caddy/Caddyfile:ro"]
+    ports: ["127.0.0.1:${SITE_PORT:-8018}:8080"]
+    read_only: true
+    tmpfs: [/tmp, /data, /config]
+    security_opt: ["no-new-privileges:true"]
 volumes:
   data:
   caddy:
