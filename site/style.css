@@ -16,8 +16,8 @@ a{color:inherit;text-underline-offset:3px}img{display:block;max-width:100%;heigh
 
 /* Kopf */
 nav{position:relative;z-index:2;display:flex;align-items:center;gap:28px;padding-block:18px;font-weight:600;font-size:16px}
-nav a{text-decoration:none;min-height:44px;display:flex;align-items:center}nav a:hover{text-decoration:underline}
-.brand{gap:10px;font-size:30px;font-weight:700;letter-spacing:-.03em;margin-right:auto}.brand:hover{text-decoration:none}
+nav a{text-decoration:none;min-height:44px;display:flex;align-items:center}
+.brand{gap:10px;font-size:30px;font-weight:700;letter-spacing:-.03em;margin-right:auto}
 .brand img{width:64px;height:64px;margin:-6px 0 -6px -11px}
 
 /* Gemalte Bilder: Jeder Abschnitt hat seine Szene. Sie beginnt etwas höher und läuft weich in die vorige über. */
@@ -33,8 +33,7 @@ canvas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none
 .intro p{margin-top:22px;font-size:19px;color:#e3e7ec;max-width:46ch}
 .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}
 .button{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 26px;border-radius:26px;font-weight:700;text-decoration:none;background:var(--accent);color:var(--on)}
-.button:hover{background:#6be6dc}
-.button.quiet{background:rgba(9,12,24,.6);color:var(--ink);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.4)}.button.quiet:hover{background:rgba(9,12,24,.85)}
+.button.quiet{background:rgba(9,12,24,.6);color:var(--ink);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.4)}
 .laptop{position:relative;margin-top:-150px}
 .laptop img{width:100%}
 .note{margin-top:14px;font-size:14px;color:var(--muted)}
@@ -43,7 +42,7 @@ canvas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none
 .try{position:relative;cursor:pointer;overflow:hidden;isolation:isolate}
 .try button{position:absolute;left:50%;bottom:26px;translate:-50% 0;min-height:52px;padding:0 28px;border:0;border-radius:26px;background:var(--accent);color:var(--on);font:700 17px/1 Figtree,-apple-system,system-ui,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 10px 34px rgba(0,0,0,.55)}
 .try button[hidden]{display:none}
-.try:hover button{background:#6be6dc}.try button[aria-busy=true]{opacity:.6}
+.try button[aria-busy=true]{opacity:.6}
 .try iframe{position:absolute;left:0;top:0;width:var(--w);height:calc(100%/var(--k));border:0;scale:var(--k);transform-origin:0 0;opacity:0;pointer-events:none;background:var(--bg);color-scheme:dark;transition:opacity .5s}
 .live{cursor:auto}.live iframe{opacity:1;pointer-events:auto}
 .laptop .try{border-radius:18px;box-shadow:0 0 0 1px rgba(255,255,255,.18),0 40px 90px rgba(0,0,0,.7)}
@@ -54,7 +53,7 @@ canvas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none
 .title{display:flex;align-items:end;justify-content:space-between;gap:24px}
 .arrows{display:flex;gap:10px;flex:none}
 .arrows button{width:48px;height:48px;border-radius:24px;border:0;background:rgba(255,255,255,.12);color:var(--ink);cursor:pointer;display:grid;place-items:center}
-.arrows button:hover{background:rgba(255,255,255,.22)}.arrows button:disabled{opacity:.35;cursor:default}
+.arrows button:disabled{opacity:.35;cursor:default}
 .arrows svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .phones{--edge:max(20px,4vw,calc((100vw - 1240px)/2 + 4vw));display:flex;gap:clamp(20px,2.6vw,36px);overflow-x:auto;scroll-snap-type:x mandatory;padding:44px var(--edge) 12px;scroll-padding-inline:var(--edge);scrollbar-width:none}
 .phones::-webkit-scrollbar{display:none}
@@ -91,4 +90,12 @@ footer p{max-width:84ch;margin-top:12px}
   .arrows{display:none}
   thead{display:none}tr{display:block;padding:18px 0;border-top:1px solid var(--line)}td{display:block;padding:0;border:0}td:first-child{width:auto;font-size:19px}td+td{margin-top:4px}td[data-label]{margin-top:10px}td[data-label]::before{content:attr(data-label);display:block;font-size:14px;color:var(--muted)}
 }
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+/* Unter der Maus heben sich die Knöpfe und leuchten, beim Drücken geben sie nach. Gleiches Gefühl wie in der App. */
+a,button,.try{transition:scale .4s cubic-bezier(.3,1.3,.5,1),translate .35s cubic-bezier(.22,.8,.24,1),background .25s,box-shadow .3s,color .25s,text-decoration-color .25s}
+nav a:not(.brand),footer li a{padding:0 12px;margin:0 -12px;border-radius:22px;text-decoration:none}.brand img{transition:rotate .5s cubic-bezier(.3,1.3,.5,1)}
+@media(hover:hover){nav a:not(.brand):hover,footer li a:hover{background:rgba(255,255,255,.16)}.brand:hover img{rotate:-6deg}p a:hover{color:var(--accent)}
+.button:hover,.try:hover button{background:#6be6dc;translate:0 -2px;box-shadow:0 10px 30px rgba(63,216,204,.42)}.try:hover button{translate:-50% -2px}
+.button.quiet:hover{background:rgba(63,216,204,.24);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.arrows button:hover:not(:disabled){background:rgba(63,216,204,.34);scale:1.06}}
+.button:active,.try:not(.live):active button,.arrows button:active,nav a:active,footer li a:active{scale:.94;transition-duration:.12s}.button:active{translate:0 0;background:#2cbdb2;box-shadow:none}.button.quiet:active,nav a:not(.brand):active,footer li a:active{background:rgba(63,216,204,.45)}.arrows button:active:not(:disabled){background:rgba(63,216,204,.6);scale:.9}.try:not(.live):active button{background:#2cbdb2;box-shadow:none}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}.button,.arrows button,nav a,footer a,.brand img{translate:none!important;scale:none!important;rotate:none!important}}
