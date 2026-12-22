@@ -81,7 +81,7 @@ Ohne eigene Adresse nimm einen Cloudflare-Tunnel: Domain zu Cloudflare umziehen,
 
 ### Hinter einem anderen Webserver
 
-Läuft am Server schon ein Webserver, leite dort die App mit HTTPS auf `127.0.0.1:8017` weiter und die Website auf `127.0.0.1:8018`.
+Läuft auf Port 80 oder 443 schon ein anderer Webserver, lässt ihn das Skript in Ruhe und zeigt dir den passenden Eintrag dafür. Die App hört dann auf `127.0.0.1:8017` und die Website auf `127.0.0.1:8018`, oder auf den nächsten freien Ports. Die App nutzt höchstens 1 GB Arbeitsspeicher. Ändern kannst du das mit einer Zeile wie `MEMORY=2g` in `deploy/.env`.
 
 ### Erst einmal ausprobieren
 
