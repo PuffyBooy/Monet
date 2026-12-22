@@ -1,5 +1,5 @@
 @font-face{font-family:Figtree;src:url(figtree.woff2) format("woff2");font-weight:300 900;font-display:swap}
-:root{color-scheme:dark;--bg:#0b0b0c;--deep:#0c2a30;--ink:#f5f5f7;--muted:#b7bac2;--line:rgba(255,255,255,.14);--accent:#3fd8cc;--on:#06201e}
+:root{color-scheme:dark;--bg:#0b0b0c;--ink:#f5f5f7;--muted:#c6cbd4;--line:rgba(255,255,255,.14);--accent:#3fd8cc;--on:#06201e}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.55 Figtree,-apple-system,system-ui,sans-serif;overflow-x:clip}
@@ -12,7 +12,7 @@ a{color:inherit;text-underline-offset:3px}img{display:block;max-width:100%;heigh
 .skip{position:absolute;left:-999px}.skip:focus{left:16px;top:16px;z-index:9;background:var(--bg);padding:12px}
 .wrap{max-width:1240px;margin:auto;padding-left:max(20px,4vw,env(safe-area-inset-left));padding-right:max(20px,4vw,env(safe-area-inset-right))}
 .band{padding-block:clamp(72px,9vw,128px)}
-.lead{color:var(--muted);max-width:60ch;margin-top:18px;font-size:18px}
+.lead{color:#d5dae2;max-width:60ch;margin-top:18px;font-size:18px}
 
 /* Kopf */
 nav{position:relative;z-index:2;display:flex;align-items:center;gap:28px;padding-block:18px;font-weight:600;font-size:16px}
@@ -20,10 +20,14 @@ nav a{text-decoration:none;min-height:44px;display:flex;align-items:center}nav a
 .brand{gap:12px;font-size:24px;font-weight:700;letter-spacing:-.03em;margin-right:auto}.brand:hover{text-decoration:none}
 .mark{width:34px;height:34px;fill:var(--accent)}
 
-/* Das Bild: die Brücke aus dem Logo im Teich. */
-.hero{position:relative;isolation:isolate;background:linear-gradient(#15183c,#1d5468 52%,#123c4a 60%,var(--bg))}
-.hero canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-2}
-.hero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(9,12,24,.82),rgba(9,12,24,.5) 42%,transparent 62%),linear-gradient(transparent 72%,var(--bg))}
+/* Gemalte Bilder: Jeder Abschnitt hat seine Szene. Sie beginnt etwas höher und läuft weich in die vorige über. */
+.hero,.scene{position:relative}
+.hero{background:linear-gradient(#15183c,#1d5468 52%,#123c4a 60%,var(--bg))}
+canvas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+.scene>canvas{top:-160px;height:calc(100% + 160px);-webkit-mask-image:linear-gradient(transparent,#000 160px);mask-image:linear-gradient(transparent,#000 160px)}
+.hero>div,.scene>:not(canvas){position:relative;z-index:1}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(9,12,24,.82),rgba(9,12,24,.5) 42%,transparent 62%)}
+.high{padding-top:clamp(330px,34vw,480px)}
 .intro{min-height:min(780px,88vh);display:flex;flex-direction:column;justify-content:center;padding-block:40px 200px}
 .intro>*{max-width:600px}
 .intro p{margin-top:22px;font-size:19px;color:#e3e7ec;max-width:46ch}
@@ -47,26 +51,23 @@ nav a{text-decoration:none;min-height:44px;display:flex;align-items:center}nav a
 .phones img{border-radius:34px;box-shadow:0 0 0 1px rgba(255,255,255,.2),0 0 0 7px #1b1c20,0 0 0 8px rgba(255,255,255,.14)}
 .phones h3{margin-top:28px}.phones p{margin-top:6px;color:var(--muted);font-size:16px}
 
-/* Flächen */
-.deep{background:var(--deep)}.deep .lead,.deep .muted{color:#bcd3d6}
 .pair{display:grid;gap:40px clamp(40px,7vw,110px)}
 .asks{display:grid;gap:14px;align-content:center}
-.asks li{padding:18px 24px;border-radius:26px 26px 26px 6px;background:#fff;color:#0c2a30;font-size:19px;line-height:1.35;font-weight:600;justify-self:start}
+.asks li{padding:18px 24px;border-radius:26px 26px 26px 6px;background:#fff;color:#1a1836;font-size:19px;line-height:1.35;font-weight:600;justify-self:start}
 .asks li:nth-child(2){justify-self:end;background:var(--accent);border-radius:26px 26px 6px 26px}
 .facts{display:grid;gap:0 clamp(40px,7vw,110px);margin-top:44px}
-.facts li{padding:24px 0;border-top:1px solid var(--line)}.facts p{margin-top:6px;color:var(--muted);max-width:56ch}.deep .facts p{color:#bcd3d6}
-.under{margin-top:52px;font-size:24px}.under+table{margin-top:20px}
+.facts li{padding:24px 0;border-top:1px solid var(--line)}.facts p{margin-top:6px;color:var(--muted);max-width:56ch}
+.under{margin-top:64px;font-size:28px;letter-spacing:-.02em}.under+table{margin-top:20px}
 table{width:100%;border-collapse:collapse;margin-top:44px;font-size:17px}
 th{text-align:left;font-size:15px;font-weight:600;color:var(--muted);padding:0 24px 12px 0}
-td{padding:18px 24px 18px 0;border-top:1px solid var(--line);vertical-align:top}td:first-child{font-weight:700;width:32%}.deep th{color:#bcd3d6}
+td{padding:18px 24px 18px 0;border-top:1px solid var(--line);vertical-align:top}td:first-child{font-weight:700;width:32%}
 
-.install{background:var(--accent);color:var(--on)}.install .lead{color:#0a3431}
-.steps{display:grid;gap:32px clamp(32px,4vw,56px);margin-top:44px}
+.steps li{padding:26px 28px 30px;border-radius:24px;background:rgba(8,14,26,.66);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+.soon,.soon:hover{margin-top:28px;background:rgba(63,216,204,.2);color:#d9fffb;box-shadow:inset 0 0 0 1.5px var(--accent)}
+.source{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:20px 40px;margin-top:88px;padding-top:32px;border-top:1px solid rgba(255,255,255,.3)}.source p{margin-top:6px;max-width:60ch}
+.github{width:22px;height:22px;fill:currentColor;margin-right:10px;flex:none}
+.steps{display:grid;gap:18px;margin-top:44px}
 .steps p{margin-top:6px}
-.code{position:relative;margin-top:44px;border-radius:20px;background:#06201e;color:#e9fffd}
-pre{margin:0;padding:28px 24px 28px;overflow-x:auto;font:500 16px/1.75 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-.copy{position:absolute;right:14px;top:14px;min-height:44px;padding:0 18px;border:0;border-radius:22px;background:var(--accent);color:var(--on);font:700 15px Figtree,sans-serif;cursor:pointer}
-.install .more{margin-top:28px;font-weight:600}
 footer{font-size:15px;color:var(--muted);padding-block:56px 72px}
 footer ul{display:flex;flex-wrap:wrap;gap:4px 28px;margin-bottom:24px;color:var(--ink);font-weight:600}footer li a{min-height:44px;display:flex;align-items:center}
 footer p{max-width:84ch;margin-top:12px}
@@ -74,10 +75,10 @@ footer p{max-width:84ch;margin-top:12px}
 @media(min-width:760px){.pair,.facts{grid-template-columns:1fr 1fr}.steps{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:759px){
   nav{gap:20px}nav .wide{display:none}
-  .intro{min-height:0;justify-content:start;padding-block:28px 430px}.intro p{font-size:18px}
-  .hero::after{background:linear-gradient(rgba(9,12,24,.72),rgba(9,12,24,.5) 42%,transparent 58%),linear-gradient(transparent 80%,var(--bg))}
+  .intro{min-height:0;justify-content:start;padding-block:28px 462px}.intro p{font-size:18px}
+  .hero::after{background:linear-gradient(rgba(9,12,24,.72),rgba(9,12,24,.5) 42%,transparent 58%)}
   .laptop{margin-top:-110px}.laptop img{border-radius:28px}
-  .arrows{display:none}pre{padding-top:72px;font-size:14px}
+  .arrows{display:none}
   thead{display:none}tr{display:block;padding:18px 0;border-top:1px solid var(--line)}td{display:block;padding:0;border:0}td:first-child{width:auto;font-size:19px}td+td{margin-top:4px}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Monet: dein ganzes Geld auf einen Blick</title>
-<meta name="description" content="Depot, Girokonten, Ausgaben, Sparziele und Sachwerte in einer Web-App auf deinem eigenen Server. Kostenlos und quelloffen.">
+<meta name="description" content="Depot, Girokonten, Ausgaben, Sparziele und Sachwerte in einer Web-App, die sich selbst aktualisiert. Quelloffen.">
 <meta name="theme-color" content="#0b0b0c">
 <!-- __SITE__ ersetzt der Ablauf in .github/workflows/website.yml durch die Adresse aus den Pages-Einstellungen. -->
 <link rel="canonical" href="__SITE__/de/">
@@ -13,7 +13,7 @@
 <link rel="alternate" hreflang="x-default" href="__SITE__/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Monet: dein ganzes Geld auf einen Blick">
-<meta property="og:description" content="Depot, Girokonten, Ausgaben, Sparziele und Sachwerte in einer Web-App auf deinem eigenen Server. Kostenlos und quelloffen.">
+<meta property="og:description" content="Depot, Girokonten, Ausgaben, Sparziele und Sachwerte in einer Web-App, die sich selbst aktualisiert. Quelloffen.">
 <meta property="og:url" content="__SITE__/de/">
 <meta property="og:image" content="__SITE__/img/share-de.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -31,16 +31,17 @@
     <a class="wide" href="#funktionen">Funktionen</a>
     <a class="wide" href="#konten">Konten</a>
     <a class="wide" href="#sicherheit">Sicherheit</a>
-    <a class="wide" href="#installieren">Installieren</a>
+    <a class="wide" href="#loslegen">Loslegen</a>
     <a class="lang" href="../" hreflang="en" lang="en">English</a>
   </nav>
   <div class="wrap"><div class="intro">
     <h1>Dein ganzes Geld auf einen Blick</h1>
-    <p>Depot, Girokonten, Ausgaben, Sparziele und Sachwerte in einer Web-App, die sich selbst aktualisiert. Sie läuft auf deinem eigenen Server, ist kostenlos und quelloffen.</p>
-    <div class="actions"><a class="button" href="#installieren">Installieren</a><a class="button quiet" href="https://github.com/PuffyBooy/Monet">Code auf GitHub</a></div>
+    <p>Depot, Girokonten, Ausgaben, Sparziele und Sachwerte in einer Web-App, die sich selbst aktualisiert. Startet als geschlossene Alpha.</p>
+    <div class="actions"><a class="button" href="#loslegen">Mit Code registrieren</a><a class="button quiet" href="https://github.com/PuffyBooy/Monet"><svg class="github" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>Auf GitHub ansehen</a></div>
   </div></div>
 </header>
 <main>
+<div class="scene" data-scene="pond"><canvas aria-hidden="true"></canvas>
 <figure class="laptop wrap">
   <picture><source media="(max-width:759px)" srcset="../img/overview-de.webp" width="780" height="1050">
   <img src="../img/laptop-de.webp" srcset="../img/laptop-de-small.webp 1100w, ../img/laptop-de.webp 2200w" sizes="(min-width:1240px) 1140px, 92vw" width="2200" height="1433" alt="Übersicht von Monet: Gesamtvermögen mit Verlauf über drei Monate"></picture>
@@ -59,14 +60,15 @@
     <li><img src="../img/things-de.webp" width="640" height="1385" loading="lazy" alt=""><h3>Sachwerte</h3><p>Fahrrad, Motorrad oder Uhr mit geschätztem Wert und Wertverlust.</p></li>
   </ul>
   <ul class="wrap facts">
-    <li><h3>Für die ganze Familie</h3><p>Bis zu zehn Personen pro Installation, jede mit eigenem Login und eigener verschlüsselter Datenbank.</p></li>
+    <li><h3>Jeder für sich</h3><p>Familie und Freunde nutzen Monet mit eigenem Login und eigener verschlüsselter Datenbank.</p></li>
     <li><h3>Monatsrückblick</h3><p>Eine kurze Zusammenfassung deines Monats, auf Wunsch per KI geschrieben.</p></li>
     <li><h3>Am Handy wie eine App</h3><p>Leg Monet am iPhone oder auf Android auf den Startbildschirm. Hell und Dunkel folgen deinem Gerät.</p></li>
     <li><h3>Deutsch und Englisch</h3><p>Die Oberfläche richtet sich nach deinem Browser und lässt sich umstellen.</p></li>
   </ul>
 </section>
+</div>
 
-<section class="band deep">
+<section class="band scene" data-scene="wisteria"><canvas aria-hidden="true"></canvas>
   <div class="wrap pair">
     <div><h2>Frag einfach nach deinem Geld</h2><p class="lead">Monet hat einen eingebauten Connector für Claude und andere KI-Apps mit MCP. Du entscheidest, ob eine App nur lesen oder auch eintragen darf. Kaufen, verkaufen oder überweisen kann sie nie.</p></div>
     <ul class="asks">
@@ -77,7 +79,7 @@
   </div>
 </section>
 
-<section class="band" id="konten">
+<section class="band scene" data-scene="water" id="konten"><canvas aria-hidden="true"></canvas>
   <div class="wrap">
     <h2>Diese Konten gehen</h2><p class="lead">Alle Verbindungen lesen nur. Beträge sind in Euro.</p>
     <table>
@@ -93,18 +95,18 @@
   </div>
 </section>
 
-<section class="band deep" id="sicherheit">
+<section class="band scene high" data-scene="moon" id="sicherheit"><canvas aria-hidden="true"></canvas>
   <div class="wrap">
-    <h2>Deine Daten bleiben bei dir</h2><p class="lead">Es gibt keinen Monet-Server und kein Konto bei uns. Alles liegt dort, wo du es installierst.</p>
+    <h2>So sind deine Daten geschützt</h2><p class="lead">Jeder trägt die eigenen Zugänge ein und sieht nur die eigenen Daten.</p>
     <ul class="facts">
       <li><h3>Passkey und Einmalcode</h3><p>Zum Anmelden gibt es kein Passwort, das jemand stehlen könnte.</p></li>
       <li><h3>Kann nichts überweisen</h3><p>Monet liest deine Konten nur. Kaufen, verkaufen oder überweisen ist nicht eingebaut.</p></li>
       <li><h3>Verschlüsselt, für jeden getrennt</h3><p>Jeder Nutzer hat einen eigenen Schlüssel. Eine gestohlene Festplatte ist ohne die getrennte Schlüsseldatei wertlos.</p></li>
-      <li><h3>Du wählst, wer den Schlüssel hat</h3><p>Entweder aktualisiert der Server rund um die Uhr, oder deine Daten öffnen sich nur, während du angemeldet bist.</p></li>
+      <li><h3>Du wählst, wer den Schlüssel hat</h3><p>Automatisch: Der Server aktualisiert rund um die Uhr, dafür könnte der Betreiber technisch an die Daten. Nur mit Login: Sie öffnen sich nur mit deinem Datenpasswort, während du die App benutzt.</p></li>
       <li><h3>Keine Werbung, keine Statistik</h3><p>Der Browser lädt nichts von fremden Adressen.</p></li>
-      <li><h3>Die PIN bleibt bei dir</h3><p>Die PIN von Trade Republic wird nie gespeichert.</p></li>
+      <li><h3>PIN wird nie gespeichert</h3><p>Die PIN von Trade Republic brauchst du nur beim Verbinden. Danach ist sie weg.</p></li>
     </ul>
-    <h3 class="under">Was deinen Server verlässt</h3>
+    <h3 class="under">Was den Server verlässt</h3>
     <table>
       <thead><tr><th scope="col">Ziel</th><th scope="col">Was</th></tr></thead>
       <tbody>
@@ -117,27 +119,24 @@
   </div>
 </section>
 
-<section class="band install" id="installieren">
+<section class="band scene high" data-scene="sunrise" id="loslegen"><canvas aria-hidden="true"></canvas>
   <div class="wrap">
-    <h2>In drei Schritten auf deinem Server</h2><p class="lead">Du brauchst einen Linux-Server mit Docker und eine Domain. Zu Hause ohne offene Ports geht es mit einem Cloudflare-Tunnel.</p>
+    <h2>In drei Schritten startklar</h2><p class="lead">Monet startet als geschlossene Alpha. Zum Registrieren brauchst du einen Code, und die ersten gehen an Freunde und Familie.</p>
     <ol class="steps">
-      <li><h3>Domain verbinden</h3><p>Zeig mit der Domain auf deinen Server und gib die Ports 80 und 443 frei.</p></li>
-      <li><h3>Skript starten</h3><p>Es fragt nach Domain und Land und kümmert sich um HTTPS.</p></li>
-      <li><h3>Passkey anlegen</h3><p>Öffne die angezeigte Adresse, scanne den QR-Code und verbinde deine Konten.</p></li>
+      <li><h3>Mit Code registrieren</h3><p>Lies, was mit deinen Daten passiert, und stimm zu. Danach legst du deinen Passkey an.</p></li>
+      <li><h3>Eigene Konten verbinden</h3><p>Trag deine eigenen Zugänge ein, zum Beispiel Trade Republic oder deine Bank. Du kannst jeden Schritt überspringen.</p></li>
+      <li><h3>Zurücklehnen</h3><p>Monet holt Kurse und Umsätze ab jetzt selbst.</p></li>
     </ol>
-    <div class="code"><button class="copy" type="button" data-done="Kopiert">Kopieren</button>
-<pre>git clone https://github.com/PuffyBooy/Monet.git
-cd Monet
-./deploy/install.sh</pre></div>
-    <p class="more"><a href="https://github.com/PuffyBooy/Monet/blob/main/README.de.md#installieren">Zur ganzen Anleitung auf GitHub</a></p>
+    <span class="button soon">Startet bald, nur mit Code</span>
+    <div class="source"><div><h3>Dich interessiert der Quellcode?</h3><p>Monet ist Open Source unter MIT-Lizenz. Schau hinein, bau es um oder <a href="https://github.com/PuffyBooy/Monet/blob/main/README.de.md#installieren">installiere es auf deinem eigenen Server</a>.</p></div><a class="button quiet" href="https://github.com/PuffyBooy/Monet"><svg class="github" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>Auf GitHub ansehen</a></div>
   </div>
 </section>
 </main>
-<footer class="wrap">
+<footer class="scene" data-scene="deep"><canvas aria-hidden="true"></canvas><div class="wrap">
   <ul><li><a href="https://github.com/PuffyBooy/Monet">GitHub</a></li><li><a href="https://github.com/PuffyBooy/Monet/issues">Fehler oder Idee melden</a></li><li><a href="https://github.com/PuffyBooy/Monet/security/advisories/new">Sicherheitslücke melden</a></li><li><a href="https://github.com/PuffyBooy/Monet/blob/main/LICENSE">MIT-Lizenz</a></li></ul>
   <p>Monet ist ein privates Projekt in einer frühen Version und steht in keiner Verbindung zu Trade Republic, Enable Banking, Yahoo, iShares oder einer Bank. Der Zugang zu Trade Republic und die Kurse von Yahoo sind inoffiziell und können jederzeit ausfallen. Ob du sie nach den Bedingungen der Anbieter nutzen darfst, musst du selbst prüfen. Alle Zahlen sind ohne Gewähr und keine Anlageberatung.</p>
   <p>Diese Website setzt keine Cookies und zählt keine Besucher. Sie liegt bei GitHub Pages, und GitHub speichert beim Aufruf deine IP-Adresse aus Sicherheitsgründen.</p>
-</footer>
+</div></footer>
 <script src="../script.js"></script>
 </body>
 </html>
