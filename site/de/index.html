@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Monet: dein ganzes Geld auf einen Blick</title>
-<meta name="description" content="Depot, Girokonten, Ausgaben, Sparziele und Sachwerte in einer Web-App, die sich selbst aktualisiert. Quelloffen.">
+<meta name="description" content="Depot, Girokonten, Ausgaben, Sparziele und Sachwerte in einer Web-App. Kurse aktualisieren sich von selbst. Quelloffen.">
 <meta name="theme-color" content="#0b0b0c">
 <!-- __SITE__ ersetzt der Ablauf in .github/workflows/website.yml durch die Adresse aus den Pages-Einstellungen. -->
 <link rel="canonical" href="__SITE__/de/">
@@ -13,7 +13,7 @@
 <link rel="alternate" hreflang="x-default" href="__SITE__/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Monet: dein ganzes Geld auf einen Blick">
-<meta property="og:description" content="Depot, Girokonten, Ausgaben, Sparziele und Sachwerte in einer Web-App, die sich selbst aktualisiert. Quelloffen.">
+<meta property="og:description" content="Depot, Girokonten, Ausgaben, Sparziele und Sachwerte in einer Web-App. Kurse aktualisieren sich von selbst. Quelloffen.">
 <meta property="og:url" content="__SITE__/de/">
 <meta property="og:image" content="__SITE__/img/share-de.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -36,7 +36,7 @@
   </nav>
   <div class="wrap"><div class="intro">
     <h1>Dein ganzes Geld auf einen Blick</h1>
-    <p>Depot, Girokonten, Ausgaben, Sparziele und Sachwerte in einer Web-App, die sich selbst aktualisiert. Startet als geschlossene Alpha.</p>
+    <p>Depot, Girokonten, Ausgaben, Sparziele und Sachwerte in einer Web-App. Kurse aktualisieren sich von selbst. Startet als geschlossene Alpha.</p>
     <div class="actions"><a class="button" href="#loslegen">Mit Code registrieren</a><a class="button quiet" href="https://github.com/PuffyBooy/Monet"><svg class="github" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>Auf GitHub ansehen</a></div>
   </div></div>
 </header>
@@ -81,15 +81,15 @@
 
 <section class="band scene" data-scene="water" id="konten"><canvas aria-hidden="true"></canvas>
   <div class="wrap">
-    <h2>Diese Konten gehen</h2><p class="lead">Alle Verbindungen lesen nur. Beträge sind in Euro.</p>
+    <h2>Diese Konten gehen</h2><p class="lead">In der Alpha liest du deine Daten als CSV-Datei ein. Automatische Verbindungen gibt es nur, wenn du Monet selbst installierst. Beträge sind in Euro.</p>
     <table>
-      <thead><tr><th scope="col">Quelle</th><th scope="col">So kommt sie rein</th><th scope="col">Aktualisierung</th></tr></thead>
+      <thead><tr><th scope="col">Quelle</th><th scope="col">In der Alpha</th><th scope="col">Mit eigener Installation</th></tr></thead>
       <tbody>
-        <tr><td>Trade Republic</td><td>Anmeldung in der App, über das inoffizielle Projekt pytr</td><td>alle 15 Minuten und beim Öffnen</td></tr>
-        <tr><td>Girokonten vieler europäischer Banken</td><td>Enable Banking, mit eigener Anmeldung dort</td><td>alle 6 Stunden und beim Öffnen</td></tr>
-        <tr><td>DADAT</td><td>Export des Depotbestands</td><td>Kurse automatisch, Bestand nach neuem Export</td></tr>
-        <tr><td>Jedes andere Depot</td><td>Liste deiner Käufe als CSV</td><td>Kurse automatisch, Käufe nach neuem Import</td></tr>
-        <tr><td>Sachwerte und Bargeld</td><td>in der App eintragen</td><td>Schätzung auf Wunsch per KI</td></tr>
+        <tr><td>Girokonto</td><td data-label="In der Alpha">CSV mit deinen Umsätzen</td><td data-label="Mit eigener Installation">automatisch alle 6 Stunden über Enable Banking, bei vielen europäischen Banken</td></tr>
+        <tr><td>Trade Republic</td><td data-label="In der Alpha">CSV mit deinen Käufen</td><td data-label="Mit eigener Installation">automatisch alle 15 Minuten über das inoffizielle Projekt pytr</td></tr>
+        <tr><td>Jedes andere Depot</td><td data-label="In der Alpha">CSV mit deinen Käufen</td><td data-label="Mit eigener Installation">CSV mit deinen Käufen</td></tr>
+        <tr><td>Kurse</td><td data-label="In der Alpha">automatisch</td><td data-label="Mit eigener Installation">automatisch</td></tr>
+        <tr><td>Sachwerte und Bargeld</td><td data-label="In der Alpha">in der App eintragen</td><td data-label="Mit eigener Installation">in der App eintragen</td></tr>
       </tbody>
     </table>
   </div>
@@ -97,20 +97,20 @@
 
 <section class="band scene high" data-scene="moon" id="sicherheit"><canvas aria-hidden="true"></canvas>
   <div class="wrap">
-    <h2>So sind deine Daten geschützt</h2><p class="lead">Jeder trägt die eigenen Zugänge ein und sieht nur die eigenen Daten.</p>
+    <h2>So sind deine Daten geschützt</h2><p class="lead">Jeder sieht nur die eigenen Daten.</p>
     <ul class="facts">
       <li><h3>Passkey und Einmalcode</h3><p>Zum Anmelden gibt es kein Passwort, das jemand stehlen könnte.</p></li>
-      <li><h3>Kann nichts überweisen</h3><p>Monet liest deine Konten nur. Kaufen, verkaufen oder überweisen ist nicht eingebaut.</p></li>
+      <li><h3>Kann nichts überweisen</h3><p>Monet zeigt deine Konten nur an. Kaufen, verkaufen oder überweisen ist nicht eingebaut.</p></li>
       <li><h3>Verschlüsselt, für jeden getrennt</h3><p>Jeder Nutzer hat einen eigenen Schlüssel. Eine gestohlene Festplatte ist ohne die getrennte Schlüsseldatei wertlos.</p></li>
       <li><h3>Du wählst, wer den Schlüssel hat</h3><p>Automatisch: Der Server aktualisiert rund um die Uhr, dafür könnte der Betreiber technisch an die Daten. Nur mit Login: Sie öffnen sich nur mit deinem Datenpasswort, während du die App benutzt.</p></li>
       <li><h3>Keine Werbung, keine Statistik</h3><p>Der Browser lädt nichts von fremden Adressen.</p></li>
-      <li><h3>PIN wird nie gespeichert</h3><p>Die PIN von Trade Republic brauchst du nur beim Verbinden. Danach ist sie weg.</p></li>
+      <li><h3>Deine Bankzugänge bleiben bei dir</h3><p>In der Alpha lädst du nur CSV-Dateien hoch. PIN und Login deiner Bank gibst du nirgends ein.</p></li>
     </ul>
     <h3 class="under">Was den Server verlässt</h3>
     <table>
       <thead><tr><th scope="col">Ziel</th><th scope="col">Was</th></tr></thead>
       <tbody>
-        <tr><td>Trade Republic, Enable Banking</td><td>die Anmeldung an deinen eigenen Konten</td></tr>
+        <tr><td>Trade Republic, Enable Banking</td><td>nur bei eigener Installation: die Anmeldung an deinen Konten</td></tr>
         <tr><td>Yahoo Finance, iShares, Markenfarben von Trade Republic</td><td>Abfragen zu Wertpapieren, ohne Stückzahlen</td></tr>
         <tr><td>Claude, nur mit eigenem Schlüssel</td><td>Händlernamen für Kategorien, Angaben zu Sachwerten, Summen für den Monatsrückblick</td></tr>
         <tr><td>Apps, die du über den Connector verbindest</td><td>was sie abfragen</td></tr>
@@ -124,8 +124,8 @@
     <h2>In drei Schritten startklar</h2><p class="lead">Monet startet als geschlossene Alpha. Zum Registrieren brauchst du einen Code, und die ersten gehen an Freunde und Familie.</p>
     <ol class="steps">
       <li><h3>Mit Code registrieren</h3><p>Lies, was mit deinen Daten passiert, und stimm zu. Danach legst du deinen Passkey an.</p></li>
-      <li><h3>Eigene Konten verbinden</h3><p>Trag deine eigenen Zugänge ein, zum Beispiel Trade Republic oder deine Bank. Du kannst jeden Schritt überspringen.</p></li>
-      <li><h3>Zurücklehnen</h3><p>Monet holt Kurse und Umsätze ab jetzt selbst.</p></li>
+      <li><h3>CSV einlesen</h3><p>Lade deine Käufe und die Umsätze deines Girokontos als CSV-Datei hoch.</p></li>
+      <li><h3>Überblick haben</h3><p>Kurse aktualisieren sich von selbst. Für neue Käufe und Umsätze liest du eine neue Datei ein.</p></li>
     </ol>
     <span class="button soon">Startet bald, nur mit Code</span>
     <div class="source"><div><h3>Dich interessiert der Quellcode?</h3><p>Monet ist Open Source unter MIT-Lizenz. Schau hinein, bau es um oder <a href="https://github.com/PuffyBooy/Monet/blob/main/README.de.md#installieren">installiere es auf deinem eigenen Server</a>.</p></div><a class="button quiet" href="https://github.com/PuffyBooy/Monet"><svg class="github" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>Auf GitHub ansehen</a></div>
