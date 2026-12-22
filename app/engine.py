@@ -10,7 +10,7 @@ from . import assets, config, dates, db, logos, quotes, spending, traderepublic
 from .importer import replace_positions, save_instrument
 
 log = logging.getLogger("engine")
-_lock = threading.Lock()
+_lock = db.PerUser(threading.Lock)
 KIND_NAMES = {"etf": "ETF", "stock": "Aktien", "crypto": "Krypto", "bond": "Anleihen", "derivative": "Derivate", "cash": "Cash"}
 
 
@@ -18,7 +18,8 @@ KIND_NAMES = {"etf": "ETF", "stock": "Aktien", "crypto": "Krypto", "bond": "Anle
 
 def sync(min_age: int = 0, wait: bool = False) -> bool:
     """Ein Durchlauf. Läuft schon einer oder ist der letzte frisch, passiert nichts."""
-    if not _lock.acquire(blocking=wait, timeout=90 if wait else -1):
+    lock = _lock()
+    if not lock.acquire(blocking=wait, timeout=90 if wait else -1):
         return False
     try:
         if time.time() - db.get("last_sync", 0) < min_age:
@@ -30,7 +31,7 @@ def sync(min_age: int = 0, wait: bool = False) -> bool:
         db.put("last_sync", int(time.time()))
         return True
     finally:
-        _lock.release()
+        lock.release()
 
 
 def _sync_tr() -> dict:

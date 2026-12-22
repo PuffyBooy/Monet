@@ -1,6 +1,6 @@
 import pytest
 
-from app import auth, config, db, engine, quotes, traderepublic
+from app import auth, config, db, quotes
 
 
 @pytest.fixture(autouse=True)
@@ -9,9 +9,10 @@ def fresh(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "KEY_FILE", tmp_path / "app.key")
     monkeypatch.setattr(config, "SETUP_CODE", "geheim")
     monkeypatch.setattr(quotes, "_get", lambda *a, **k: (_ for _ in ()).throw(OSError("kein Netz im Test")))
-    traderepublic._pending = None
+    db.PerUser.forget()
     auth._flows.clear()
     auth._failures.clear()
     db.init()
+    db.enter(db.OWNER)
     yield
     db.close()

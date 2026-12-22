@@ -37,8 +37,8 @@ SYSTEM = (
 )
 LANGUAGE = {"de": " Schreib die Begründung auf Deutsch.", "en": " Schreib die Begründung auf Englisch, mit Beträgen wie €1,234."}
 _lock = threading.Lock()
-_running: set[int] = set()
-_failed: dict[int, str] = {}
+_running = db.PerUser(set)
+_failed = db.PerUser(dict)
 
 
 class Unavailable(Exception):
@@ -108,18 +108,18 @@ def _run(asset: dict, automatic: bool) -> None:
                 if result["adopted"]:
                     assets.set_value(aid, result["value"], "ai")
     except Unavailable as e:
-        _failed[aid] = str(e)
+        _failed()[aid] = str(e)
     except anthropic.RateLimitError:
-        _failed[aid] = "Gerade zu viele Anfragen. Versuch es in ein paar Minuten noch einmal."
+        _failed()[aid] = "Gerade zu viele Anfragen. Versuch es in ein paar Minuten noch einmal."
     except (anthropic.AuthenticationError, anthropic.PermissionDeniedError):
-        _failed[aid] = "Der KI-Schlüssel gilt nicht mehr. Bitte in den Einstellungen neu eintragen."
+        _failed()[aid] = "Der KI-Schlüssel gilt nicht mehr. Bitte in den Einstellungen neu eintragen."
     except anthropic.BadRequestError:
-        _failed[aid] = "Der KI-Dienst hat die Anfrage abgelehnt. Prüfe dort dein Guthaben."
+        _failed()[aid] = "Der KI-Dienst hat die Anfrage abgelehnt. Prüfe dort dein Guthaben."
     except (anthropic.APIError, ValueError, KeyError, TypeError) as e:
         log.warning("Schätzung fehlgeschlagen: %s", type(e).__name__)
-        _failed[aid] = "Die Schätzung hat nicht geklappt. Versuch es später noch einmal."
+        _failed()[aid] = "Die Schätzung hat nicht geklappt. Versuch es später noch einmal."
     finally:
-        _running.discard(aid)
+        _running().discard(aid)
 
 
 def start(asset_id: int, automatic: bool = False) -> None:
@@ -129,7 +129,7 @@ def start(asset_id: int, automatic: bool = False) -> None:
     if not asset:
         raise Unavailable("Diesen Sachwert gibt es nicht mehr.")
     with _lock:
-        if asset_id in _running:
+        if asset_id in _running():
             return
         today = quotes.vienna_day()
         used = db.get("ai_used", {})
@@ -137,14 +137,14 @@ def start(asset_id: int, automatic: bool = False) -> None:
         if count >= MAX_PER_DAY:
             raise Unavailable(f"Heute wurden schon {MAX_PER_DAY} Schätzungen gemacht. Morgen geht es weiter.")
         db.put("ai_used", {today: count + 1})
-        _running.add(asset_id)
-        _failed.pop(asset_id, None)
+        _running().add(asset_id)
+        _failed().pop(asset_id, None)
         db.q("UPDATE assets SET tried=? WHERE id=?", int(time.time()), asset_id)
-    threading.Thread(target=_run, args=(asset, automatic), daemon=True).start()
+    db.spawn(_run, asset, automatic)
 
 
 def status(asset_id: int) -> dict:
-    return {"running": asset_id in _running, "error": _failed.get(asset_id)}
+    return {"running": asset_id in _running(), "error": _failed().get(asset_id)}
 
 
 def refresh() -> None:

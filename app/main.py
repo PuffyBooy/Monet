@@ -3,6 +3,7 @@ import asyncio
 import contextlib
 import logging
 import re
+import time
 from datetime import date
 from pathlib import Path
 from typing import Literal
@@ -21,31 +22,60 @@ CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' 
        "connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 
 
+def _extras() -> None:
+    for step in (spending.sort_unknown, xray.refresh, logos.refresh, dates.refresh, valuation.refresh, review.refresh):
+        step()
+
+
+def _update(user: int) -> None:
+    with db.as_user(user):
+        engine.sync()
+        bank.refresh()
+        _extras()
+
+
+# Bei strenger Verschlüsselung läuft im Hintergrund nichts, darum kommt alles beim Öffnen der App dran.
+_opened = db.PerUser(dict)
+
+
+def _update_on_open() -> None:
+    last = _opened()
+    if last.get("ts", 0) > time.time() - config.SYNC_MINUTES * 60:
+        return
+    last["ts"] = time.time()
+    _extras()
+    db.backup_user()
+
+
+async def _lock_loop():
+    while True:
+        await asyncio.sleep(60)
+        try:
+            await asyncio.to_thread(db.lock_idle)
+        except Exception:
+            log.exception("Sperren fehlgeschlagen")
+
+
 async def _loop():
     while True:
-        try:
-            await asyncio.to_thread(engine.sync)
-            await asyncio.to_thread(bank.refresh)
-            await asyncio.to_thread(spending.sort_unknown)
-            await asyncio.to_thread(xray.refresh)
-            await asyncio.to_thread(logos.refresh)
-            await asyncio.to_thread(dates.refresh)
-            await asyncio.to_thread(valuation.refresh)
-            await asyncio.to_thread(review.refresh)
-            await asyncio.to_thread(db.backup)
-        except Exception:
-            log.exception("Abgleich fehlgeschlagen")
+        # Ein Fehler bei einem Nutzer hält die anderen nicht auf.
+        for job, args in [*((_update, (user,)) for user in db.users() if not db.strict(user)), (db.backup, ())]:
+            try:
+                await asyncio.to_thread(job, *args)
+            except Exception:
+                log.exception("Abgleich fehlgeschlagen")
         await asyncio.sleep(config.SYNC_MINUTES * 60)
 
 
 @contextlib.asynccontextmanager
 async def lifespan(_: FastAPI):
     db.init()
-    task = asyncio.create_task(_loop())
+    tasks = [asyncio.create_task(_loop()), asyncio.create_task(_lock_loop())]
     yield
-    task.cancel()
-    with contextlib.suppress(asyncio.CancelledError):
-        await task
+    for task in tasks:
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
 
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
@@ -68,6 +98,21 @@ async def guard(request: Request, call_next):
     h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
     h["Cache-Control"] = "no-store" if request.url.path.startswith("/api/") else "no-cache"
     return response
+
+
+class Invite(BaseModel):
+    name: str = Field("", max_length=40)
+    user: int | None = None
+
+
+class Password(BaseModel):
+    flow: str = Field(max_length=100)
+    password: str = Field(max_length=200)
+
+
+class Privacy(BaseModel):
+    strict: bool
+    password: str = Field("", max_length=200)
 
 
 class Text(BaseModel):
@@ -159,12 +204,23 @@ class Value(BaseModel):
 
 @app.get("/api/state")
 def state(request: Request):
-    return {"setup": auth.is_set_up(), "authed": auth.session(request) is not None, "lang": db.get("language")}
+    sess = auth.session(request)
+    if not sess:
+        return {"setup": auth.is_set_up(), "authed": False, "lang": None}
+    with db.as_user(sess["user"]):
+        return {"setup": True, "authed": True, "lang": db.get("language"), "welcome": db.get("welcome", False)}
 
 
 @app.put("/api/language")
 def set_language(body: Language, _=Depends(auth.require)):
     db.put("language", body.lang)
+    return {"ok": True}
+
+
+@app.put("/api/welcome")
+def welcome(_=Depends(auth.require)):
+    """Die geführte Einrichtung der eigenen Zugänge ist abgeschlossen."""
+    db.put("welcome", True)
     return {"ok": True}
 
 
@@ -193,16 +249,32 @@ def login_code(body: Code, response: Response):
     return auth.login_code(body.flow, body.code, response)
 
 
+@app.post("/api/login/unlock")
+def login_unlock(body: Password, response: Response):
+    return auth.login_unlock(body.flow, body.password, response)
+
+
+@app.get("/api/privacy")
+def privacy(sess=Depends(auth.require)):
+    return {"strict": db.strict(sess["user"])}
+
+
+@app.put("/api/privacy")
+def set_privacy(body: Privacy, request: Request, sess=Depends(auth.require_recent)):
+    return auth.make_strict(request, sess, body.password) if body.strict else auth.make_automatic(request, sess)
+
+
 @app.post("/api/logout")
 def logout(response: Response, sess=Depends(auth.require)):
-    db.q("DELETE FROM sessions WHERE hash=?", sess["hash"])
+    db.lock(sess["user"])
+    db.login.q("DELETE FROM sessions WHERE hash=?", sess["hash"])
     response.delete_cookie(auth.COOKIE, path="/", secure=True, httponly=True, samesite="strict")
     return {"ok": True}
 
 
 @app.post("/api/logout/others")
 def logout_others(sess=Depends(auth.require)):
-    db.q("DELETE FROM sessions WHERE hash<>?", sess["hash"])
+    db.login.q("DELETE FROM sessions WHERE user=? AND hash<>?", sess["user"], sess["hash"])
     return {"ok": True}
 
 
@@ -217,28 +289,56 @@ def reauth_finish(body: Passkey, sess=Depends(auth.require)):
 
 
 @app.get("/api/passkeys")
-def passkeys(_=Depends(auth.require)):
-    return [dict(r) for r in db.q("SELECT id,name,created FROM passkeys ORDER BY created")]
+def passkeys(sess=Depends(auth.require)):
+    return [dict(r) for r in db.login.q("SELECT id,name,created FROM passkeys WHERE user=? ORDER BY created", sess["user"])]
 
 
 @app.post("/api/passkeys/begin")
-def passkey_begin(_=Depends(auth.require_recent)):
-    return auth.add_begin()
+def passkey_begin(sess=Depends(auth.require_recent)):
+    return auth.add_begin(sess["user"])
 
 
 @app.post("/api/passkeys/finish")
-def passkey_finish(body: Passkey, _=Depends(auth.require_recent)):
-    return auth.add_finish(body.flow, body.credential, body.name)
+def passkey_finish(body: Passkey, sess=Depends(auth.require_recent)):
+    return auth.add_finish(sess["user"], body.flow, body.credential, body.name)
 
 
 @app.delete("/api/passkeys/{pid}")
-def passkey_delete(pid: str, _=Depends(auth.require_recent)):
-    return auth.remove_passkey(pid)
+def passkey_delete(pid: str, sess=Depends(auth.require_recent)):
+    return auth.remove_passkey(sess["user"], pid)
 
 
 @app.post("/api/recovery")
-def recovery(_=Depends(auth.require_recent)):
-    return {"recovery": auth.new_recovery_codes()}
+def recovery(sess=Depends(auth.require_recent)):
+    return {"recovery": auth.new_recovery_codes(sess["user"])}
+
+
+# --- Nutzer, nur für den Besitzer --------------------------------------------------
+
+@app.get("/api/users")
+def users(sess=Depends(auth.require)):
+    return {"owner": True} | auth.people() if sess["user"] == db.OWNER else {"owner": False}
+
+
+@app.post("/api/invites")
+def invite(body: Invite, _=Depends(auth.require_owner_recent)):
+    if body.user is None and not body.name.strip():
+        raise HTTPException(400, "Bitte einen Namen eingeben.")
+    return {"url": auth.invite(body.name.strip(), body.user), "days": auth.INVITE_DAYS}
+
+
+@app.delete("/api/invites/{invite_id}")
+def invite_delete(invite_id: int, _=Depends(auth.require_owner)):
+    db.login.q("DELETE FROM invites WHERE id=?", invite_id)
+    return {"ok": True}
+
+
+@app.delete("/api/users/{user_id}")
+def user_delete(user_id: int, _=Depends(auth.require_owner_recent)):
+    if user_id == db.OWNER:
+        raise HTTPException(400, "Der Besitzer kann nicht gelöscht werden.")
+    db.remove_user(user_id)
+    return {"ok": True}
 
 
 # --- Daten -----------------------------------------------------------------------
@@ -274,9 +374,11 @@ def _visitor(request: Request) -> dict:
 
 
 @app.post("/api/refresh")
-def refresh(request: Request, _=Depends(auth.require)):
+def refresh(request: Request, sess=Depends(auth.require)):
     engine.sync(config.OPEN_REFRESH_SECONDS, wait=True)
     bank.refresh(_visitor(request))
+    if db.strict(sess["user"]):
+        db.spawn(_update_on_open)
     return engine.portfolio()
 
 
@@ -583,7 +685,7 @@ def _tr(action):
 
 @app.get("/healthz")
 def health():
-    db.one("SELECT 1")
+    db.login.one("SELECT 1")
     return {"ok": True}
 
 

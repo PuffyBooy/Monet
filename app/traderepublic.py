@@ -47,15 +47,15 @@ class Client(TradeRepublicApi):
 
 # --- Verbinden -----------------------------------------------------------------
 
-_pending: dict | None = None
-_pending_lock = threading.Lock()
+_logins = db.PerUser(dict)  # {"now": laufende Anmeldung}
+_pending_lock = db.PerUser(threading.Lock)
 
 
 def connect(phone: str, pin: str) -> dict:
     """Startet die Anmeldung. Danach bestätigt man in der TR-App oder gibt den Code ein."""
-    global _pending
-    with _pending_lock:
-        if _pending and _pending["state"] == "waiting" and _pending["until"] > time.time():
+    with _pending_lock():
+        p = _logins().get("now")
+        if p and p["state"] == "waiting" and p["until"] > time.time():
             raise ValueError("Es läuft schon eine Anmeldung. Bitte in der Trade-Republic-App bestätigen.")
         api = Client(phone, pin)
         try:
@@ -67,15 +67,15 @@ def connect(phone: str, pin: str) -> dict:
         finally:
             api.pin = None
         needs_code = api.weblogin_needs_authenticator
-        _pending = {"api": api, "phone": phone, "until": time.time() + seconds,
-                    "state": "code" if needs_code else "waiting", "message": None}
+        p = _logins()["now"] = {"api": api, "phone": phone, "until": time.time() + seconds,
+                                "state": "code" if needs_code else "waiting", "message": None}
         if not needs_code:
-            threading.Thread(target=_finish, args=(_pending, None), daemon=True).start()
+            db.spawn(_finish, p, None)
     return pending()
 
 
 def submit_code(code: str) -> dict:
-    p = _pending
+    p = _logins().get("now")
     if not p or p["state"] != "code":
         raise ValueError("Es läuft gerade keine Anmeldung.")
     _finish(p, code)
@@ -97,7 +97,7 @@ def _finish(p: dict, code: str | None) -> None:
 
 
 def pending() -> dict:
-    p = _pending
+    p = _logins().get("now")
     if not p:
         return {"state": "none"}
     return {"state": p["state"], "message": p["message"], "seconds": max(0, int(p["until"] - time.time()))}
@@ -108,8 +108,7 @@ def connected() -> bool:
 
 
 def disconnect() -> None:
-    global _pending
-    _pending = None
+    _logins().clear()
     db.delete("tr_session")
 
 

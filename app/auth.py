@@ -1,4 +1,5 @@
-"""Anmeldung: Passkey plus Einmalcode, Sitzungen, Wiederherstellung."""
+"""Anmeldung: Passkey plus Einmalcode, Einladungen, Sitzungen, Wiederherstellung."""
+import base64
 import hashlib
 import hmac
 import json
@@ -7,6 +8,7 @@ import time
 
 import pyotp
 import segno
+from cryptography.fernet import Fernet, InvalidToken
 from fastapi import HTTPException, Request, Response
 from webauthn import (
     base64url_to_bytes,
@@ -28,6 +30,9 @@ from . import config, db
 
 COOKIE = "__Host-monet"
 FLOW_SECONDS = 300
+INVITE_DAYS = 7
+MAX_USERS = 10
+MIN_PASSWORD = 12
 _flows: dict[str, dict] = {}
 _failures: dict[str, list[float]] = {}
 
@@ -70,14 +75,15 @@ def _fail(name: str) -> None:
 # --- Passkeys --------------------------------------------------------------
 
 def is_set_up() -> bool:
-    return bool(db.get("ready"))
+    """Der Besitzer hat eine Anmeldung. Alle anderen kommen danach über eine Einladung dazu."""
+    return db.login.one("SELECT 1 FROM passkeys WHERE user=?", db.OWNER) is not None
 
 
-def _registration_options() -> tuple[dict, bytes]:
+def _registration_options(handle: str, name: str, user: int | None = None) -> tuple[dict, bytes]:
     opts = generate_registration_options(
-        rp_id=config.DOMAIN, rp_name="Monet", user_name="Monet", user_id=b"owner",
+        rp_id=config.DOMAIN, rp_name="Monet", user_name=name or "Monet", user_id=handle.encode(),
         exclude_credentials=[
-            PublicKeyCredentialDescriptor(id=base64url_to_bytes(r["id"])) for r in db.q("SELECT id FROM passkeys")
+            PublicKeyCredentialDescriptor(id=base64url_to_bytes(r["id"])) for r in db.login.q("SELECT id FROM passkeys WHERE user=?", user)
         ],
         authenticator_selection=AuthenticatorSelectionCriteria(
             resident_key=ResidentKeyRequirement.REQUIRED, user_verification=UserVerificationRequirement.REQUIRED
@@ -96,9 +102,9 @@ def _verify_registration(credential: dict, challenge: bytes):
         raise HTTPException(400, "Der Passkey konnte nicht geprüft werden.") from None
 
 
-def _store_passkey(v, name: str) -> None:
-    db.q("INSERT INTO passkeys VALUES(?,?,?,?,?)", bytes_to_base64url(v.credential_id),
-         v.credential_public_key, v.sign_count, (name or "Passkey").strip()[:40], int(time.time()))
+def _store_passkey(user: int, v, name: str) -> None:
+    db.login.q("INSERT INTO passkeys VALUES(?,?,?,?,?,?)", bytes_to_base64url(v.credential_id), user,
+               v.credential_public_key, v.sign_count, (name or "Passkey").strip()[:40], int(time.time()))
 
 
 def _authentication_options() -> tuple[dict, bytes]:
@@ -108,10 +114,11 @@ def _authentication_options() -> tuple[dict, bytes]:
     return json.loads(options_to_json(opts)), opts.challenge
 
 
-def _verify_passkey(credential: dict, challenge: bytes) -> None:
-    row = db.one("SELECT * FROM passkeys WHERE id=?", str(credential.get("id", "")))
+def _verify_passkey(credential: dict, challenge: bytes, user: int | None = None) -> int:
+    """Liefert den Nutzer, dem der Passkey gehört. Ist user angegeben, gilt nur ein Passkey von ihm."""
+    row = db.login.one("SELECT * FROM passkeys WHERE id=?", str(credential.get("id", "")))
     try:
-        if not row:
+        if not row or user not in (None, row["user"]):
             raise ValueError("unbekannt")
         v = verify_authentication_response(
             credential=credential, expected_challenge=challenge, expected_rp_id=config.DOMAIN,
@@ -120,7 +127,8 @@ def _verify_passkey(credential: dict, challenge: bytes) -> None:
         )
     except Exception:
         raise HTTPException(401, "Dieser Passkey wurde nicht erkannt.") from None
-    db.q("UPDATE passkeys SET sign_count=? WHERE id=?", v.new_sign_count, row["id"])
+    db.login.q("UPDATE passkeys SET sign_count=? WHERE id=?", v.new_sign_count, row["id"])
+    return row["user"]
 
 
 # --- Einmalcode --------------------------------------------------------------
@@ -134,43 +142,72 @@ def _totp_step(secret: str, code: str) -> int | None:
     return None
 
 
-def _check_second_factor(code: str) -> None:
-    _limit("code")
+def _check_second_factor(user: int, code: str) -> None:
+    _limit(f"code:{user}")
     clean = "".join(c for c in code if c.isalnum()).lower()
     if clean.isdigit() and len(clean) == 6:
-        step = _totp_step(db.get_secret("totp"), clean)
-        if step and step > db.get("totp_last", 0):
-            db.put("totp_last", step)
+        step = _totp_step(db.decrypt(db.login.one("SELECT totp FROM users WHERE id=?", user)["totp"]), clean)
+        if step and db.login.q("UPDATE users SET totp_last=? WHERE id=? AND totp_last<? RETURNING id", step, user, step):
             return
-    elif clean and db.q("DELETE FROM recovery WHERE hash=? RETURNING hash", _hash(clean)):
+    elif clean and db.login.q("DELETE FROM recovery WHERE hash=? AND user=? RETURNING hash", _hash(clean), user):
         return
-    _fail("code")
+    _fail(f"code:{user}")
     raise HTTPException(401, "Der Code stimmt nicht oder wurde schon verwendet.")
 
 
-def new_recovery_codes() -> list[str]:
+def new_recovery_codes(user: int) -> list[str]:
     codes = [secrets.token_hex(8) for _ in range(8)]
-    with db.tx():
-        db.q("DELETE FROM recovery")
+    with db.login.tx():
+        db.login.q("DELETE FROM recovery WHERE user=?", user)
         for c in codes:
-            db.q("INSERT INTO recovery VALUES(?)", _hash(c))
+            db.login.q("INSERT INTO recovery VALUES(?,?)", _hash(c), user)
     return ["-".join(c[i:i + 4] for i in range(0, 16, 4)) for c in codes]
 
 
-# --- Ersteinrichtung ---------------------------------------------------------
+# --- Einrichten: der Besitzer mit dem Einrichtungscode, alle anderen mit einer Einladung ----------
+
+def invite(name: str, user: int | None = None) -> str:
+    """Link für einen neuen Nutzer oder, mit user, für eine neue Anmeldung eines bestehenden."""
+    token, now = secrets.token_urlsafe(32), int(time.time())
+    with db.login.tx():
+        db.login.q("DELETE FROM invites WHERE until<? OR user=?", now, user)
+        if user is None:
+            taken = db.login.one("SELECT (SELECT COUNT(*) FROM users) + (SELECT COUNT(*) FROM invites WHERE user IS NULL) n")["n"]
+            if taken >= MAX_USERS:
+                raise HTTPException(400, "Mehr Nutzer gehen in einer Installation nicht.")
+        else:
+            row = db.login.one("SELECT name FROM users WHERE id=? AND id<>?", user, db.OWNER)
+            if not row:
+                raise HTTPException(404, "Diesen Nutzer gibt es nicht mehr.")
+            name = row["name"]
+        db.login.q("INSERT INTO invites(hash,name,user,until) VALUES(?,?,?,?)", _hash(token), name, user, now + INVITE_DAYS * 86400)
+    return f"{config.ORIGIN}/#{token}"
+
+
+def _invited(token: str):
+    row = db.login.one("SELECT * FROM invites WHERE hash=? AND until>?", _hash(token), int(time.time()))
+    if not row:
+        raise HTTPException(401, "Diese Einladung ist abgelaufen oder wurde schon verwendet.")
+    return row
+
 
 def setup_begin(code: str) -> dict:
+    code, user, name, token = code.strip(), db.OWNER, "", None
     if is_set_up():
-        raise HTTPException(409, "Die App ist schon eingerichtet.")
-    _limit("setup")
-    if not config.SETUP_CODE or not hmac.compare_digest(code.strip().encode(), config.SETUP_CODE.encode()):
-        _fail("setup")
-        raise HTTPException(401, "Der Einrichtungscode stimmt nicht.")
-    options, challenge = _registration_options()
+        row = _invited(code)
+        user, name, token = row["user"], row["name"], code
+    else:
+        _limit("setup")
+        if not config.SETUP_CODE or not hmac.compare_digest(code.encode(), config.SETUP_CODE.encode()):
+            _fail("setup")
+            raise HTTPException(401, "Der Einrichtungscode stimmt nicht.")
+    known = db.login.one("SELECT handle FROM users WHERE id=?", user) if user else None
+    handle = known["handle"] if known else secrets.token_urlsafe(16)
+    options, challenge = _registration_options(handle, name)
     secret = pyotp.random_base32()
-    uri = pyotp.TOTP(secret).provisioning_uri(name=config.DOMAIN, issuer_name="Monet")
+    uri = pyotp.TOTP(secret).provisioning_uri(name=f"{name} ({config.DOMAIN})" if name else config.DOMAIN, issuer_name="Monet")
     return {
-        "flow": _new_flow("setup", challenge=challenge, secret=secret),
+        "flow": _new_flow("setup", challenge=challenge, secret=secret, user=user, name=name, handle=handle, token=token),
         "options": options, "secret": secret,
         "qr": segno.make(uri).svg_data_uri(scale=5, border=2, dark="#111", light="#fff"),
     }
@@ -178,24 +215,41 @@ def setup_begin(code: str) -> dict:
 
 def setup_finish(fid: str, credential: dict, code: str, name: str, response: Response) -> dict:
     f = _flow(fid, "setup")
-    if is_set_up():
-        raise HTTPException(409, "Die App ist schon eingerichtet.")
-    _limit("setup")
+    _limit(f"setup:{fid}")
     step = _totp_step(f["secret"], "".join(c for c in code if c.isdigit()))
     if not step:
-        _fail("setup")
+        _fail(f"setup:{fid}")
         raise HTTPException(401, "Der Code aus der Authenticator-App stimmt nicht.")
     v = _verify_registration(credential, f["challenge"])
-    with db.tx():
-        db.q("DELETE FROM passkeys")
-        _store_passkey(v, name)
-        db.put_secret("totp", f["secret"])
-        db.put("totp_last", step)
-        codes = new_recovery_codes()
-        db.put("ready", True)
+    user = f["user"]
+    with db.login.tx():
+        # Erst hier zählt es: Code und Einladung gelten genau einmal, auch bei zwei Versuchen gleichzeitig.
+        if f["token"] is None:
+            if is_set_up():
+                raise HTTPException(409, "Die App ist schon eingerichtet.")
+        else:
+            db.login.q("DELETE FROM invites WHERE id=?", _invited(f["token"])["id"])
+        if user is None:
+            user = db.login.q("INSERT INTO users(name,handle,key,created) VALUES(?,?,?,?) RETURNING id", f["name"], f["handle"], db.new_key(), int(time.time()))[0]["id"]
+        for table in ("passkeys", "sessions"):
+            db.login.q(f"DELETE FROM {table} WHERE user=?", user)
+        db.login.q("UPDATE users SET totp=?, totp_last=? WHERE id=?", db.encrypt(f["secret"]), step, user)
+        _store_passkey(user, v, name)
+        codes = new_recovery_codes(user)
     _flows.pop(fid, None)
-    _start_session(response)
+    # Bei strenger Verschlüsselung fehlt hier das Datenpasswort, dann folgt die normale Anmeldung.
+    if not db.strict(user):
+        _start_session(user, response)
     return {"recovery": codes}
+
+
+def people() -> dict:
+    """Für den Besitzer: wer dabei ist und welche Einladungen offen sind. Beträge und Konten stehen hier nie."""
+    return {
+        "users": [dict(r) for r in db.login.q(
+            "SELECT id, name, created, (SELECT MAX(seen) FROM sessions WHERE user=users.id) seen FROM users WHERE id<>? ORDER BY id", db.OWNER)],
+        "invites": [dict(r) for r in db.login.q("SELECT id, name, user, until FROM invites WHERE until>? ORDER BY id", int(time.time()))],
+    }
 
 
 # --- Anmelden --------------------------------------------------------------
@@ -210,26 +264,105 @@ def login_passkey(fid: str, credential: dict) -> dict:
     challenge = f.pop("challenge", None)
     if not challenge:
         raise HTTPException(400, "Der Vorgang ist abgelaufen. Bitte neu starten.")
-    _verify_passkey(credential, challenge)
-    f["passkey"] = True
+    f["user"] = _verify_passkey(credential, challenge)
     return {"ok": True}
 
 
 def login_code(fid: str, code: str, response: Response) -> dict:
     f = _flow(fid, "login")
-    if not f.get("passkey"):
+    if not f.get("user"):
         raise HTTPException(401, "Zuerst den Passkey bestätigen.")
-    _check_second_factor(code)
+    if not f.get("code"):
+        _check_second_factor(f["user"], code)
+        f["code"] = True
+    if db.strict(f["user"]):
+        return {"locked": True}
     _flows.pop(fid, None)
-    _start_session(response)
+    _start_session(f["user"], response)
+    return {"locked": False}
+
+
+def login_unlock(fid: str, password: str, response: Response) -> dict:
+    """Letzter Schritt bei strenger Verschlüsselung: Datenpasswort oder Rettungsschlüssel."""
+    f = _flow(fid, "login")
+    if not f.get("code"):
+        raise HTTPException(401, "Zuerst den Passkey bestätigen.")
+    _limit(f"password:{f['user']}")
+    key = _open_lock(f["user"], password)
+    if not key:
+        _fail(f"password:{f['user']}")
+        raise HTTPException(401, "Das Datenpasswort stimmt nicht.")
+    _flows.pop(fid, None)
+    db.unlock(f["user"], key)
+    _start_session(f["user"], response, key)
     return {"ok": True}
+
+
+# --- Strenge Verschlüsselung ---------------------------------------------------
+
+def _from_password(password: str, salt: str) -> Fernet:
+    raw = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), n=2**16, r=8, p=1, maxmem=2**27, dklen=32)
+    return Fernet(base64.urlsafe_b64encode(raw))
+
+
+def _from_token(token: str) -> Fernet:
+    return Fernet(base64.urlsafe_b64encode(hashlib.sha256(b"data:" + token.encode()).digest()))
+
+
+def _rescue(text: str) -> str:
+    return "".join(c for c in text if c.isalnum()).lower()
+
+
+def _open_lock(user: int, password: str) -> str | None:
+    lock = json.loads(db.login.one("SELECT lock FROM users WHERE id=?", user)["lock"])
+    for text, part in ((password, lock["password"]), (_rescue(password), lock["rescue"])):
+        try:
+            return _from_password(text, part["salt"]).decrypt(part["key"].encode()).decode()
+        except InvalidToken:
+            pass
+    return None
+
+
+def make_strict(request: Request, sess, password: str) -> dict:
+    """Ab jetzt liegt der Schlüssel nur noch verpackt am Server. Andere Geräte müssen sich neu anmelden."""
+    user = sess["user"]
+    if db.strict(user):
+        raise HTTPException(409, "Das ist schon eingestellt.")
+    if len(password) < MIN_PASSWORD:
+        raise HTTPException(400, "Das Datenpasswort braucht mindestens zwölf Zeichen.")
+    old, new, rescue, lock = db.decrypt(db.login.one("SELECT key FROM users WHERE id=?", user)["key"]), secrets.token_hex(32), secrets.token_hex(16), {}
+    for name, text in (("password", password), ("rescue", rescue)):
+        salt = secrets.token_hex(16)
+        lock[name] = {"salt": salt, "key": _from_password(text, salt).encrypt(new.encode()).decode()}
+
+    def save():
+        db.login.q("UPDATE users SET key=NULL, lock=? WHERE id=?", json.dumps(lock), user)
+        db.login.q("DELETE FROM sessions WHERE user=? AND hash<>?", user, sess["hash"])
+        db.login.q("UPDATE sessions SET key=? WHERE hash=?", _from_token(request.cookies[COOKIE]).encrypt(new.encode()).decode(), sess["hash"])
+    db.change_key(user, old, new, save)
+    return {"rescue": "-".join(rescue[i:i + 4] for i in range(0, 32, 4))}
+
+
+def make_automatic(request: Request, sess) -> dict:
+    user = sess["user"]
+    if not db.strict(user):
+        raise HTTPException(409, "Das ist schon eingestellt.")
+    key, new = _from_token(request.cookies[COOKIE]).decrypt(sess["key"].encode()).decode(), secrets.token_hex(32)
+
+    def save():
+        db.login.q("UPDATE users SET key=?, lock=NULL WHERE id=?", db.encrypt(new), user)
+        db.login.q("DELETE FROM sessions WHERE user=? AND hash<>?", user, sess["hash"])
+        db.login.q("UPDATE sessions SET key=NULL WHERE hash=?", sess["hash"])
+    db.change_key(user, key, new, save)
+    return {"rescue": None}
 
 
 # --- Sitzungen ---------------------------------------------------------------
 
-def _start_session(response: Response) -> None:
+def _start_session(user: int, response: Response, key: str | None = None) -> None:
     token, now = secrets.token_urlsafe(32), int(time.time())
-    db.q("INSERT INTO sessions VALUES(?,?,?,?)", _hash(token), now, now, now)
+    db.login.q("INSERT INTO sessions VALUES(?,?,?,?,?,?)", _hash(token), user, now, now, now,
+               _from_token(token).encrypt(key.encode()).decode() if key else None)
     response.set_cookie(COOKIE, token, max_age=config.SESSION_MAX_DAYS * 86400,
                         httponly=True, secure=True, samesite="strict", path="/")
 
@@ -238,27 +371,48 @@ def session(request: Request):
     token, now = request.cookies.get(COOKIE), int(time.time())
     if not token:
         return None
-    db.q("DELETE FROM sessions WHERE created<? OR seen<?",
-         now - config.SESSION_MAX_DAYS * 86400, now - config.SESSION_IDLE_DAYS * 86400)
-    row = db.one("SELECT * FROM sessions WHERE hash=?", _hash(token))
+    db.login.q("DELETE FROM sessions WHERE created<? OR seen<?",
+               now - config.SESSION_MAX_DAYS * 86400, now - config.SESSION_IDLE_DAYS * 86400)
+    row = db.login.one("SELECT * FROM sessions WHERE hash=?", _hash(token))
+    if row and row["key"]:
+        db.unlock(row["user"], _from_token(token).decrypt(row["key"].encode()).decode())
     if row and row["seen"] < now - 60:
-        db.q("UPDATE sessions SET seen=? WHERE hash=?", now, row["hash"])
+        db.login.q("UPDATE sessions SET seen=? WHERE hash=?", now, row["hash"])
     return row
 
 
-def require(request: Request):
+async def require(request: Request):
+    """Prüft die Anmeldung und wählt den Nutzer für alle Datenzugriffe dieser Anfrage.
+
+    Muss async sein: Nur dann gilt die Wahl auch in der Funktion, die die Anfrage beantwortet.
+    """
     row = session(request)
     if not row:
         raise HTTPException(401, "Bitte anmelden.")
+    db.enter(row["user"])
     return row
 
 
-def require_recent(request: Request):
+async def require_recent(request: Request):
     """Für heikle Schritte: Der Passkey muss in den letzten zehn Minuten bestätigt worden sein."""
-    row = require(request)
+    row = await require(request)
     if row["strong_at"] < time.time() - config.STEP_UP_SECONDS:
         raise HTTPException(403, "reauth")
     return row
+
+
+def _only_owner(row):
+    if row["user"] != db.OWNER:
+        raise HTTPException(403, "Das kann nur der Besitzer der App.")
+    return row
+
+
+async def require_owner(request: Request):
+    return _only_owner(await require(request))
+
+
+async def require_owner_recent(request: Request):
+    return _only_owner(await require_recent(request))
 
 
 def reauth_begin() -> dict:
@@ -269,26 +423,29 @@ def reauth_begin() -> dict:
 def reauth_finish(fid: str, credential: dict, sess) -> dict:
     f = _flow(fid, "reauth")
     _flows.pop(fid)
-    _verify_passkey(credential, f["challenge"])
-    db.q("UPDATE sessions SET strong_at=? WHERE hash=?", int(time.time()), sess["hash"])
+    _verify_passkey(credential, f["challenge"], sess["user"])
+    db.login.q("UPDATE sessions SET strong_at=? WHERE hash=?", int(time.time()), sess["hash"])
     return {"ok": True}
 
 
-def add_begin() -> dict:
-    options, challenge = _registration_options()
-    return {"flow": _new_flow("add", challenge=challenge), "options": options}
+def add_begin(user: int) -> dict:
+    row = db.login.one("SELECT handle, name FROM users WHERE id=?", user)
+    options, challenge = _registration_options(row["handle"], row["name"], user)
+    return {"flow": _new_flow("add", challenge=challenge, user=user), "options": options}
 
 
-def add_finish(fid: str, credential: dict, name: str) -> dict:
+def add_finish(user: int, fid: str, credential: dict, name: str) -> dict:
     f = _flow(fid, "add")
+    if f["user"] != user:
+        raise HTTPException(400, "Der Vorgang ist abgelaufen. Bitte neu starten.")
     _flows.pop(fid)
-    _store_passkey(_verify_registration(credential, f["challenge"]), name)
+    _store_passkey(user, _verify_registration(credential, f["challenge"]), name)
     return {"ok": True}
 
 
-def remove_passkey(pid: str) -> dict:
-    with db.tx():
-        if db.one("SELECT COUNT(*) n FROM passkeys")["n"] < 2:
+def remove_passkey(user: int, pid: str) -> dict:
+    with db.login.tx():
+        if db.login.one("SELECT COUNT(*) n FROM passkeys WHERE user=?", user)["n"] < 2:
             raise HTTPException(400, "Der letzte Passkey kann nicht gelöscht werden.")
-        db.q("DELETE FROM passkeys WHERE id=?", pid)
+        db.login.q("DELETE FROM passkeys WHERE id=? AND user=?", pid, user)
     return {"ok": True}
