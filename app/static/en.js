@@ -50,6 +50,7 @@ export default {
 "Depotkonten": "Brokerage accounts",
 "davon Cash {0}": "of which cash {0}",
 "ohne Cash": "no cash",
+"Cash im Depot": "Cash in portfolio",
 "{0} kleine Positionen": "{0} small positions",
 "Aufteilung": "Breakdown",
 "Art": "Type",

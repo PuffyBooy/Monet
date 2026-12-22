@@ -65,13 +65,19 @@ const moved = p => { const [eur, share] = move(p), v = ui.unit === "pct" ? share
 const trend = p => { const s = spark(p.spark); if (s) s.classList.add(p.spark.at(-1) < p.spark[0] ? "down" : "up"); return s; };
 const thingRow = a => h("li", {}, h("button.row", { onclick: () => openThing(a.id) }, thumb(a), h("span.grow", {}, a.name, h("small", {}, CATEGORIES[a.category])), h("span.end", {}, money(a.value), h("small" + tone(a.gain), {}, pct(a.gain_pct)))));
 
+/** Ohne Verbindung bleibt das Guthaben auf dem Stand der Datei, dann zählt das Datum mehr als der Anteil. */
+function cashNote() {
+  const old = data.accounts.filter(a => a.cash > 0 && a.status !== "live" && a.as_of).map(a => a.as_of);
+  return old.length ? say("Stand {0}", day(Math.min(...old))) : data.total ? pct(data.cash / data.total * 100, false) : "";
+}
+
 function kinds() {
   const t = {};
   for (const p of data.positions) t[p.kind] = (t[p.kind] ?? 0) + p.value;
   if (data.cash > 0) t.cash = data.cash;
   if (data.assets_total > 0) t.thing = data.assets_total;
   if (data.wallet_total > 0) t.giro = data.wallet_total;
-  return Object.entries(t).map(([k, v]) => ({ name: k === "thing" ? say("Sachwerte") : k === "giro" ? say("Girokonto und Bargeld") : say(data.kinds[k] ?? "Sonstiges"), share: v / data.net, value: v, color: KIND[k] ?? REST })).sort((a, b) => b.value - a.value);
+  return Object.entries(t).map(([k, v]) => ({ name: k === "thing" ? say("Sachwerte") : k === "giro" ? say("Girokonto und Bargeld") : k === "cash" ? say("Cash im Depot") : say(data.kinds[k] ?? "Sonstiges"), share: v / data.net, value: v, color: KIND[k] ?? REST })).sort((a, b) => b.value - a.value);
 }
 
 /** Großer Betrag, Cent kleiner. */
@@ -109,7 +115,7 @@ function home() {
     h("section.hero", {}, h("header.head", {}, label, extra ? seg(say("Umfang"), [["all", say("Alles")], ["depot", say("Depot")]], ui.scope, async v => { ui.scope = v; store("scope", v); await reload(); }) : null), sum, h("div.line.unit", {}, change, unit()),
       chart, guessed ? h("p.small.muted", {}, guessed) : null, ranges(),
       h("div.stats", {}, tile(say("Heute"), brief(data.day, true), pct(data.day_pct, true, 2), data.day), tile(say("Seit Kauf"), brief(data.gain, true), data.gain_pct == null ? "" : pct(data.gain_pct), data.gain),
-        tile(say("Investiert"), brief(data.cost)), tile("Cash", brief(data.cash), data.total ? pct(data.cash / data.total * 100, false) : ""))),
+        tile(say("Investiert"), brief(data.cost)), tile(say("Cash im Depot"), brief(data.cash), cashNote()))),
     h("div.columns", {}, h("div.main", {}, card(say("Größte Positionen"), more(say("Alle"), () => go("list")), h("p.small.muted.under", {}, say("Veränderung {0}", SINCE[ui.span])), h("ul.rows", {}, ...data.positions.slice(0, 5).map(positionRow))), ...recapCards()),
     h("div.side", {}, tilesCard(), goalsCard(load), has("daily") ? dailyCard(() => go("daily")) : null,
       card(say("Verteilung"), more(say("Analyse"), () => go("split")), strip(k), h("ul.shares", {}, ...k.map(i => h("li", {}, shareRow(i, money(i.value), pct(i.share * 100, false)))))),
@@ -149,7 +155,7 @@ function groups() {
   const items = data.positions.map(p => ({ name: p.name, value: p.value, color: colors[p.name] }));
   const big = items.filter(i => i.value / data.total >= .008), small = items.filter(i => i.value / data.total < .008);
   if (small.length) big.push({ name: say("{0} kleine Positionen", small.length), value: small.reduce((s, i) => s + i.value, 0), color: REST });
-  if (data.cash > 0) big.push({ name: "Cash", value: data.cash, color: CASH });
+  if (data.cash > 0) big.push({ name: say("Cash im Depot"), value: data.cash, color: CASH });
   return big.map(i => ({ ...i, share: i.value / data.total })).filter(i => i.value > 0).sort((a, b) => b.share - a.share);
 }
 /** Die größten Firmen einzeln, der Rest zusammen. direct ist selbst gekauft, via steckt in ETFs. */
