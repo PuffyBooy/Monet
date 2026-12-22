@@ -15,6 +15,8 @@ export function seg(label, items, current, pick) {
 export const tone = v => v == null || Math.abs(v) < .005 ? "" : v > 0 ? ".up" : ".down";
 export const delta = (v, text) => h("span" + tone(v), {}, text);
 export const card = (title, extra, ...kids) => h("section.card", {}, title ? h("header.head", {}, h("h2", {}, title), extra) : null, ...kids);
+/** Knopf für etwas, das sich nicht zurücknehmen lässt: erst der zweite Druck zählt. */
+export const sure = (label, question, fn, cls = "") => { const b = h("button.text" + cls, { onclick: async () => { if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = question; return; } await fn(); } }, label); return b; };
 export const more = (text, onclick) => h("button.more", { onclick }, text, icon(I.go));
 /** Markenfarben vom Server: ISIN -> Farbe. */
 let served = {};

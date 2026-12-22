@@ -141,11 +141,22 @@ Found a vulnerability? Please report it through [security advisories](https://gi
 
 ## Several users
 
-One installation has room for a family or a group of friends. The person who sets it up is the owner and invites others under **Settings → Users**. An invitation is a link that works once, for seven days.
+One installation has room for a family or a group of friends. The person who sets it up is the owner and invites others under **Settings → Administration → Users**. An invitation is a link that works once, for seven days.
 
-Everyone has their own sign-in, their own encrypted database and their own access to Trade Republic, Enable Banking and AI. Nothing is shared unless someone chooses to, and the owner cannot see other people's data in the app. The owner can delete users and send a new sign-in link if someone loses their device.
+Everyone has their own sign-in, their own encrypted database and their own access to Trade Republic, Enable Banking and AI. Nothing is shared unless someone chooses to, and the owner cannot see other people's data in the app. The owner can block and delete users and send a new sign-in link if someone loses their device.
 
-The bank connection and the Trade Republic sign-in only work for the owner at first. Everyone else imports files. Under **Permissions** next to a user's name the owner can turn both on for that person. The reason: if your server fetches bank data for other people, you may need a licence as an account information service. Consent from the user does not replace that. Please clarify this first.
+The bank connection and the Trade Republic sign-in only work for the owner at first. Everyone else imports files. Tapping a user's name shows their **Permissions**, where the owner can turn both on for that person. The reason: if your server fetches bank data for other people, you may need a licence as an account information service. Consent from the user does not replace that. Please clarify this first.
+
+### Administration
+
+Only the owner sees it, under **Settings → Administration** or directly at `/admin`:
+
+- **Overview**: users, storage, last backup and errors. For an error the app only stores its kind and place in the code, never amounts or names.
+- **Users**: invite, allow, block, delete, new sign-in. Blocked users no longer get in, their data stays.
+- **System**: registration, legal texts, version and code plugins.
+- **Log**: who signed in when and what was changed, for 90 days, without IP addresses.
+
+Other people's financial data never appears there. Risky steps ask for the passkey again if it was last confirmed more than ten minutes ago.
 
 ### Friends
 
@@ -155,7 +166,7 @@ Shared values are kept outside the encrypted databases, because a friend cannot 
 
 ### Letting people sign up
 
-Without an invitation nobody gets in. Under **Settings → Registration** the owner can open the app, for example for a closed alpha:
+Without an invitation nobody gets in. Under **Settings → Administration → System** the owner can open the app, for example for a closed alpha:
 
 1. Add a privacy notice, terms of use and a legal notice. There are drafts for each in English and German. They have not been checked by a lawyer and have parts you need to fill in.
 2. Choose **With a code** and send the link to your testers. **Everyone** opens the app to anyone on the internet.
