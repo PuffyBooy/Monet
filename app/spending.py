@@ -351,10 +351,12 @@ def wallet() -> list[dict]:
     return out
 
 
-def timeline():
-    """Tag -> Summe der Girokonten und des Bargelds, aus dem heutigen Stand zurückgerechnet."""
+def timeline(only: str | None = None):
+    """Tag -> Summe der Girokonten und des Bargelds, aus dem heutigen Stand zurückgerechnet. only: nur dieses Konto."""
     accounts = []
     for a in wallet():
+        if only is not None and a["id"] != only:
+            continue
         days, sums, total = [], [], 0.0
         sql = ("SELECT day, SUM(CASE WHEN account='cash' THEN amount ELSE -amount END) s FROM tx WHERE account='cash' OR category='atm' GROUP BY day ORDER BY day"
                if a["id"] == "cash" else "SELECT day, SUM(amount) s FROM tx WHERE account=? GROUP BY day ORDER BY day")

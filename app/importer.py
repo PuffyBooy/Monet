@@ -7,7 +7,7 @@ from collections import defaultdict
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from . import db, goals, spending, statement
+from . import db, spending, statement
 
 ISIN = re.compile(r"\b[A-Z]{2}[A-Z0-9]{9}\d\b")
 KIND = {"STOCK": "stock", "FUND": "etf", "CRYPTO": "crypto", "BOND": "bond", "DERIVATIVE": "derivative"}
@@ -285,9 +285,10 @@ def _seed(text: str) -> str:
                 if r["category"] not in spending.CATEGORIES:
                     raise ValueError
                 spending.set_rule(spending.key(r["name"]), r["category"], "user")
+            from . import goals  # Erst hier, denn goals braucht engine und engine diese Datei.
             for g in data.get("goals", []):
                 if not db.one("SELECT 1 FROM goals WHERE name=?", g["name"]):
-                    goals.save(None, g["name"], float(g["target"]), g["source"], 0, float(g["monthly"]), float(g["rate"]), g.get("due"))
+                    goals.save(None, g["name"], float(g["target"]), g["source"], 0, float(g["monthly"]), float(g["rate"]), g.get("due"), goals.check_steps(g.get("steps", [])))
             for account, rows in data.get("spending", {}).items():
                 spending.add(account, rows)
     except (KeyError, TypeError, ValueError, AttributeError):

@@ -158,6 +158,8 @@ def _snapshot() -> None:
     v = value_now()
     if not v["complete"]:
         return
+    with db.tx():
+        db.executemany("INSERT OR REPLACE INTO account_days VALUES(?,?,?,?)", [(aid, today, a["cash"], a["titles"]) for aid, a in depots().items()])
     db.q("INSERT OR REPLACE INTO snapshots VALUES(?,?,?)", now, v["value"], v["invested"])
     # Nach 60 Tagen reicht ein Wert pro Tag.
     db.q("DELETE FROM snapshots WHERE ts<? AND ts NOT IN (SELECT MAX(ts) FROM snapshots GROUP BY date(ts,'unixepoch'))",
@@ -175,6 +177,15 @@ def value_now() -> dict:
         "invested": sum(r["qty"] * (r["cost"] if r["cost"] is not None else r["price"]) for r in priced) + cash,
         "complete": bool(rows) and len(priced) == len(rows),
     }
+
+
+def depots() -> dict[str, dict]:
+    """Je Depot Name, Cash und Wert der Titel."""
+    out = {a["id"]: {"name": a["name"], "cash": a["cash"], "titles": 0.0} for a in db.q("SELECT id, name, cash FROM accounts WHERE kind='broker' ORDER BY name DESC")}
+    for r in db.q("SELECT p.account, SUM(p.qty*r.price) v FROM positions p JOIN prices r USING(isin) GROUP BY p.account"):
+        if r["account"] in out:
+            out[r["account"]]["titles"] = r["v"]
+    return out
 
 
 def _spark(isin: str, price: float | None, points: int = 40) -> list[float]:
@@ -443,6 +454,40 @@ def history(span: str, everything: bool = True) -> list[dict]:
             money = everyday(p["t"][:10])
             p["value"], p["invested"] = round(p["value"] + value + money, 2), round(p["invested"] + paid + money, 2)
     return points
+
+
+def depot_days(aid: str, days: list[str]) -> list[tuple[float, float]]:
+    """Cash und Wert der Titel eines Depots an diesen Tagen, aufsteigend.
+
+    Gemessen wird das einmal am Tag. Davor zählt der heutige Bestand ohne spätere Käufe.
+    """
+    seen = {r["day"]: (r["cash"], r["titles"]) for r in db.q("SELECT day, cash, titles FROM account_days WHERE account=? ORDER BY day", aid)}
+    known, first = list(seen), min(seen, default="9999")
+    trades = defaultdict(list)
+    for t in db.q("SELECT isin, day, qty FROM trades WHERE account=?", aid):
+        trades[t["isin"]].append((t["day"], t["qty"]))
+    titles = []
+    if days[0] < first:
+        held = {r["isin"]: r for r in db.q("SELECT p.isin, p.qty, r.price FROM positions p LEFT JOIN prices r USING(isin) WHERE p.account=?", aid)}
+        for isin in held.keys() | trades.keys():
+            closes = db.q("SELECT day, close FROM closes WHERE isin=? ORDER BY day", isin)
+            now = held.get(isin)
+            titles.append((now["qty"] if now else 0.0, trades[isin], [c["day"] for c in closes], [c["close"] for c in closes], (now["price"] if now else None) or 0.0))
+    balances = db.q("SELECT day, balance FROM cash_days WHERE account=? ORDER BY day", aid)
+    cash_days, cash = [b["day"] for b in balances], (db.one("SELECT cash FROM accounts WHERE id=?", aid) or {"cash": 0.0})["cash"]
+    out = []
+    for day in days:
+        if day >= first:
+            out.append(seen[known[bisect_right(known, day) - 1]])
+            continue
+        value = 0.0
+        for qty, bought, on, close, price in titles:
+            n = max(0.0, qty - sum(q for d, q in bought if d > day))
+            k = bisect_right(on, day)
+            value += n * (close[k - 1] if k else close[0] if close else price)
+        k = bisect_right(cash_days, day)
+        out.append((balances[k - 1]["balance"] if k else 0.0 if balances else cash, value))
+    return out
 
 
 def saving_rate() -> float | None:

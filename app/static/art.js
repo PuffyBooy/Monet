@@ -14,6 +14,9 @@ const ART = {
 const WORDS = [["bike", /fahrrad|rennrad|mountainbike|e-?bike|bicycle|gravel/i], ["motor", /motor(rad|bike|cycle)|moped|roller|scooter|vespa|yamaha|ktm|ducati|kawasaki|harley|triumph|aprilia|enduro/i], ["phone", /phone|handy|galaxy|pixel/i]];
 const BY = { vehicle: "car", watch: "watch", tech: "laptop", property: "house", collectible: "frame", other: "box" };
 const choose = a => { const text = `${a.name} ${a.details ?? ""}`, open = ["vehicle", "tech", "other"].includes(a.category); return (open && WORDS.find(([, r]) => r.test(text))?.[0]) || BY[a.category] || "box"; };
+/** Zeichnung für ein Sparziel, nur aus seinem Namen erkannt. */
+const GOALS = [...WORDS, ["house", /wohnung|haus|eigenheim|küche|apartment|\b(flat|house|home)\b/i], ["car", /\b(auto|car|tesla|bmw|audi|vw)\b/i], ["watch", /\b(uhr|watch|rolex|omega)\b/i], ["laptop", /laptop|macbook|computer|\bpc\b/i]];
+export const goalSketch = name => { const [ground, d] = ART[GOALS.find(([, r]) => r.test(name))?.[0] ?? "box"]; return svg(`0 0 320 ${ground}`, d); };
 
 const NS = "http://www.w3.org/2000/svg";
 function svg(box, d, mirror) {

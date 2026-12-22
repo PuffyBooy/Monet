@@ -119,7 +119,10 @@ def _transactions(**filters):
 def _goals():
     out = connector.savings_goals()
     if not _daily():
-        out["goals"] = [g for g in out["goals"] if g["source"] in ("depot", "own")]
+        out["accounts"] = [a for a in out["accounts"] if a["kind"] == "broker"]
+        shown = {a["id"] for a in out["accounts"]}
+        out["goals"] = [g for g in out["goals"] if g["source"] in ("depot", "own") or (g["source"] == "pick" and all(p["account"] in shown for p in g["parts"]))]
+        out["counted_twice"] = None
     return out
 
 

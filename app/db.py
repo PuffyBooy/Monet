@@ -105,14 +105,21 @@ CREATE INDEX IF NOT EXISTS tx_day ON tx(day);
 CREATE INDEX IF NOT EXISTS tx_key ON tx(key);
 CREATE TABLE IF NOT EXISTS dividends(isin TEXT, day TEXT, amount REAL NOT NULL, PRIMARY KEY(isin, day));
 CREATE TABLE IF NOT EXISTS held(day TEXT, isin TEXT, qty REAL NOT NULL, PRIMARY KEY(day, isin));
+CREATE TABLE IF NOT EXISTS account_days(
+  account TEXT, day TEXT, cash REAL NOT NULL, titles REAL NOT NULL, PRIMARY KEY(account, day));
 CREATE TABLE IF NOT EXISTS goals(
   id INTEGER PRIMARY KEY, name TEXT NOT NULL, target REAL NOT NULL, source TEXT NOT NULL, saved REAL NOT NULL,
   monthly REAL NOT NULL, rate REAL NOT NULL, due TEXT, created INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS goal_saved(goal INTEGER NOT NULL, day TEXT NOT NULL, amount REAL NOT NULL, PRIMARY KEY(goal, day));
+CREATE TABLE IF NOT EXISTS goal_photos(
+  goal INTEGER PRIMARY KEY, image TEXT NOT NULL, width INTEGER NOT NULL, height INTEGER NOT NULL, color TEXT, cut INTEGER NOT NULL, at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS reviews(month TEXT PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS analyses(
   id INTEGER PRIMARY KEY, thread INTEGER NOT NULL, question TEXT NOT NULL, created INTEGER NOT NULL, data TEXT);
 CREATE TABLE IF NOT EXISTS rules(key TEXT PRIMARY KEY, category TEXT NOT NULL, source TEXT NOT NULL);
 """
+# steps: Beträge über dem Mindestbetrag. parts: welches Geld bei source='pick' zählt. Beides als JSON, siehe goals.py.
+GOAL_COLUMNS = {"steps": "TEXT NOT NULL DEFAULT '[]'", "parts": "TEXT NOT NULL DEFAULT '[]'"}
 
 
 class Locked(RuntimeError):
@@ -133,6 +140,14 @@ class Store:
         if pages:
             self.conn.execute(f"PRAGMA max_page_count={pages}")
         self.conn.executescript(schema)
+
+    def add_columns(self, table: str, columns: dict[str, str]) -> "Store":
+        """Ergänzt Spalten, die es in älteren Versionen noch nicht gab."""
+        known = {c["name"] for c in self.q(f"PRAGMA table_info({table})")}
+        for name, kind in columns.items():
+            if name not in known:
+                self.q(f"ALTER TABLE {table} ADD COLUMN {name} {kind}")
+        return self
 
     def close(self) -> None:
         with self.lock:
@@ -222,10 +237,7 @@ def init() -> None:
     app_key = config.KEY_FILE.read_bytes().strip()
     _fernet = Fernet(app_key)
     login = Store(config.DATA_DIR / "login.db", LOGIN_SCHEMA, hashlib.sha256(b"login.db:" + app_key).hexdigest())
-    known = {c["name"] for c in login.q("PRAGMA table_info(users)")}
-    for name, kind in LOGIN_COLUMNS.items():
-        if name not in known:
-            login.q(f"ALTER TABLE users ADD COLUMN {name} {kind}")
+    login.add_columns("users", LOGIN_COLUMNS)
     login.q("INSERT OR IGNORE INTO users(id,name,handle,key,created) VALUES(?,'','owner',?,?)", OWNER, new_key(), int(time.time()))
     _adopt_old_login()
 
@@ -327,6 +339,10 @@ def size(user: int) -> int:
     return path.stat().st_size if path.exists() else 0
 
 
+def _open(path: Path, key: str, pages: int) -> Store:
+    return Store(path, SCHEMA, key, pages).add_columns("goals", GOAL_COLUMNS)
+
+
 def _store() -> Store:
     user = current()
     with _stores_lock:
@@ -337,7 +353,7 @@ def _store() -> Store:
                 raise RuntimeError("Diesen Nutzer gibt es nicht")
             if not row["key"]:
                 raise Locked("Die Daten sind gesperrt")
-            _stores[user] = Store(_path(user), SCHEMA, decrypt(row["key"]), row["open"] * OPEN_PAGES)
+            _stores[user] = _open(_path(user), decrypt(row["key"]), row["open"] * OPEN_PAGES)
         return _stores[user]
 
 
@@ -375,13 +391,13 @@ def unlock(user: int, key: str) -> None:
             return
         path, pages = _path(user), login.one("SELECT open FROM users WHERE id=?", user)["open"] * OPEN_PAGES
         try:
-            store = Store(path, SCHEMA, key, pages)
+            store = _open(path, key, pages)
         except sqlite3.DatabaseError:
             # Der Server ist genau zwischen Schlüsselwechsel und Dateitausch stehen geblieben.
             if not path.with_suffix(".new").exists():
                 raise
             _take_copy(path)
-            store = Store(path, SCHEMA, key, pages)
+            store = _open(path, key, pages)
         _stores[user] = store
         login.q("UPDATE users SET empty=0 WHERE id=? AND empty=1", user)
 

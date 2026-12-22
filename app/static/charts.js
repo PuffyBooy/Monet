@@ -1,5 +1,5 @@
 import { say, LOCALE } from "./i18n.js";
-import { h, money, num, pct } from "./util.js";
+import { h, money, num, pct, whole } from "./util.js";
 import { still, tween } from "./feel.js";
 const NS = "http://www.w3.org/2000/svg";
 const s = (tag, attrs, ...kids) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); e.append(...kids.filter(k => k != null)); return e; };
@@ -88,6 +88,45 @@ export function lineChart(box, points, { second, price, percent, span, wide, dra
   };
   box.onpointermove = move; box.onpointerdown = move; box.onpointerleave = leave; box.onpointercancel = leave;
   return shape;
+}
+
+/** Weg zu einem Sparziel: bisher als Linie, ab heute gepunktet, jede Stufe als Strich. Der erste Punkt der Prognose ist heute. */
+export function goalChart(box, past, future, stages, span) {
+  box.replaceChildren();
+  const W = box.clientWidth, H = box.clientHeight;
+  if (!W || !H) return;
+  const now = Date.parse(future[0].t), back = { "3M": 92, "1J": 366 }[span], months = { "3M": 3, "1J": 12 }[span];
+  if (back) { past = past.filter(p => now - Date.parse(p.t) <= back * 864e5); future = future.slice(0, months + 1); }
+  // Der letzte gemessene Punkt ist schon heute, die Prognose schließt dort an.
+  const all = [...past.slice(0, -1), ...future];
+  if (all.length < 2) { box.append(h("div.empty", {}, say("Für diesen Zeitraum gibt es noch zu wenige Werte. Sie sammeln sich ab jetzt von selbst."))); return; }
+  const time = all.map(p => Date.parse(p.t)), first = past.length - 1, bottom = H - 26, right = W - 7, most = Math.max(...all.map(p => p.value)), shown = back ? stages.filter(s => s.amount <= most * 1.35) : stages;
+  let lo = Math.min(...all.map(p => p.value), ...shown.map(s => s.amount)), hi = Math.max(most, ...shown.map(s => s.amount)); const pad = (hi - lo || hi * .02 || 1) * .1; lo = Math.max(0, lo - pad); hi += pad;
+  const X = t => (t - time[0]) / (time.at(-1) - time[0] || 1) * right, Y = v => 10 + (hi - v) / (hi - lo) * (bottom - 10), date = (t, o) => new Date(t).toLocaleDateString(LOCALE, { timeZone: "UTC", ...o });
+  const path = (from, to) => all.slice(from, to).map((p, i) => `${i ? "L" : "M"}${X(time[from + i]).toFixed(1)} ${Y(p.value).toFixed(1)}`).join("");
+  const svg = s("svg", { role: "img", "aria-label": say("Von {0} auf {1}", money(all[0].value), money(all.at(-1).value)) }), x = X(now);
+  // Liegen zwei Stufen eng beisammen, steht eine links und eine rechts. Für mehr ist kein Platz.
+  const ends = [[0, "start"], [right, "end"]], used = [[], []];
+  for (const { name, amount } of shown) {
+    const y = Y(amount), side = used.findIndex(l => l.every(o => Math.abs(o - y) > 15));
+    svg.append(s("line", { x1: 0, x2: right, y1: y, y2: y, stroke: "var(--ref)", "stroke-dasharray": "6 5" }));
+    if (side >= 0) { used[side].push(y); svg.append(s("text", { x: ends[side][0], y: y - 6, "text-anchor": ends[side][1], stroke: "var(--bg)", "stroke-width": 4, "paint-order": "stroke" }, `${name} ${whole(amount)}`)); }
+  }
+  const line = { fill: "none", stroke: "var(--chart)", "stroke-width": 2.5, "stroke-linejoin": "round", "stroke-linecap": "round" };
+  if (first > 0) svg.append(s("path", { d: path(0, first + 1), ...line }));
+  if (future.length > 1) svg.append(s("path", { d: path(first), ...line, "stroke-dasharray": "1 6" }));
+  const short = time.at(-1) - time[0] > 200 * 864e5 ? { month: "short", year: "numeric" } : { day: "numeric", month: "short" };
+  svg.append(s("text", { x: 0, y: H - 5 }, date(time[0], short)), s("text", { x: right, y: H - 5, "text-anchor": "end" }, date(time.at(-1), short)));
+  if (x > 90 && x < right - 90) svg.append(s("text", { x, y: H - 5, "text-anchor": "middle" }, say("Heute")));
+  const cross = s("line", { y1: 8, y2: bottom, stroke: "var(--ref)", visibility: "hidden" }), dot = s("circle", { r: 5, fill: "var(--chart)", stroke: "var(--bg)", "stroke-width": 2, cx: x, cy: Y(future[0].value) }), tip = h("div.tip", { hidden: true });
+  svg.append(cross, dot); box.append(svg, tip);
+  box.onpointermove = box.onpointerdown = e => {
+    const at = e.clientX - box.getBoundingClientRect().left, i = time.reduce((best, t, k) => Math.abs(X(t) - at) < Math.abs(X(time[best]) - at) ? k : best, 0), px = X(time[i]);
+    tip.replaceChildren(h("b", {}, money(all[i].value)), i > first ? date(time[i], { month: "long", year: "numeric" }) : date(time[i], { day: "numeric", month: "short", year: "numeric" }));
+    tip.hidden = false; tip.style.left = Math.max(0, Math.min(W - tip.offsetWidth, px - tip.offsetWidth / 2)) + "px";
+    cross.setAttribute("x1", px); cross.setAttribute("x2", px); cross.setAttribute("visibility", "visible"); dot.setAttribute("cx", px); dot.setAttribute("cy", Y(all[i].value));
+  };
+  box.onpointerleave = box.onpointercancel = () => { tip.hidden = true; cross.setAttribute("visibility", "hidden"); dot.setAttribute("cx", x); dot.setAttribute("cy", Y(future[0].value)); };
 }
 
 /** Kleine Kurve ohne Achsen für die Liste. */

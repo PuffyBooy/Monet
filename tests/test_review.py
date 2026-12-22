@@ -109,7 +109,7 @@ def test_goals_know_what_counts():
     db.q("INSERT INTO accounts(id,name,cash,kind) VALUES('g','Giro',200,'giro')")
     for source in goals.SOURCES:
         goals.save(None, source, 1000, source, 77, 10, 5, None)
-    assert {g["name"]: g["have"] for g in goals.listing(engine.value_now()["value"])} == {"depot": 500, "all": 700, "wallet": 200, "own": 77}
+    assert {g["name"]: g["have"] for g in goals.listing(engine.value_now()["value"])} == {"depot": 500, "all": 700, "wallet": 200, "own": 77, "pick": 77}
 
 
 def fill_month():

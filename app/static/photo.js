@@ -2,17 +2,17 @@ import { say } from "./i18n.js";
 import { api, h, toast } from "./util.js";
 import { drawing, sketch } from "./art.js";
 
-/** Freigestellte Fotos der Sachwerte. Der Server schickt sie nur an angemeldete Geräte, hier bleiben sie im Speicher. */
+/** Fotos der Sachwerte und Sparziele, meist freigestellt. path sagt, wo ein Foto liegt, ohne ist es ein Sachwert. Der Server schickt sie nur an angemeldete Geräte, hier bleiben sie im Speicher. */
 const pictures = new Map(), running = new Map();
 let boxes = [];
-const key = a => `${a.id}:${a.photo.at}`;
+const path = a => a.path ?? "/assets/" + a.id, key = a => `${path(a)}:${a.photo.at}`;
 function picture(a) {
   const k = key(a);
-  if (!pictures.has(k)) pictures.set(k, api(`/assets/${a.id}/photo`).then(r => { pictures.set(k, r.image); return r.image; }).catch(e => { pictures.delete(k); throw e; }));
+  if (!pictures.has(k)) pictures.set(k, api(path(a) + "/photo").then(r => { pictures.set(k, r.image); return r.image; }).catch(e => { pictures.delete(k); throw e; }));
   return pictures.get(k);
 }
 /** Bild mit fester Größe, damit nichts springt, bis es da ist. */
-function image(a) {
+export function image(a) {
   const el = h("img", { alt: "", width: a.photo.width, height: a.photo.height, decoding: "sync", draggable: "false" }), src = picture(a);
   if (typeof src === "string") el.src = src; else src.then(s => { el.src = s; }, () => {});
   return el;
@@ -28,32 +28,44 @@ async function shrink(file) {
   g.fillStyle = "#fff"; g.fillRect(0, 0, canvas.width, canvas.height); g.drawImage(bitmap, 0, 0, canvas.width, canvas.height); bitmap.close();
   return canvas;
 }
-async function add(a, file, load) {
-  if (!file || running.has(a.id)) return;
+/** Lädt ein Foto hoch. whole: ohne Freistellen. */
+export async function add(a, file, load, whole) {
+  const id = path(a);
+  if (!file || running.has(id)) return;
   try {
     const canvas = await shrink(file), form = new FormData();
     form.append("file", await new Promise(r => canvas.toBlob(r, "image/jpeg", .9)), "foto.jpg");
-    running.set(a.id, canvas.toDataURL("image/jpeg", .8)); refill(a.id);
-    const photo = await api(`/assets/${a.id}/photo`, form);
-    running.delete(a.id); refill(a.id, photo);
-  } catch (e) { running.delete(a.id); refill(a.id); return toast(e.message); }
+    if (whole) form.append("whole", "true");
+    running.set(id, canvas.toDataURL("image/jpeg", .8)); refill(id);
+    const photo = await api(id + "/photo", form);
+    running.delete(id); refill(id, photo);
+  } catch (e) { running.delete(id); refill(id); return toast(e.message); }
   await load().catch(e => toast(e.message));
 }
-async function drop(a, load) { await api(`/assets/${a.id}/photo`, null, "DELETE"); refill(a.id, null); await load(); }
+export async function drop(a, load) { await api(path(a) + "/photo", null, "DELETE"); refill(path(a), null); await load(); }
 
 /** Zeichnet alle offenen Bühnen dieses Gegenstands neu, ohne den Rest der Seite anzufassen. */
 function refill(id, photo) {
   boxes = boxes.filter(b => b.el.isConnected);
-  for (const b of boxes) if (b.a.id === id) { if (photo !== undefined) b.a.photo = photo; b.fill(!!photo); }
+  for (const b of boxes) if (path(b.a) === id) { if (photo !== undefined) b.a.photo = photo; b.fill(!!photo); }
 }
+/** Zeichnet el mit fill neu, sobald sich am Foto etwas ändert. */
+export function keep(a, el, fill) {
+  boxes.push({ a, el, fill }); fill();
+  if (boxes.length > 40) setTimeout(() => { boxes = boxes.filter(b => b.el.isConnected); });
+  return el;
+}
+export const pickPhoto = (label, chosen) => h("label.text.pickfile", {}, label, h("input.unseen", { type: "file", accept: "image/*", onchange: e => chosen(e.target.files[0]) }));
+/** Vorschau, solange der Server am Foto arbeitet, sonst null. */
+export const cutting = (a, text = say("Wird freigestellt …")) => running.has(path(a)) ? h("div.cutting", { role: "status" }, h("img", { src: running.get(path(a)), alt: "" }), h("span", {}, text)) : null;
 /** Bühne für einen Gegenstand: freigestelltes Foto mit Spiegelung im Wasser, sonst die Strichzeichnung. */
 export function stage(a, load) {
   const el = h("div.stage");
-  const pick = label => h("label.text.pickfile", {}, label, h("input.unseen", { type: "file", accept: "image/*", onchange: e => add(a, e.target.files[0], load) }));
+  const pick = label => pickPhoto(label, file => add(a, file, load));
   const fill = fresh => {
-    const preview = running.get(a.id);
+    const preview = cutting(a);
     el.style.setProperty("--c", a.photo?.color ?? "var(--accent)");
-    if (preview) return el.replaceChildren(h("div.cutting", { role: "status" }, h("img", { src: preview, alt: "" }), h("span", {}, say("Wird freigestellt …"))));
+    if (preview) return el.replaceChildren(preview);
     if (!a.photo) return el.replaceChildren(drawing(a), a.can_cut === false ? "" : h("div.photo-acts", {}, pick(say("Foto hinzufügen"))));
     const front = image(a), mirror = h("div.mirror", { "aria-hidden": "true" }, image(a)); front.alt = a.name;
     const cut = h("div.cut" + (fresh ? ".fresh" : ""), {}, front, mirror);
@@ -61,7 +73,5 @@ export function stage(a, load) {
     cut.style.setProperty("--w", Math.round(Math.min(400, 270 * a.photo.width / a.photo.height)) + "px");
     el.replaceChildren(cut, h("div.photo-acts", {}, pick(say("Foto ändern")), h("button.text", { onclick: () => drop(a, load) }, say("Entfernen"))));
   };
-  boxes.push({ a, el, fill }); fill();
-  if (boxes.length > 40) setTimeout(() => { boxes = boxes.filter(b => b.el.isConnected); });
-  return el;
+  return keep(a, el, fill);
 }

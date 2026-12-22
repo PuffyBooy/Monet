@@ -33,7 +33,7 @@ Investments, bank accounts, spending, savings goals and belongings in one web ap
 - **Ask your numbers**: ask in your own words about your portfolio, risk, spending or savings goals. Claude looks things up and calculates, and the app checks every amount in the answer against your data.
 - **Daily recap**: a painting that matches the day, a dry joke and a real quote, then winners, losers and a comparison with the DAX and S&P 500 for every trading day since your first purchase.
 - **Weekly recap**: a new painting every Sunday with one poplar for each trading day, the taller the better. With winners, losers, spending and what comes next.
-- **Savings goals**: progress and a forecast with an adjustable savings rate.
+- **Savings goals**: a photo that fills with colour as you save, a minimum and a wished amount with what is still missing, the progress so far and a forecast. You choose which accounts count, or only their cash, securities or a fixed amount, and the app tells you when two goals count the same money.
 - **Belongings**: motorbike, watch or electronics with their estimated value and depreciation. Tell the AI what has changed, and it estimates again. Add a photo and the app cuts the item out of its background, on your own server.
 - **Several users**: invite your family, everyone with their own sign-in and separate, encrypted data.
 - **Friends**: compare returns as curves, a boxing match or a weekly regatta. For each friend you choose whether they see percentages, amounts, the names of your shares or nothing.

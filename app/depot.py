@@ -133,7 +133,7 @@ def remove(aid: str) -> None:
     if db.one("SELECT 1 FROM tx WHERE account=? LIMIT 1", aid):
         raise Refused("Zu diesem Depot gibt es Umsätze, darum bleibt es.")
     with db.tx():
-        for table in ("positions", "trades", "cash_days"):
+        for table in ("positions", "trades", "cash_days", "account_days"):
             db.q(f"DELETE FROM {table} WHERE account=?", aid)
         db.q("DELETE FROM accounts WHERE id=?", aid)
     spending.pair_transfers()
