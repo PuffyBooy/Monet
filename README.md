@@ -151,6 +151,8 @@ Without an invitation nobody gets in. Under **Settings → Registration** the ow
 1. Add a privacy notice, terms of use and a legal notice. There are drafts for each in English and German. They have not been checked by a lawyer and have parts you need to fill in.
 2. Choose **With a code** and send the link to your testers. **Everyone** opens the app to anyone on the internet.
 
+New users start with the portfolio only and add spending and belongings under **Settings → Sections**. For the owner everything is on.
+
 People agree to the texts when they sign up. The app stores which version they agreed to and when, and asks again after a change. Those who sign up themselves get 50 MB of space, the number of places is limited, and empty unused accounts disappear after a week. The owner can turn off the AI and the connector for others too.
 
 If you let other people store their financial data with you, you are responsible for it under the GDPR.

@@ -12,7 +12,7 @@ from datetime import date, timedelta
 
 import anthropic
 
-from . import config, db, quotes, valuation
+from . import areas, config, db, quotes, valuation
 
 log = logging.getLogger("spending")
 CATEGORIES = {
@@ -348,7 +348,7 @@ def _person(name: str) -> bool:
 
 def sort_unknown() -> int:
     """Lässt Claude unbekannte Händler zuordnen. Übermittelt werden nur Händlernamen, keine Beträge, Tage oder Konten."""
-    if not valuation.ready():
+    if not valuation.ready() or "daily" not in areas.on():
         return 0
     asked = set(db.get("ai_asked", []))
     rows = [r for r in db.q("SELECT key, MAX(name) name, MAX(mcc) mcc FROM tx WHERE source='none' AND amount<0 AND account<>'cash' GROUP BY key")

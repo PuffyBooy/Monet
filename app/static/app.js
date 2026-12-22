@@ -81,9 +81,9 @@ function home() {
       h("div.stats", {}, tile(say("Heute"), brief(data.day, true), pct(data.day_pct, true, 2), data.day), tile(say("Seit Kauf"), brief(data.gain, true), data.gain_pct == null ? "" : pct(data.gain_pct), data.gain),
         tile(say("Investiert"), brief(data.cost)), tile("Cash", brief(data.cash), data.total ? pct(data.cash / data.total * 100, false) : ""))),
     h("div.columns", {}, h("div.main", {}, card(say("Größte Positionen"), more(say("Alle"), () => go("list")), h("ul.rows", {}, ...data.positions.slice(0, 5).map(positionRow))), dayCard()),
-    h("div.side", {}, tilesCard(), goalsCard(load), dailyCard(() => go("daily")),
+    h("div.side", {}, tilesCard(), goalsCard(load), has("daily") ? dailyCard(() => go("daily")) : null,
       card(say("Verteilung"), more(say("Analyse"), () => go("split")), strip(k), h("ul.shares", {}, ...k.map(i => h("li", {}, shareRow(i, money(i.value), pct(i.share * 100, false)))))),
-      data.assets.length ? card(say("Sachwerte"), more(say("Alle"), () => go("things")), h("ul.rows", {}, ...data.assets.slice(0, 3).map(thingRow))) : null)),
+      has("things") && data.assets.length ? card(say("Sachwerte"), more(say("Alle"), () => go("things")), h("ul.rows", {}, ...data.assets.slice(0, 3).map(thingRow))) : null)),
     () => { lineChart(chart, points, { second: "invested", span: ui.span, wide: true, draw, scrub: show }); if (draw && !counted) { counted = true; count(sum, now); } }];
 }
 /** Beim ersten Öffnen zählt der Betrag einmal hoch. */
@@ -219,10 +219,12 @@ function grow(r) {
 }
 
 // ---------- Ablauf ----------
+const has = id => !["daily", "things"].includes(id) || data.areas.includes(id);
 function render() {
   if (!data) return;
+  if (!has(ui.page)) ui.page = "home";
   const title = PAGES.find(p => p[0] === ui.page)[1], body = { home, daily: () => daily({ data, load, settings, render }), list, split, things }[ui.page](), after = typeof body.at(-1) === "function" ? body.pop() : null;
-  app.replaceChildren(h("div.rail", {}, h("div.name", {}, logo(), "Monet"), h("nav.tabs", { "aria-label": say("Bereiche") }, ...PAGES.map(([id, name, d]) => h("button", { "aria-current": id === ui.page ? "page" : null, onclick: () => go(id) }, icon(d), h("span", {}, name))))),
+  app.replaceChildren(h("div.rail", {}, h("div.name", {}, logo(), "Monet"), h("nav.tabs", { "aria-label": say("Bereiche") }, ...PAGES.filter(([id]) => has(id)).map(([id, name, d]) => h("button", { "aria-current": id === ui.page ? "page" : null, onclick: () => go(id) }, icon(d), h("span", {}, name))))),
     h("div.page", {}, h("header.top", {}, logo(), h("span.stand", {}, data.last_sync ? say("Stand {0}", clock(data.last_sync)) : ""), h("div.icons", {},
       h("button.icon", { "aria-label": say("Beträge ausblenden"), "aria-pressed": String(isHidden()), onclick: () => { setHidden(!isHidden()); render(); } }, icon(I.eye)),
       h("button.icon#refresh" + (busy ? ".spin" : ""), { "aria-label": say("Aktualisieren"), onclick: () => refresh() }, icon(I.refresh)),

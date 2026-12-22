@@ -29,7 +29,7 @@ from webauthn.helpers.structs import (
     UserVerificationRequirement,
 )
 
-from . import config, db, service
+from . import areas, config, db, service
 
 COOKIE = "__Host-monet"
 FLOW_SECONDS = 300
@@ -288,7 +288,8 @@ def setup_finish(fid: str, credential: dict, code: str, name: str, password: str
                 raise HTTPException(409, "Die App ist schon eingerichtet.")
         else:
             db.login.q("DELETE FROM invites WHERE id=?", _invited(f["token"])["id"])
-        if user is None:
+        new = user is None
+        if new:
             user = db.login.q("INSERT INTO users(name,handle,key,lock,created,open) VALUES(?,?,?,?,?,?) RETURNING id", f["name"], f["handle"],
                               None if key else db.new_key(), lock if key else None, int(time.time()), "code" in f)[0]["id"]
         for table in ("passkeys", "sessions", *db.APP_TABLES):
@@ -305,6 +306,9 @@ def setup_finish(fid: str, credential: dict, code: str, name: str, password: str
         db.change_key(user, old, key, lambda: db.login.q("UPDATE users SET key=NULL, lock=? WHERE id=?", lock, user))
     elif key:
         db.unlock(user, key)
+    if new:
+        with db.as_user(user):
+            areas.choose([])
     # Bei strenger Verschlüsselung fehlt hier das Datenpasswort, dann folgt die normale Anmeldung.
     if key or not db.strict(user):
         _start_session(user, response, key)

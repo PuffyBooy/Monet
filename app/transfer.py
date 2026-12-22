@@ -10,7 +10,7 @@ from .importer import MAX_INSTRUMENTS, ImportFailed
 # Kurse und Fondsinhalte fehlen, die lädt jede App selbst.
 TABLES = ("accounts", "instruments", "positions", "trades", "cash_days", "snapshots", "held", "assets", "asset_values", "tx", "goals", "reviews", "rules")
 # Zugänge zu Banken, Trade Republic und KI stehen hier absichtlich nicht.
-SETTINGS = {"language": str, "budgets": dict, "cash": dict, "not_recurring": list, "plans": list, "plugins": list, "theme": str, "review_auto": bool}
+SETTINGS = {"language": str, "areas": list, "budgets": dict, "cash": dict, "not_recurring": list, "plans": list, "plugins": list, "theme": str, "review_auto": bool}
 DAYS, JSON = ("day", "bought", "due"), (("assets", "estimate"), ("reviews", "data"))
 
 

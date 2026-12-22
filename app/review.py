@@ -9,7 +9,7 @@ from datetime import date, timedelta
 
 import anthropic
 
-from . import dates, db, engine, goals, quotes, spending, texts, valuation
+from . import areas, dates, db, engine, goals, quotes, spending, texts, valuation
 
 log = logging.getLogger("review")
 WORLD = "IE00B4L5Y983"
@@ -264,7 +264,7 @@ def start(wanted: str) -> None:
 def refresh() -> None:
     """Schreibt den letzten Monat ab dem 2. von selbst, höchstens ein Versuch am Tag."""
     today, wanted = quotes.vienna_day(), last_month()
-    if (not valuation.ready() or not automatic() or today[8:] < "02" or db.get("review_tried") == today or wanted < (first_month() or "9999")
+    if (not valuation.ready() or not automatic() or "daily" not in areas.on() or today[8:] < "02" or db.get("review_tried") == today or wanted < (first_month() or "9999")
             or db.one("SELECT 1 FROM reviews WHERE month=?", wanted)):
         return
     db.put("review_tried", today)

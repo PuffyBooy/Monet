@@ -263,3 +263,35 @@ def test_drafts_cannot_be_published_unread(owner, kind):
     texts = {lang: (drafts / f"{kind}-{lang}.txt").read_text("utf-8") for lang in ("de", "en")}
     owner("PUT", f"/service/documents/{kind}", texts, 400)
     assert len(texts["de"].split("\n\n")) == len(texts["en"].split("\n\n"))
+
+
+def test_new_people_start_with_the_portfolio_only(alpha, monkeypatch):
+    owner, join = alpha
+    ben, cem = join("ben"), join("cem", password=PASSWORD)
+    assert owner("GET", "/portfolio")["areas"] == ["daily", "things"]
+    assert ben("GET", "/portfolio")["areas"] == cem("GET", "/portfolio")["areas"] == []
+    ben("PUT", "/areas", {"on": ["things"]})
+    ben("PUT", "/areas", {"on": ["x"]}, 422)
+    assert ben("GET", "/portfolio")["areas"] == ["things"]
+    # Ein neuer Login für ein bestehendes Konto ändert die Auswahl nicht.
+    ids = [d["id"] for d in owner("GET", "/state")["documents"]]
+    Device("ben2").set_up(owner("POST", "/invites", {"user": uid(ben)})["url"].split("#")[1], agreed=ids)
+    with db.as_user(2):
+        assert db.get("areas") == ["things"]
+        importer.run("Datum;Betrag;Text\n01.02.2026;-5,00;Kiosk\n".encode(), balance=1)
+        assert db.get("areas") == ["daily", "things"]
+
+
+def test_ai_gets_nothing_from_a_hidden_area(monkeypatch):
+    from app import areas, review, spending, valuation
+    db.enter(db.OWNER)
+    monkeypatch.setattr(valuation, "ready", lambda: True)
+    monkeypatch.setattr(spending.anthropic, "Anthropic", lambda **k: pytest.fail("Anfrage an die KI"))
+    monkeypatch.setattr(review, "start", lambda month: pytest.fail("Anfrage an die KI"))
+    monkeypatch.setattr(review, "first_month", lambda: "2000-01")
+    monkeypatch.setattr(quotes, "vienna_day", lambda *a: "2026-12-22")
+    spending.add("cash", [{"id": "1", "day": "2026-11-02", "amount": -5, "name": "Unbekannt", "mcc": "1234"}])
+    db.q("UPDATE tx SET account='b1', source='none'")
+    areas.choose(["things"])
+    assert spending.sort_unknown() == 0
+    review.refresh()

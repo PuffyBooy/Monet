@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.routing import Route
 
-from . import actions, assets, auth, bank, config, connector, dates, db, engine, extensions, goals, logos, importer, oauth, plugins, review, service, spending, statement, texts, traderepublic, transfer, valuation, xray
+from . import actions, areas, assets, auth, bank, config, connector, dates, db, engine, extensions, goals, logos, importer, oauth, plugins, review, service, spending, statement, texts, traderepublic, transfer, valuation, xray
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 log = logging.getLogger("app")
@@ -183,6 +183,10 @@ class Switch(BaseModel):
     on: bool
 
 
+class Areas(BaseModel):
+    on: list[Literal[*areas.ALL]] = Field(max_length=len(areas.ALL))
+
+
 class Allow(BaseModel):
     features: list[Literal[*service.FEATURES]] = Field(max_length=len(service.FEATURES))
 
@@ -274,6 +278,12 @@ def set_language(body: Language, _=Depends(auth.require)):
 def welcome(_=Depends(auth.require)):
     """Die geführte Einrichtung der eigenen Zugänge ist abgeschlossen."""
     db.put("welcome", True)
+    return {"ok": True}
+
+
+@app.put("/api/areas")
+def set_areas(body: Areas, _=Depends(auth.require)):
+    areas.choose(body.on)
     return {"ok": True}
 
 

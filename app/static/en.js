@@ -725,5 +725,9 @@ export default {
 "Diese Anbindung bietet der Betreiber hier nicht an.": "The operator does not offer this connection here.",
 "Deine Daten sind eingelesen. Banken und KI verbindest du neu.": "Your data has been imported. Connect banks and AI again.",
 "{0}: {1} neue Umsätze übernommen, {2} waren schon da.": "{0}: {1} new transactions imported, {2} were already there.",
-"Dein Speicherplatz ist voll.": "Your storage is full."
+"Dein Speicherplatz ist voll.": "Your storage is full.",
+"Depot und Analyse sind immer da. Was du ausschaltest, siehst du nur nicht mehr. Deine Daten bleiben und zählen weiter zum Gesamtvermögen.": "Portfolio and analysis are always there. What you turn off is only hidden. Your data stays and still counts towards your net worth.",
+"Girokonten, Ausgaben, Budgets und Bargeld": "Current accounts, spending, budgets and cash",
+"Motorrad, Uhr, Technik mit geschätztem Wert": "Motorbike, watch, electronics with an estimated value",
+"Du beginnst mit dem Depot. Alltag und Sachwerte schaltest du in den Einstellungen dazu.": "You start with the portfolio. You can add spending and belongings in the settings."
 };

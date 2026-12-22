@@ -149,6 +149,8 @@ Ohne Einladung kommt niemand herein. Unter **Einstellungen → Registrierung** k
 1. Datenschutz, Nutzungsbedingungen und Impressum hinterlegen. Für alle drei gibt es Entwürfe auf Deutsch und Englisch. Sie sind nicht rechtlich geprüft und haben Stellen, die du ausfüllen musst.
 2. **Mit Code** wählen und den Link an die Testpersonen schicken. **Für alle** öffnet die App für jeden im Internet.
 
+Neue Nutzer beginnen nur mit dem Depot und schalten Alltag und Sachwerte unter **Einstellungen → Bereiche** dazu. Beim Besitzer ist alles an.
+
 Bei der Registrierung stimmt man den Texten zu. Die App speichert, welcher Fassung jemand wann zugestimmt hat, und fragt nach einer Änderung noch einmal. Wer sich selbst registriert, bekommt 50 MB Platz, die Zahl der Plätze ist begrenzt, und leere, unbenutzte Konten verschwinden nach einer Woche. Auch die KI und den Connector kann der Besitzer für andere abschalten.
 
 Speichern andere ihre Finanzdaten bei dir, bist du nach der DSGVO dafür verantwortlich.

@@ -70,6 +70,11 @@ function csvCard(bank, again, ctx) {
       const r = await api("/import", fd); await ctx.load(); await again(); toast(message(r.message)); }));
 }
 
+/** Übersicht, Depot und Analyse gibt es immer, den Rest schaltet jeder für sich dazu. */
+const areasCard = (areas, again, ctx) => card(say("Bereiche"), h("p.muted", {}, say("Depot und Analyse sind immer da. Was du ausschaltest, siehst du nur nicht mehr. Deine Daten bleiben und zählen weiter zum Gesamtvermögen.")),
+  ...[["daily", say("Alltag"), say("Girokonten, Ausgaben, Budgets und Bargeld")], ["things", say("Sachwerte"), say("Motorrad, Uhr, Technik mit geschätztem Wert")]].map(([id, name, about]) => h("label.switch", {}, h("span.grow", {}, name, h("small", {}, about)),
+    h("input", { type: "checkbox", role: "switch", checked: areas.includes(id), onchange: act(async () => { await api("/areas", { on: areas.includes(id) ? areas.filter(a => a !== id) : [...areas, id] }, "PUT"); await ctx.load(); again(); }) }))));
+
 const aiCard = (ai, again) => card(say("KI"), h("p.muted", {}, ai.ready ? say("Aktiv. Claude schätzt deine Sachwerte alle 30 Tage, ordnet unbekannte Händler zu und schreibt den Monatsrückblick.") : say("Claude schätzt den Wert deiner Sachwerte, ordnet Händler zu, die die App nicht kennt, und schreibt den Monatsrückblick. Dafür brauchst du einen eigenen API-Schlüssel, abgerechnet wird nach Verbrauch.")),
   ai.ready ? h("label.switch", {}, h("span.grow", {}, say("Monatsrückblick von selbst schreiben")), h("input", { type: "checkbox", role: "switch", checked: ai.review, onchange: e => act(() => api("/review", { on: e.target.checked }, "PUT"))() })) : null,
   h("p.small.muted", {}, say("An Claude gehen für Sachwerte die Angaben zum Gegenstand, für die Zuordnung nur Händlernamen. Für den Monatsrückblick gehen auch Beträge hin: Summen je Kategorie, die größten Händler, dein Depot und deine Sparziele. Personennamen filtert die App vorher heraus, Kontonummern und Verwendungszwecke gehen nie hinaus.")),
@@ -132,7 +137,7 @@ export async function welcome(done, off, step = +(store("welcome") || 0)) {
   const ctx = { load: nothing, refresh: () => api("/refresh", {}) };
   const steps = [
     off.includes("tr") ? null : [tr && tr.status !== "file", () => brokerCard(tr, again, ctx)],
-    off.includes("bank") ? [bank.accounts.length > 0, () => csvCard(bank, again, ctx)] : [bank.accounts.length > 0, () => bankCard(bank, again, ctx)],
+    !portfolio.areas.includes("daily") ? null : off.includes("bank") ? [bank.accounts.length > 0, () => csvCard(bank, again, ctx)] : [bank.accounts.length > 0, () => bankCard(bank, again, ctx)],
     off.includes("ai") ? null : [ai.ready, () => aiCard(ai, again)],
     [portfolio.positions.length > 0, () => fileCard(again, ctx)]].filter(Boolean);
   step = Math.min(step, steps.length - 1);
@@ -141,6 +146,7 @@ export async function welcome(done, off, step = +(store("welcome") || 0)) {
     await api("/welcome", {}, "PUT"); store("welcome", ""); done();
   };
   gate(say("Deine Zugänge"), h("p.muted", {}, say("Schritt {0} von {1}. Verwende hier nur deine eigenen Zugänge, sie gehören nur zu deinem Login.", step + 1, steps.length)), show(),
+    portfolio.areas.length ? null : h("p.small.muted", {}, say("Du beginnst mit dem Depot. Alltag und Sachwerte schaltest du in den Einstellungen dazu.")),
     h(ready ? "button.primary" : "button.text", { onclick: act(next) }, ready ? step + 1 < steps.length ? say("Weiter") : say("Weiter zur App") : say("Habe ich nicht, überspringen")),
     step ? h("button.text", { onclick: act(() => welcome(done, off, step - 1)) }, say("Zurück")) : null);
   scrollTo(0, 0);
@@ -150,9 +156,9 @@ export async function welcome(done, off, step = +(store("welcome") || 0)) {
 export async function openSettings(ctx) {
   const [keys, ai, bank, privacy, people, apps] = await Promise.all([api("/passkeys"), api("/ai"), api("/bank"), api("/privacy"), api("/users"), api("/apps")]);
   const service = people.owner ? await api("/service") : null, { documents } = await api("/state"), has = k => !ctx.off.includes(k);
-  const again = () => openSettings(ctx), tr = ctx.data().accounts.find(a => a.id === "tr");
+  const areas = ctx.data().areas, daily = areas.includes("daily"), again = () => openSettings(ctx), tr = ctx.data().accounts.find(a => a.id === "tr");
   dialog.replaceChildren(h("div.sheet", {}, h("header.bar", {}, h("h1", {}, say("Einstellungen")), h("button.done", { onclick: () => dialog.close() }, say("Fertig"))),
-    has("tr") ? brokerCard(tr, again, ctx) : null, has("bank") ? bankCard(bank, again, ctx) : null, csvCard(bank, again, ctx), fileCard(again, ctx), has("ai") ? aiCard(ai, again) : null, has("apps") ? appsCard(apps, card, sure, again) : null, pluginsCard(card, ctx.plugins),
+    areasCard(areas, again, ctx), has("tr") ? brokerCard(tr, again, ctx) : null, daily && has("bank") ? bankCard(bank, again, ctx) : null, daily ? csvCard(bank, again, ctx) : null, fileCard(again, ctx), has("ai") ? aiCard(ai, again) : null, has("apps") ? appsCard(apps, card, sure, again) : null, pluginsCard(card, ctx.plugins),
     people.owner ? peopleCard(people, again) : null, service ? serviceCard(service, card, again) : null,
     privacyCard(privacy.strict, again),
     card(say("Sprache"), seg(say("Sprache"), LANGS, lang, choose), ai.ready ? h("p.small.muted", {}, say("Neue KI-Texte schreibt Claude ab jetzt in dieser Sprache.")) : null),

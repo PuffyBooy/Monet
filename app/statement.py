@@ -10,7 +10,7 @@ import time
 from collections import Counter
 from datetime import datetime
 
-from . import db, spending
+from . import areas, db, spending
 
 DAY = ("buchungsdatum", "buchungstag", "datum", "date", "valutadatum")
 AMOUNT = ("betrag", "betrag (€)", "betrag (eur)", "amount")
@@ -120,6 +120,8 @@ def run(text: str, name: str = "", balance: float | None = None) -> str:
     known = db.one("SELECT name, cash FROM accounts WHERE id=?", aid)
     if not known and balance is None:
         raise Unreadable("Gib beim ersten Mal auch den Kontostand an, der gerade bei deiner Bank steht.")
+    # Wer einen Kontoauszug einliest, will ihn auch sehen.
+    areas.turn_on("daily")
     with db.tx():
         if not known:
             db.q("INSERT INTO accounts(id,name,kind) VALUES(?,?,'giro')", aid, name)
