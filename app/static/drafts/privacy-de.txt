@@ -34,7 +34,7 @@ Server: [Name und Land des Hosters, oder: ein eigener Server in Österreich]
 Yahoo Finance und iShares: Kennnummern der Wertpapiere für Kurse und Fondsinhalte, ohne Stückzahlen und ohne deinen Namen.
 Trade Republic: Kennnummern der Wertpapiere für Markenfarben. Verbindest du dein Konto, auch deine Anmeldung.
 Enable Banking (Finnland): nur wenn du eine Bank verbindest, die Abfragen zu deinen Konten.
-Anthropic (USA): nur wenn du einen eigenen Schlüssel für die KI einträgst. Dann gehen Händlernamen, Angaben zu Sachwerten und für den Monatsrückblick Summen hin, ohne Personennamen und Kontonummern.
+Anthropic (USA): nur wenn du einen eigenen Schlüssel für die KI einträgst. Dann gehen Händlernamen, Angaben zu Sachwerten und für den Monatsrückblick Summen hin. Stellst du in der Analyse eine Frage, gehen die Frage und die dafür nachgelesenen Zahlen hin, auch einzelne Umsätze. Personennamen aus Umsätzen und Kontonummern gehen nicht hin.
 GitHub (USA): nur wenn du die Plugin-Seite öffnest, ohne Daten von dir.
 Apps, die du selbst verbindest: alles, was sie abfragen.
 [Prüfen: Grundlage für die Übermittlung in Länder außerhalb der EU]

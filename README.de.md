@@ -30,6 +30,7 @@ Depot, Girokonten, Ausgaben, Sparziele und Sachwerte in einer Web-App, die sich 
 - **Alltag**: Ausgaben je Woche und Monat, automatische Kategorien, Budgets, erkannte Fixkosten und Bargeld.
 - **Depot**: alle Positionen mit kleiner Kurve, Kursverlauf und Käufen, dazu ein Kalender für Dividenden und Sparpläne.
 - **Analyse**: Verteilung nach Firma, Art, Branche, Land und Konto. X-Ray zeigt als Ring, wie viel von einer Firma über ETFs dazukommt.
+- **Frag deine Zahlen**: Stell in eigenen Worten Fragen zu Depot, Risiko, Ausgaben oder Sparzielen. Claude liest nach und rechnet, und die App prüft jeden Betrag der Antwort gegen deine Daten.
 - **Tagesrückblick**: ein Gemälde passend zum Tag, ein trockener Spruch und ein echtes Zitat, dann Gewinner, Verlierer und der Vergleich mit DAX und S&P 500, für jeden Handelstag seit dem ersten Kauf.
 - **Wochenrückblick**: jeden Sonntag ein neues Gemälde mit einer Pappel je Handelstag, je höher, desto besser lief er. Dazu Gewinner, Verlierer, Ausgaben und was als Nächstes ansteht.
 - **Sparziele**: Fortschritt und Prognose mit einstellbarer Sparrate.
@@ -130,7 +131,7 @@ Was den Server verlässt:
 | Trade Republic, Enable Banking | die Anmeldung an deinen eigenen Konten |
 | Yahoo Finance, iShares, Markenfarben von Trade Republic | Abfragen zu Wertpapieren, ohne Stückzahlen |
 | GitHub | nur wenn du die Plugin-Seite öffnest oder ein Plugin per Link lädst, ohne Daten von dir |
-| Claude, nur mit eigenem Schlüssel | Kategorien: nur Händlernamen. Sachwerte: nur Angaben zum Gegenstand. Monatsrückblick: Summen je Kategorie, größte Händler, Depotzahlen und Sparziele, ohne Personennamen, Kontonummern und Verwendungszwecke. Abschaltbar. |
+| Claude, nur mit eigenem Schlüssel | Kategorien: nur Händlernamen. Sachwerte: nur Angaben zum Gegenstand. Monatsrückblick: Summen je Kategorie, größte Händler, Depotzahlen und Sparziele, abschaltbar. Eigene Fragen in der Analyse: die Frage und die dafür nachgelesenen Zahlen, auch einzelne Umsätze. Nie Personennamen, Kontonummern oder Verwendungszwecke. |
 
 Eine App, die du über den Connector verbindest, bekommt, was sie abfragt, und gibt es an ihren eigenen Anbieter weiter. Mehr dazu unter [Claude und andere KI-Apps](#claude-und-andere-ki-apps).
 

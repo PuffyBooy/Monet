@@ -114,7 +114,8 @@ export const eventRow = e => h("li.row", {}, chip(e.name), h("span.grow", {}, e.
   h("span.end" + (e.kind === "dividend" ? ".up" : ""), {}, (e.kind === "dividend" && !e.ex ? say("ca. ") : "") + money(e.amount, e.kind === "dividend")));
 
 // ---------- Monat ----------
-const veiled = t => (isHidden() ? t.replace(/(€|EUR)\s?\d+([.,]\d+)*|\d+([.,]\d+)*\s?(€|Euros?|EUR)/gi, money(0)) : t).replace(/(\d) (€|%)/g, "$1\u00a0$2");
+/** Verdeckt Beträge in Texten, wenn sie ausgeblendet sind. */
+export const veiled = t => (isHidden() ? t.replace(/(€|EUR)\s?\d+([.,]\d+)*|\d+([.,]\d+)*\s?(€|Euros?|EUR)/gi, money(0)) : t).replace(/(\d) (€|%)/g, "$1\u00a0$2");
 let settings = () => {};
 export function monthCard(openSettings) {
   settings = openSettings;

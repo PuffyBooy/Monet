@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.routing import Route
 
-from . import actions, admin, areas, assets, auth, bank, config, connector, cutout, dates, db, depot, engine, errors, extensions, friends, goals, journal, logos, importer, oauth, plugins, quotes, review, service, spending, statement, texts, traderepublic, transfer, valuation, work, xray
+from . import actions, admin, analysis, areas, assets, auth, bank, config, connector, cutout, dates, db, depot, engine, errors, extensions, friends, goals, journal, logos, importer, oauth, plugins, quotes, review, service, spending, statement, texts, traderepublic, transfer, valuation, work, xray
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 log = logging.getLogger("app")
@@ -281,6 +281,11 @@ class Switch(BaseModel):
 
 class Language(BaseModel):
     lang: Literal[*texts.LANGUAGES]
+
+
+class Question(BaseModel):
+    text: str = Field(min_length=2, max_length=1000)
+    thread: int | None = None
 
 
 class Value(BaseModel):
@@ -789,6 +794,36 @@ def review_write(month: str, _=Depends(auth.require)):
 @app.put("/api/review")
 def review_auto(body: Switch, _=Depends(auth.require)):
     db.put("review_auto", body.on)
+    return {"ok": True}
+
+
+def _analysis(action):
+    try:
+        return action()
+    except valuation.Unavailable as e:
+        raise HTTPException(400, str(e)) from None
+
+
+@app.get("/api/analysis")
+def analysis_list(_=Depends(auth.require)):
+    return analysis.listing()
+
+
+@app.post("/api/analysis")
+def analysis_ask(body: Question, _=Depends(auth.needs("ai"))):
+    return {"id": _analysis(lambda: analysis.start(body.text.strip(), body.thread))}
+
+
+@app.get("/api/analysis/{thread}")
+def analysis_view(thread: int, _=Depends(auth.require)):
+    if not (found := analysis.view(thread)):
+        raise HTTPException(404, "Diese Analyse gibt es nicht mehr.")
+    return found
+
+
+@app.delete("/api/analysis/{thread}")
+def analysis_remove(thread: int, _=Depends(auth.require)):
+    _analysis(lambda: analysis.remove(thread))
     return {"ok": True}
 
 

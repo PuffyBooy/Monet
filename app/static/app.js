@@ -8,7 +8,8 @@ import { I, icon, tint, seg, tone, delta, card, more, chip, glyph, tile, amount,
 import { daily, dailyCard, loadDaily, connected } from "./daily.js";
 import { recapCards, loadReview } from "./review.js";
 import { friends, openFriendLink, staleFriends } from "./friends.js";
-import { goalsCard, calendarCard, loadPlan } from "./plan.js";
+import { goalsCard, calendarCard, hasGoals, loadPlan } from "./plan.js";
+import { askCard, loadAsk } from "./ask.js";
 import { DOCUMENTS, form, gate, showConfirm, showDocument, showLogin, showSetup } from "./auth.js";
 import { consent } from "./apps.js";
 import { newDepot, openDepot } from "./depot.js";
@@ -273,7 +274,7 @@ function rail() {
 function render() {
   if (!data) return;
   if (!has(ui.page) || !PAGES.some(p => p[0] === ui.page)) ui.page = "home";
-  const title = PAGES.find(p => p[0] === ui.page)[1], body = { home, daily: () => daily({ data, load, settings, render }), list, split, things, friends: () => friends({ render }) }[ui.page](), after = typeof body.at(-1) === "function" ? body.pop() : null;
+  const title = PAGES.find(p => p[0] === ui.page)[1], body = { home, daily: () => daily({ data, load, settings, render }), list, split: () => [askCard({ data, settings, goals: hasGoals, render: () => ui.page === "split" && render() }), ...split()], things, friends: () => friends({ render }) }[ui.page](), after = typeof body.at(-1) === "function" ? body.pop() : null;
   app.replaceChildren(rail(), h("div.page", {}, h("header.top", {}, logo(), h("span.stand", { role: "status" }, standing()), h("div.icons", {},
       h("button.named", { title: say("Beträge ausblenden"), "aria-pressed": String(isHidden()), onclick: () => { setHidden(!isHidden()); render(); } }, icon(isHidden() ? I.eye : I.veil), h("span", {}, isHidden() ? say("Zeigen") : say("Verbergen"))),
       h("button.named#refresh" + (busy ? ".spin" : ""), { title: say("Kurse und Umsätze neu holen"), onclick: () => refresh() }, icon(I.refresh), h("span", {}, say("Neu laden"))),
@@ -293,7 +294,7 @@ let extra = null, shown = "";
 const snapshot = () => JSON.stringify([{ ...data, last_sync: 0, running: 0 }, points, xray, extra, trouble, isHidden(), ui.page]);
 async function load(quiet) {
   lines = new Map(); wanted++;
-  [data, points, xray, ...extra] = await Promise.all([api("/portfolio"), history_(), api("/xray"), loadDaily(), loadReview(), loadPlan(), loadExtras()]);
+  [data, points, xray, ...extra] = await Promise.all([api("/portfolio"), history_(), api("/xray"), loadDaily(), loadReview(), loadPlan(), loadExtras(), loadAsk()]);
   setLogos(data.logos); staleFriends(); paint();
   if (quiet !== true) render(); else settle();
   follow(data.running);
