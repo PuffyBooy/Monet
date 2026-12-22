@@ -10,7 +10,7 @@ Monet shows your wealth and your spending in one place. This text tells you whic
 
 Which data is stored
 Sign-in: the public part of your passkey, your second factor, recovery codes as check values, times of your sign-ins and failed attempts, and when you agreed to which version of these texts.
-Wealth: portfolios, purchases and sales, balances, transactions with date, amount, name and reference, belongings, savings goals and budgets. They come from what you enter, from files you upload, and from accounts you connect if that is offered here.
+Wealth: portfolios, purchases and sales, balances, transactions with date, amount, name and reference, belongings with their cut-out photos, savings goals and budgets. They come from what you enter, from files you upload, and from accounts you connect if that is offered here.
 Friends: only if you connect with someone, your name and picture for this, who you are connected with and what you show that person: daily results of your portfolio in percent and, if you want, in euros and the names of your securities.
 Access data: if you enter any, for example your key for the AI. It is encrypted a second time.
 Technical: your IP address is used briefly in memory to slow down attacks. The app keeps no log of it. [Add what the host or web server records]

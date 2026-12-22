@@ -22,6 +22,8 @@ function svg(box, d, mirror) {
   if (mirror) p.setAttribute("transform", `translate(0 ${mirror}) scale(1 -1)`);
   s.append(p); return s;
 }
+/** Nur die Zeichnung, klein in Listen. */
+export const sketch = asset => { const [ground, d] = ART[choose(asset)]; return svg(`0 0 320 ${ground}`, d); };
 /** Zeichnung mit Spiegelung im Wasser. */
 export function drawing(asset) {
   const [ground, d] = ART[choose(asset)], mirror = svg("0 0 320 64", d, ground);

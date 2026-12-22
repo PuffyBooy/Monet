@@ -33,7 +33,7 @@ Investments, bank accounts, spending, savings goals and belongings in one web ap
 - **Daily recap**: a painting that matches the day, a dry joke and a real quote, then winners, losers and a comparison with the DAX and S&P 500 for every trading day since your first purchase.
 - **Weekly recap**: a new painting every Sunday with one poplar for each trading day, the taller the better. With winners, losers, spending and what comes next.
 - **Savings goals**: progress and a forecast with an adjustable savings rate.
-- **Belongings**: motorbike, watch or electronics with their estimated value and depreciation. Tell the AI what has changed, and it estimates again.
+- **Belongings**: motorbike, watch or electronics with their estimated value and depreciation. Tell the AI what has changed, and it estimates again. Add a photo and the app cuts the item out of its background, on your own server.
 - **Several users**: invite your family, everyone with their own sign-in and separate, encrypted data.
 - **Friends**: compare returns as curves, a boxing match or a weekly regatta. For each friend you choose whether they see percentages, amounts, the names of your shares or nothing.
 - **Claude connector**: ask Claude or another AI app about your finances, or let it make entries for you.
@@ -84,7 +84,7 @@ Without your own address, use a Cloudflare Tunnel: move the domain to Cloudflare
 
 ### Behind another web server
 
-If another web server is already running on port 80 or 443, the script leaves it alone and prints the entry for it. The app then listens on `127.0.0.1:8017` and the website on `127.0.0.1:8018`, or on the next free ports. The app uses at most 1 GB of memory. To change that, add a line like `MEMORY=2g` to `deploy/.env`.
+If another web server is already running on port 80 or 443, the script leaves it alone and prints the entry for it. The app then listens on `127.0.0.1:8017` and the website on `127.0.0.1:8018`, or on the next free ports. The app uses at most 2 GB of memory, and only needs more than a few hundred MB for the seconds it takes to cut out a photo. To change the limit, add a line like `MEMORY=3g` to `deploy/.env`.
 
 ### Try it first
 

@@ -983,5 +983,15 @@ export default {
 "Ein Sparplan war nicht lesbar.": "A savings plan was unreadable.",
 "Schätzung fehlgeschlagen": "Estimate failed",
 "Zuordnung fehlgeschlagen": "Categorising failed",
-"Eine Anfrage ist fehlgeschlagen": "A request failed"
+"Eine Anfrage ist fehlgeschlagen": "A request failed",
+"Foto hinzufügen": "Add a photo",
+"Foto ändern": "Change photo",
+"Wird freigestellt …": "Cutting it out …",
+"Dieses Foto lässt sich hier nicht öffnen. Versuch es als JPEG oder PNG.": "This photo cannot be opened here. Try it as a JPEG or PNG.",
+"Dieses Foto gibt es nicht mehr.": "This photo no longer exists.",
+"Auf diesem Server ist das Freistellen von Fotos nicht eingerichtet.": "Cutting out photos is not set up on this server.",
+"Gerade werden andere Fotos freigestellt. Bitte versuch es gleich noch einmal.": "Other photos are being cut out right now. Please try again in a moment.",
+"Das Freistellen hat zu lange gedauert. Bitte versuch es noch einmal.": "Cutting out the photo took too long. Please try again.",
+"Auf dem Foto ist kein einzelner Gegenstand zu erkennen. Am besten klappt es, wenn er ganz im Bild ist und der Hintergrund ruhig.": "No single item can be made out in the photo. It works best when all of it is in the picture and the background is calm.",
+"Das Foto konnte nicht freigestellt werden. Bitte versuch ein anderes.": "The photo could not be cut out. Please try another one."
 };
