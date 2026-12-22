@@ -24,6 +24,18 @@ jobs:
           docker run -d --name monet -p 8000:8000 -e DOMAIN=localhost -e SETUP_CODE=test monet
           for i in $(seq 20); do curl -fs localhost:8000/healthz && exit 0; sleep 1; done
           docker logs monet; exit 1
+      - name: Foto im Container freistellen
+        run: |
+          docker exec -i monet python - <<'PY'
+          import io
+          from PIL import Image, ImageDraw
+          from app import cutout
+          photo, data = Image.new("RGB", (900, 700), "#8fa3ad"), io.BytesIO()
+          ImageDraw.Draw(photo).ellipse((250, 150, 650, 550), fill="#c8102e")
+          photo.save(data, "JPEG")
+          cut = cutout.cut(data.getvalue())
+          assert abs(cut["width"] - 400) < 40 and abs(cut["height"] - 400) < 40, (cut["width"], cut["height"])
+          PY
       - name: Installationsskript mit App und Website
         run: |
           docker rm -f monet

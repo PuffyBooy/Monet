@@ -185,3 +185,26 @@ for (const row of document.querySelectorAll(".phones")) {
   back.onclick = () => move(-1); next.onclick = () => move(1);
   row.addEventListener("scroll", state, { passive: true }); state();
 }
+
+/** Die Bilder der App werden auf Wunsch lebendig: Ein Tipp lädt an derselben Stelle die Vorschau mit erfundenen Daten. */
+const DEMO = new URL("demo/", document.currentScript.src);
+const phone = matchMedia("(max-width:759px)");
+for (const button of document.querySelectorAll("[data-demo]")) {
+  const box = button.parentElement, large = !box.closest(".phones");
+  button.hidden = false;
+  // Die Vorschau ist so breit wie auf dem Bild und wird auf dessen Größe verkleinert.
+  const fit = () => { const width = large && !phone.matches ? 1320 : 390; box.style.setProperty("--w", width + "px"); box.style.setProperty("--k", box.clientWidth / width); };
+  box.onclick = () => {
+    if (box.querySelector("iframe")) return;
+    // Von den Handys läuft immer nur eines, das schont den Akku.
+    if (!large) for (const old of document.querySelectorAll(".phones iframe")) { old.parentElement.classList.remove("live"); old.previousElementSibling.hidden = false; old.previousElementSibling.ariaBusy = null; old.remove(); }
+    const frame = document.createElement("iframe");
+    frame.title = button.dataset.title; frame.src = `${DEMO}?lang=${document.documentElement.lang}&page=${button.dataset.demo}`;
+    button.ariaBusy = "true"; fit(); new ResizeObserver(fit).observe(box);
+    addEventListener("message", function ready(e) {
+      if (e.source !== frame.contentWindow || e.origin !== location.origin) return;
+      removeEventListener("message", ready); box.classList.add("live"); button.hidden = true; frame.focus({ preventScroll: true });
+    });
+    box.append(frame);
+  };
+}

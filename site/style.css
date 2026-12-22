@@ -17,8 +17,8 @@ a{color:inherit;text-underline-offset:3px}img{display:block;max-width:100%;heigh
 /* Kopf */
 nav{position:relative;z-index:2;display:flex;align-items:center;gap:28px;padding-block:18px;font-weight:600;font-size:16px}
 nav a{text-decoration:none;min-height:44px;display:flex;align-items:center}nav a:hover{text-decoration:underline}
-.brand{gap:12px;font-size:24px;font-weight:700;letter-spacing:-.03em;margin-right:auto}.brand:hover{text-decoration:none}
-.mark{width:34px;height:34px;fill:var(--accent)}
+.brand{gap:10px;font-size:30px;font-weight:700;letter-spacing:-.03em;margin-right:auto}.brand:hover{text-decoration:none}
+.brand img{width:64px;height:64px;margin:-6px 0}
 
 /* Gemalte Bilder: Jeder Abschnitt hat seine Szene. Sie beginnt etwas höher und läuft weich in die vorige über. */
 .hero,.scene{position:relative}
@@ -36,8 +36,19 @@ canvas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none
 .button:hover{background:#6be6dc}
 .button.quiet{background:rgba(9,12,24,.6);color:var(--ink);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.4)}.button.quiet:hover{background:rgba(9,12,24,.85)}
 .laptop{position:relative;margin-top:-150px}
-.laptop img{width:100%;border-radius:18px;box-shadow:0 0 0 1px rgba(255,255,255,.18),0 40px 90px rgba(0,0,0,.7)}
+.laptop img{width:100%}
 .note{margin-top:14px;font-size:14px;color:var(--muted)}
+
+/* Bilder, die auf Wunsch zur Vorschau werden */
+.try{position:relative;cursor:pointer;overflow:hidden;isolation:isolate}
+.try button{position:absolute;left:50%;bottom:26px;translate:-50% 0;min-height:52px;padding:0 28px;border:0;border-radius:26px;background:var(--accent);color:var(--on);font:700 17px/1 Figtree,-apple-system,system-ui,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 10px 34px rgba(0,0,0,.55)}
+.try button[hidden]{display:none}
+.try:hover button{background:#6be6dc}.try button[aria-busy=true]{opacity:.6}
+.try iframe{position:absolute;left:0;top:0;width:var(--w);height:calc(100%/var(--k));border:0;scale:var(--k);transform-origin:0 0;opacity:0;pointer-events:none;background:var(--bg);color-scheme:dark;transition:opacity .5s}
+.live{cursor:auto}.live iframe{opacity:1;pointer-events:auto}
+.laptop .try{border-radius:18px;box-shadow:0 0 0 1px rgba(255,255,255,.18),0 40px 90px rgba(0,0,0,.7)}
+.phones .try{border-radius:34px;box-shadow:0 0 0 1px rgba(255,255,255,.2),0 0 0 7px #1b1c20,0 0 0 8px rgba(255,255,255,.14)}
+.phones .try button{min-height:44px;padding:0 20px;font-size:15px;bottom:88px}
 
 /* Handybilder */
 .title{display:flex;align-items:end;justify-content:space-between;gap:24px}
@@ -48,7 +59,6 @@ canvas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none
 .phones{--edge:max(20px,4vw,calc((100vw - 1240px)/2 + 4vw));display:flex;gap:clamp(20px,2.6vw,36px);overflow-x:auto;scroll-snap-type:x mandatory;padding:44px var(--edge) 12px;scroll-padding-inline:var(--edge);scrollbar-width:none}
 .phones::-webkit-scrollbar{display:none}
 .phones li{flex:0 0 clamp(250px,23vw,284px);scroll-snap-align:start}
-.phones img{border-radius:34px;box-shadow:0 0 0 1px rgba(255,255,255,.2),0 0 0 7px #1b1c20,0 0 0 8px rgba(255,255,255,.14)}
 .phones h3{margin-top:28px}.phones p{margin-top:6px;color:var(--muted);font-size:16px}
 
 .pair{display:grid;gap:40px clamp(40px,7vw,110px)}
@@ -77,7 +87,7 @@ footer p{max-width:84ch;margin-top:12px}
   nav{gap:20px}nav .wide{display:none}
   .intro{min-height:0;justify-content:start;padding-block:28px 462px}.intro p{font-size:18px}
   .hero::after{background:linear-gradient(rgba(9,12,24,.72),rgba(9,12,24,.5) 42%,transparent 58%)}
-  .laptop{margin-top:-110px}.laptop img{border-radius:28px}
+  .laptop{margin-top:-110px}.laptop .try{border-radius:28px}.laptop .live{aspect-ratio:390/720}
   .arrows{display:none}
   thead{display:none}tr{display:block;padding:18px 0;border-top:1px solid var(--line)}td{display:block;padding:0;border:0}td:first-child{width:auto;font-size:19px}td+td{margin-top:4px}td[data-label]{margin-top:10px}td[data-label]::before{content:attr(data-label);display:block;font-size:14px;color:var(--muted)}
 }

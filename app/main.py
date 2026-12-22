@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.routing import Route
 
-from . import actions, admin, areas, assets, auth, bank, config, connector, dates, db, depot, engine, errors, extensions, friends, goals, journal, logos, importer, oauth, plugins, quotes, review, service, spending, statement, texts, traderepublic, transfer, valuation, work, xray
+from . import actions, admin, analysis, areas, assets, auth, bank, config, connector, cutout, dates, db, depot, engine, errors, extensions, friends, goals, journal, logos, importer, oauth, plugins, quotes, review, service, spending, statement, texts, traderepublic, transfer, valuation, work, xray
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 log = logging.getLogger("app")
@@ -281,6 +281,11 @@ class Switch(BaseModel):
 
 class Language(BaseModel):
     lang: Literal[*texts.LANGUAGES]
+
+
+class Question(BaseModel):
+    text: str = Field(min_length=2, max_length=1000)
+    thread: int | None = None
 
 
 class Value(BaseModel):
@@ -792,6 +797,36 @@ def review_auto(body: Switch, _=Depends(auth.require)):
     return {"ok": True}
 
 
+def _analysis(action):
+    try:
+        return action()
+    except valuation.Unavailable as e:
+        raise HTTPException(400, str(e)) from None
+
+
+@app.get("/api/analysis")
+def analysis_list(_=Depends(auth.require)):
+    return analysis.listing()
+
+
+@app.post("/api/analysis")
+def analysis_ask(body: Question, _=Depends(auth.needs("ai"))):
+    return {"id": _analysis(lambda: analysis.start(body.text.strip(), body.thread))}
+
+
+@app.get("/api/analysis/{thread}")
+def analysis_view(thread: int, _=Depends(auth.require)):
+    if not (found := analysis.view(thread)):
+        raise HTTPException(404, "Diese Analyse gibt es nicht mehr.")
+    return found
+
+
+@app.delete("/api/analysis/{thread}")
+def analysis_remove(thread: int, _=Depends(auth.require)):
+    _analysis(lambda: analysis.remove(thread))
+    return {"ok": True}
+
+
 @app.get("/api/goals")
 def goal_list(_=Depends(auth.require)):
     return {"goals": goals.listing(engine.value_now()["value"]), "sources": goals.SOURCES, "rate": engine.saving_rate()}
@@ -1025,6 +1060,32 @@ def asset_estimate(asset_id: int, body: Note, _=Depends(auth.require)):
         valuation.start(asset_id, note=" ".join(body.note.split()))
     except valuation.Unavailable as e:
         raise HTTPException(400, str(e)) from None
+    return {"ok": True}
+
+
+@app.get("/api/assets/{asset_id}/photo")
+def asset_photo(asset_id: int, _=Depends(auth.require)):
+    actions.asset(asset_id)
+    if not (image := assets.photo(asset_id)):
+        raise HTTPException(404, "Dieses Foto gibt es nicht mehr.")
+    return {"image": image}
+
+
+@app.post("/api/assets/{asset_id}/photo")
+def asset_photo_add(asset_id: int, file: UploadFile = File(), sess=Depends(auth.require)):
+    auth.slow_down("photo", str(sess["user"]), 30, 3600)
+    actions.asset(asset_id)
+    try:
+        cut = cutout.cut(file.file.read())
+    except cutout.Unavailable as e:
+        raise HTTPException(400, str(e)) from None
+    actions.asset(asset_id)
+    return assets.set_photo(asset_id, cut)
+
+
+@app.delete("/api/assets/{asset_id}/photo")
+def asset_photo_delete(asset_id: int, _=Depends(auth.require)):
+    assets.remove_photo(asset_id)
     return {"ok": True}
 
 

@@ -30,10 +30,11 @@ Depot, Girokonten, Ausgaben, Sparziele und Sachwerte in einer Web-App, die sich 
 - **Alltag**: Ausgaben je Woche und Monat, automatische Kategorien, Budgets, erkannte Fixkosten und Bargeld.
 - **Depot**: alle Positionen mit kleiner Kurve, Kursverlauf und Käufen, dazu ein Kalender für Dividenden und Sparpläne.
 - **Analyse**: Verteilung nach Firma, Art, Branche, Land und Konto. X-Ray zeigt als Ring, wie viel von einer Firma über ETFs dazukommt.
+- **Frag deine Zahlen**: Stell in eigenen Worten Fragen zu Depot, Risiko, Ausgaben oder Sparzielen. Claude liest nach und rechnet, und die App prüft jeden Betrag der Antwort gegen deine Daten.
 - **Tagesrückblick**: ein Gemälde passend zum Tag, ein trockener Spruch und ein echtes Zitat, dann Gewinner, Verlierer und der Vergleich mit DAX und S&P 500, für jeden Handelstag seit dem ersten Kauf.
 - **Wochenrückblick**: jeden Sonntag ein neues Gemälde mit einer Pappel je Handelstag, je höher, desto besser lief er. Dazu Gewinner, Verlierer, Ausgaben und was als Nächstes ansteht.
 - **Sparziele**: Fortschritt und Prognose mit einstellbarer Sparrate.
-- **Sachwerte**: Motorrad, Uhr oder Technik mit geschätztem Wert und Wertverlust. Schreib der KI dazu, was sich geändert hat, und sie schätzt neu.
+- **Sachwerte**: Motorrad, Uhr oder Technik mit geschätztem Wert und Wertverlust. Schreib der KI dazu, was sich geändert hat, und sie schätzt neu. Mit einem Foto stellt die App den Gegenstand frei, direkt am eigenen Server.
 - **Mehrere Nutzer**: Lade deine Familie ein, jeder mit eigenem Login und getrennten, verschlüsselten Daten.
 - **Freunde**: Vergleicht eure Rendite als Kurven, Boxkampf oder wöchentliche Regatta. Du bestimmst für jeden Freund, ob er Prozente, Beträge, die Namen deiner Aktien oder nichts sieht.
 - **Connector für Claude**: Frag Claude oder eine andere KI-App nach deinen Finanzen, oder lass dir etwas eintragen.
@@ -82,7 +83,7 @@ Ohne eigene Adresse nimm einen Cloudflare-Tunnel: Domain zu Cloudflare umziehen,
 
 ### Hinter einem anderen Webserver
 
-Läuft auf Port 80 oder 443 schon ein anderer Webserver, lässt ihn das Skript in Ruhe und zeigt dir den passenden Eintrag dafür. Die App hört dann auf `127.0.0.1:8017` und die Website auf `127.0.0.1:8018`, oder auf den nächsten freien Ports. Die App nutzt höchstens 1 GB Arbeitsspeicher. Ändern kannst du das mit einer Zeile wie `MEMORY=2g` in `deploy/.env`.
+Läuft auf Port 80 oder 443 schon ein anderer Webserver, lässt ihn das Skript in Ruhe und zeigt dir den passenden Eintrag dafür. Die App hört dann auf `127.0.0.1:8017` und die Website auf `127.0.0.1:8018`, oder auf den nächsten freien Ports. Die App nutzt höchstens 2 GB Arbeitsspeicher, und mehr als ein paar hundert MB nur für die Sekunden, in denen sie ein Foto freistellt. Ändern kannst du die Grenze mit einer Zeile wie `MEMORY=3g` in `deploy/.env`.
 
 ### Erst einmal ausprobieren
 
@@ -130,7 +131,7 @@ Was den Server verlässt:
 | Trade Republic, Enable Banking | die Anmeldung an deinen eigenen Konten |
 | Yahoo Finance, iShares, Markenfarben von Trade Republic | Abfragen zu Wertpapieren, ohne Stückzahlen |
 | GitHub | nur wenn du die Plugin-Seite öffnest oder ein Plugin per Link lädst, ohne Daten von dir |
-| Claude, nur mit eigenem Schlüssel | Kategorien: nur Händlernamen. Sachwerte: nur Angaben zum Gegenstand. Monatsrückblick: Summen je Kategorie, größte Händler, Depotzahlen und Sparziele, ohne Personennamen, Kontonummern und Verwendungszwecke. Abschaltbar. |
+| Claude, nur mit eigenem Schlüssel | Kategorien: nur Händlernamen. Sachwerte: nur Angaben zum Gegenstand. Monatsrückblick: Summen je Kategorie, größte Händler, Depotzahlen und Sparziele, abschaltbar. Eigene Fragen in der Analyse: die Frage und die dafür nachgelesenen Zahlen, auch einzelne Umsätze. Nie Personennamen, Kontonummern oder Verwendungszwecke. |
 
 Eine App, die du über den Connector verbindest, bekommt, was sie abfragt, und gibt es an ihren eigenen Anbieter weiter. Mehr dazu unter [Claude und andere KI-Apps](#claude-und-andere-ki-apps).
 

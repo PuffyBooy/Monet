@@ -30,10 +30,11 @@ Investments, bank accounts, spending, savings goals and belongings in one web ap
 - **Spending**: by week and month, with automatic categories, budgets, detected fixed costs and cash in hand.
 - **Portfolio**: every position with a small price chart, history and purchases, plus a calendar for dividends and savings plans.
 - **Analysis**: allocation by company, type, sector, country and account. X-Ray shows as a ring how much of a company you also hold through ETFs.
+- **Ask your numbers**: ask in your own words about your portfolio, risk, spending or savings goals. Claude looks things up and calculates, and the app checks every amount in the answer against your data.
 - **Daily recap**: a painting that matches the day, a dry joke and a real quote, then winners, losers and a comparison with the DAX and S&P 500 for every trading day since your first purchase.
 - **Weekly recap**: a new painting every Sunday with one poplar for each trading day, the taller the better. With winners, losers, spending and what comes next.
 - **Savings goals**: progress and a forecast with an adjustable savings rate.
-- **Belongings**: motorbike, watch or electronics with their estimated value and depreciation. Tell the AI what has changed, and it estimates again.
+- **Belongings**: motorbike, watch or electronics with their estimated value and depreciation. Tell the AI what has changed, and it estimates again. Add a photo and the app cuts the item out of its background, on your own server.
 - **Several users**: invite your family, everyone with their own sign-in and separate, encrypted data.
 - **Friends**: compare returns as curves, a boxing match or a weekly regatta. For each friend you choose whether they see percentages, amounts, the names of your shares or nothing.
 - **Claude connector**: ask Claude or another AI app about your finances, or let it make entries for you.
@@ -84,7 +85,7 @@ Without your own address, use a Cloudflare Tunnel: move the domain to Cloudflare
 
 ### Behind another web server
 
-If another web server is already running on port 80 or 443, the script leaves it alone and prints the entry for it. The app then listens on `127.0.0.1:8017` and the website on `127.0.0.1:8018`, or on the next free ports. The app uses at most 1 GB of memory. To change that, add a line like `MEMORY=2g` to `deploy/.env`.
+If another web server is already running on port 80 or 443, the script leaves it alone and prints the entry for it. The app then listens on `127.0.0.1:8017` and the website on `127.0.0.1:8018`, or on the next free ports. The app uses at most 2 GB of memory, and only needs more than a few hundred MB for the seconds it takes to cut out a photo. To change the limit, add a line like `MEMORY=3g` to `deploy/.env`.
 
 ### Try it first
 
@@ -132,7 +133,7 @@ What leaves your server:
 | Trade Republic, Enable Banking | the sign-in to your own accounts |
 | Yahoo Finance, iShares, brand colours from Trade Republic | requests about securities, without quantities |
 | GitHub | only when you open the plugins page or load a plugin by link, without any of your data |
-| Claude, only with your own key | Categories: merchant names only. Belongings: only the details of the item. Monthly recap: totals per category, largest merchants, portfolio figures and savings goals, without people's names, account numbers or payment references. Can be turned off. |
+| Claude, only with your own key | Categories: merchant names only. Belongings: only the details of the item. Monthly recap: totals per category, largest merchants, portfolio figures and savings goals, can be turned off. Your own questions under Analysis: the question and the figures looked up for it, including single transactions. Never people's names, account numbers or payment references. |
 
 An app connected through the connector gets what it asks for, and passes it on to its own provider. See [Claude and other AI apps](#claude-and-other-ai-apps).
 

@@ -1,14 +1,15 @@
 import { say, message, adopt, lang } from "./i18n.js";
 import { api, h, money, whole, pct, num, day, clock, sleep, toast, setHidden, isHidden, store } from "./util.js";
 import { lineChart, ring, spark, outlook } from "./charts.js";
-import { drawing } from "./art.js";
+import { stage, thumb } from "./photo.js";
 import { flow, mood, motif } from "./water.js";
 import { arrive, glide, grow, parts, tween } from "./feel.js";
 import { I, icon, tint, seg, tone, delta, card, more, chip, glyph, tile, amount, facts, brandColor, setLogos, shareRow, strip, logo, opening, waiting } from "./ui.js";
 import { daily, dailyCard, loadDaily, connected } from "./daily.js";
 import { recapCards, loadReview } from "./review.js";
 import { friends, openFriendLink, staleFriends } from "./friends.js";
-import { goalsCard, calendarCard, loadPlan } from "./plan.js";
+import { goalsCard, calendarCard, hasGoals, loadPlan } from "./plan.js";
+import { askCard, loadAsk } from "./ask.js";
 import { DOCUMENTS, form, gate, showConfirm, showDocument, showLogin, showSetup } from "./auth.js";
 import { consent } from "./apps.js";
 import { newDepot, openDepot } from "./depot.js";
@@ -62,7 +63,7 @@ const positionRow = p => h("li", {}, h("button.row", { onclick: e => openPositio
 const moved = p => { const [eur, share] = move(p), v = ui.unit === "pct" ? share : eur; return h("small" + tone(v), {}, v == null ? "" : ui.unit === "pct" ? pct(v) : money(v, true)); };
 /** Kleine Kurve des letzten Jahres, gefärbt nach ihrer Richtung. */
 const trend = p => { const s = spark(p.spark); if (s) s.classList.add(p.spark.at(-1) < p.spark[0] ? "down" : "up"); return s; };
-const thingRow = a => h("li", {}, h("button.row", { onclick: () => openThing(a.id) }, h("span.grow", {}, a.name, h("small", {}, CATEGORIES[a.category])), h("span.end", {}, money(a.value), h("small" + tone(a.gain), {}, pct(a.gain_pct)))));
+const thingRow = a => h("li", {}, h("button.row", { onclick: () => openThing(a.id) }, thumb(a), h("span.grow", {}, a.name, h("small", {}, CATEGORIES[a.category])), h("span.end", {}, money(a.value), h("small" + tone(a.gain), {}, pct(a.gain_pct)))));
 
 function kinds() {
   const t = {};
@@ -190,9 +191,9 @@ function things() {
   const add = h("button.text", { onclick: () => editThing() }, say("Hinzufügen"));
   if (!data.assets.length) return [h("section.card.blank", {}, h("h2", {}, say("Motorrad, Uhr, Technik")), h("p.muted", {}, say("Trag ein, was du besitzt. Die App schätzt den aktuellen Wert und zeigt dir, was es verliert oder gewinnt.")), h("button.primary", { onclick: () => editThing() }, icon(I.plus), say("Hinzufügen")))];
   const a = data.assets.find(x => x.id === ui.thing) ?? data.assets[0], e = a.estimate, half = e ? (e.high - e.low) / 2 : 0, next = e ? { value: e.in_12_months, low: Math.max(0, e.in_12_months - half), high: e.in_12_months + half } : null;
-  return [h("div.columns.even", {}, h("section.thing", {}, h("span.muted", {}, `${a.name}, ${CATEGORIES[a.category]}`), big(a.value), h("p.change", {}, delta(a.gain, money(a.gain, true)), h("span.muted", {}, say("seit Kauf"))), drawing(a), outlook(a.series, next),
+  return [h("div.columns.even", {}, h("section.thing", {}, h("span.muted", {}, `${a.name}, ${CATEGORIES[a.category]}`), big(a.value), h("p.change", {}, delta(a.gain, money(a.gain, true)), h("span.muted", {}, say("seit Kauf"))), stage(a, () => load(true)), outlook(a.series, next),
       h("div.line.small", {}, h("span.muted", {}, say("Gekauft am {0}", day(Date.parse(a.bought) / 1000))), next ? h("b", {}, say("in einem Jahr ca. {0}", whole(next.value))) : h("span.muted", {}, say("noch keine Schätzung")))),
-    h("section.card", {}, h("ul.rows", {}, ...data.assets.map(x => h("li", {}, h("button.row.pick", { "aria-pressed": String(x === a), onclick: () => set({ thing: x.id }) }, h("span.grow", {}, x.name), h("span.end", {}, money(x.value)))))),
+    h("section.card", {}, h("ul.rows", {}, ...data.assets.map(x => h("li", {}, h("button.row.pick", { "aria-pressed": String(x === a), onclick: () => set({ thing: x.id }) }, thumb(x), h("span.grow", {}, x.name), h("span.end", {}, money(x.value)))))),
       data.assets.length > 1 ? h("div.line", {}, h("span.muted", {}, say("Zusammen")), h("b", {}, money(data.assets_total))) : null, h("div.line", {}, h("button.text", { onclick: () => openThing(a.id) }, say("Schätzung und Angaben")), add)))];
 }
 
@@ -212,7 +213,7 @@ async function openThing(id) {
   if (!a) return;
   const e = a.estimate, chart = h("div.chart.low"), again = async () => { await load(); if (dialog.open) openThing(id); };
   const estimate = async note => { await api(`/assets/${id}/estimate`, { note: note ?? "" }); await openThing(id); };
-  dialog.replaceChildren(h("div.sheet", { "data-id": id }, h("header.bar", {}, h("h1", {}, a.name), h("button.done", { onclick: () => dialog.close() }, say("Fertig"))),
+  dialog.replaceChildren(h("div.sheet", { "data-id": id }, h("header.bar", {}, h("h1", {}, a.name), h("button.done", { onclick: () => dialog.close() }, say("Fertig"))), stage(a, () => load(true)),
     h("section.card", {}, h("div", {}, h("span.muted", {}, say("Wert {0}", { buy: say("laut Kaufpreis"), ai: say("laut Schätzung"), manual: say("laut dir") }[a.source])), h("div.total", {}, money(a.value)), h("p.change", {}, delta(a.gain, `${money(a.gain, true)}  ${pct(a.gain_pct)}`), h("span.muted", {}, say("seit Kauf")))), chart),
     card(say("Schätzung per KI"), null, a.running ? h("p", { role: "status" }, say("Claude sucht gerade nach vergleichbaren Angeboten. Das dauert meist unter einer Minute.")) : null,
       a.error ? h("p.bad", { role: "alert" }, message(a.error)) : null,
@@ -273,7 +274,7 @@ function rail() {
 function render() {
   if (!data) return;
   if (!has(ui.page) || !PAGES.some(p => p[0] === ui.page)) ui.page = "home";
-  const title = PAGES.find(p => p[0] === ui.page)[1], body = { home, daily: () => daily({ data, load, settings, render }), list, split, things, friends: () => friends({ render }) }[ui.page](), after = typeof body.at(-1) === "function" ? body.pop() : null;
+  const title = PAGES.find(p => p[0] === ui.page)[1], body = { home, daily: () => daily({ data, load, settings, render }), list, split: () => [askCard({ data, settings, goals: hasGoals, render: () => ui.page === "split" && render() }), ...split()], things, friends: () => friends({ render }) }[ui.page](), after = typeof body.at(-1) === "function" ? body.pop() : null;
   app.replaceChildren(rail(), h("div.page", {}, h("header.top", {}, logo(), h("span.stand", { role: "status" }, standing()), h("div.icons", {},
       h("button.named", { title: say("Beträge ausblenden"), "aria-pressed": String(isHidden()), onclick: () => { setHidden(!isHidden()); render(); } }, icon(isHidden() ? I.eye : I.veil), h("span", {}, isHidden() ? say("Zeigen") : say("Verbergen"))),
       h("button.named#refresh" + (busy ? ".spin" : ""), { title: say("Kurse und Umsätze neu holen"), onclick: () => refresh() }, icon(I.refresh), h("span", {}, say("Neu laden"))),
@@ -293,7 +294,7 @@ let extra = null, shown = "";
 const snapshot = () => JSON.stringify([{ ...data, last_sync: 0, running: 0 }, points, xray, extra, trouble, isHidden(), ui.page]);
 async function load(quiet) {
   lines = new Map(); wanted++;
-  [data, points, xray, ...extra] = await Promise.all([api("/portfolio"), history_(), api("/xray"), loadDaily(), loadReview(), loadPlan(), loadExtras()]);
+  [data, points, xray, ...extra] = await Promise.all([api("/portfolio"), history_(), api("/xray"), loadDaily(), loadReview(), loadPlan(), loadExtras(), loadAsk()]);
   setLogos(data.logos); staleFriends(); paint();
   if (quiet !== true) render(); else settle();
   follow(data.running);

@@ -7,8 +7,13 @@
 :8080 {
 	root * /tmp/site
 	encode zstd gzip
+	# Die Vorschau unter /demo/ darf nur die Website selbst einbetten, alles andere niemand.
+	@demo path /demo/*
+	@page not path /demo/*
+	header @demo Content-Security-Policy "default-src 'none'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+	header @demo X-Robots-Tag noindex
+	header @page Content-Security-Policy "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 	header {
-		Content-Security-Policy "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
 		-Server
