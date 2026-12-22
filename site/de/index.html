@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Monet: dein ganzes Geld auf einen Blick</title>
+<meta name="description" content="Depot, Girokonten, Ausgaben, Sparziele und Sachwerte in einer Web-App auf deinem eigenen Server. Kostenlos und quelloffen.">
+<meta name="theme-color" content="#0b0b0c">
+<!-- __SITE__ ersetzt der Ablauf in .github/workflows/website.yml durch die Adresse aus den Pages-Einstellungen. -->
+<link rel="canonical" href="__SITE__/de/">
+<link rel="alternate" hreflang="en" href="__SITE__/">
+<link rel="alternate" hreflang="de" href="__SITE__/de/">
+<link rel="alternate" hreflang="x-default" href="__SITE__/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Monet: dein ganzes Geld auf einen Blick">
+<meta property="og:description" content="Depot, Girokonten, Ausgaben, Sparziele und Sachwerte in einer Web-App auf deinem eigenen Server. Kostenlos und quelloffen.">
+<meta property="og:url" content="__SITE__/de/">
+<meta property="og:image" content="__SITE__/img/share-de.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<link rel="preload" href="../figtree.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<a class="skip" href="#funktionen">Zum Inhalt</a>
+<header class="hero">
+  <canvas aria-hidden="true"></canvas><canvas aria-hidden="true"></canvas>
+  <nav class="wrap">
+    <a class="brand" href="./"><svg class="mark" viewBox="85 105 342 310" aria-hidden="true"><path d="M93 300V206A95 95 0 0 1 256 139A95 95 0 0 1 419 206V300H365V206A41 41 0 0 0 283 206V300H229V206A41 41 0 0 0 147 206V300Z"/><path opacity=".65" d="M93 322h54v24H93zM229 322h54v24h-54zM365 322h54v24h-54z"/><path opacity=".45" d="M93 358h54v20H93zM229 358h54v20h-54zM365 358h54v20h-54z"/><path opacity=".25" d="M93 390h54v16H93zM229 390h54v16h-54zM365 390h54v16h-54z"/></svg>Monet</a>
+    <a class="wide" href="#funktionen">Funktionen</a>
+    <a class="wide" href="#konten">Konten</a>
+    <a class="wide" href="#sicherheit">Sicherheit</a>
+    <a class="wide" href="#installieren">Installieren</a>
+    <a class="lang" href="../" hreflang="en" lang="en">English</a>
+  </nav>
+  <div class="wrap"><div class="intro">
+    <h1>Dein ganzes Geld auf einen Blick</h1>
+    <p>Depot, Girokonten, Ausgaben, Sparziele und Sachwerte in einer Web-App, die sich selbst aktualisiert. Sie läuft auf deinem eigenen Server, ist kostenlos und quelloffen.</p>
+    <div class="actions"><a class="button" href="#installieren">Installieren</a><a class="button quiet" href="https://github.com/PuffyBooy/Monet">Code auf GitHub</a></div>
+  </div></div>
+</header>
+<main>
+<figure class="laptop wrap">
+  <picture><source media="(max-width:759px)" srcset="../img/overview-de.webp" width="780" height="1050">
+  <img src="../img/laptop-de.webp" srcset="../img/laptop-de-small.webp 1100w, ../img/laptop-de.webp 2200w" sizes="(min-width:1240px) 1140px, 92vw" width="2200" height="1433" alt="Übersicht von Monet: Gesamtvermögen mit Verlauf über drei Monate"></picture>
+  <figcaption class="note">Alle Zahlen in den Bildern sind frei erfunden.</figcaption>
+</figure>
+
+<section class="band" id="funktionen">
+  <div class="wrap title"><h2>Alles drin, vom Einkauf bis zum ETF</h2>
+    <div class="arrows"><button type="button" aria-label="Zurück"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" aria-label="Weiter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div></div>
+  <ul class="phones" tabindex="0" aria-label="Funktionen">
+    <li><img src="../img/spending-de.webp" width="640" height="1385" loading="lazy" alt=""><h3>Alltag</h3><p>Ausgaben je Woche und Monat, mit automatischen Kategorien, Budgets und erkannten Fixkosten.</p></li>
+    <li><img src="../img/portfolio-de.webp" width="640" height="1385" loading="lazy" alt=""><h3>Depot</h3><p>Jede Position mit Kurve, Verlauf und Käufen. Ein Kalender zeigt Dividenden und Sparpläne.</p></li>
+    <li><img src="../img/analysis-de.webp" width="640" height="1385" loading="lazy" alt=""><h3>X-Ray</h3><p>Der Ring zeigt, wie viel von einer Firma du direkt hältst und wie viel über ETFs dazukommt.</p></li>
+    <li><img src="../img/recap-de.webp" width="640" height="1385" loading="lazy" alt=""><h3>Tagesrückblick</h3><p>Gewinner, Verlierer und der Vergleich mit DAX und S&amp;P 500, für jeden Handelstag seit dem ersten Kauf.</p></li>
+    <li><img src="../img/goal-de.webp" width="640" height="1385" loading="lazy" alt=""><h3>Sparziele</h3><p>Fortschritt und Prognose. Stell die Sparrate ein und sieh, wann du am Ziel bist.</p></li>
+    <li><img src="../img/things-de.webp" width="640" height="1385" loading="lazy" alt=""><h3>Sachwerte</h3><p>Fahrrad, Motorrad oder Uhr mit geschätztem Wert und Wertverlust.</p></li>
+  </ul>
+  <ul class="wrap facts">
+    <li><h3>Für die ganze Familie</h3><p>Bis zu zehn Personen pro Installation, jede mit eigenem Login und eigener verschlüsselter Datenbank.</p></li>
+    <li><h3>Monatsrückblick</h3><p>Eine kurze Zusammenfassung deines Monats, auf Wunsch per KI geschrieben.</p></li>
+    <li><h3>Am Handy wie eine App</h3><p>Leg Monet am iPhone oder auf Android auf den Startbildschirm. Hell und Dunkel folgen deinem Gerät.</p></li>
+    <li><h3>Deutsch und Englisch</h3><p>Die Oberfläche richtet sich nach deinem Browser und lässt sich umstellen.</p></li>
+  </ul>
+</section>
+
+<section class="band deep">
+  <div class="wrap pair">
+    <div><h2>Frag einfach nach deinem Geld</h2><p class="lead">Monet hat einen eingebauten Connector für Claude und andere KI-Apps mit MCP. Du entscheidest, ob eine App nur lesen oder auch eintragen darf. Kaufen, verkaufen oder überweisen kann sie nie.</p></div>
+    <ul class="asks">
+      <li>Was habe ich diesen Monat für Lebensmittel ausgegeben?</li>
+      <li>Trag 12 Euro bar fürs Mittagessen ein.</li>
+      <li>Wie viel Microsoft steckt in meinen ETFs?</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band" id="konten">
+  <div class="wrap">
+    <h2>Diese Konten gehen</h2><p class="lead">Alle Verbindungen lesen nur. Beträge sind in Euro.</p>
+    <table>
+      <thead><tr><th scope="col">Quelle</th><th scope="col">So kommt sie rein</th><th scope="col">Aktualisierung</th></tr></thead>
+      <tbody>
+        <tr><td>Trade Republic</td><td>Anmeldung in der App, über das inoffizielle Projekt pytr</td><td>alle 15 Minuten und beim Öffnen</td></tr>
+        <tr><td>Girokonten vieler europäischer Banken</td><td>Enable Banking, mit eigener Anmeldung dort</td><td>alle 6 Stunden und beim Öffnen</td></tr>
+        <tr><td>DADAT</td><td>Export des Depotbestands</td><td>Kurse automatisch, Bestand nach neuem Export</td></tr>
+        <tr><td>Jedes andere Depot</td><td>Liste deiner Käufe als CSV</td><td>Kurse automatisch, Käufe nach neuem Import</td></tr>
+        <tr><td>Sachwerte und Bargeld</td><td>in der App eintragen</td><td>Schätzung auf Wunsch per KI</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="band deep" id="sicherheit">
+  <div class="wrap">
+    <h2>Deine Daten bleiben bei dir</h2><p class="lead">Es gibt keinen Monet-Server und kein Konto bei uns. Alles liegt dort, wo du es installierst.</p>
+    <ul class="facts">
+      <li><h3>Passkey und Einmalcode</h3><p>Zum Anmelden gibt es kein Passwort, das jemand stehlen könnte.</p></li>
+      <li><h3>Kann nichts überweisen</h3><p>Monet liest deine Konten nur. Kaufen, verkaufen oder überweisen ist nicht eingebaut.</p></li>
+      <li><h3>Verschlüsselt, für jeden getrennt</h3><p>Jeder Nutzer hat einen eigenen Schlüssel. Eine gestohlene Festplatte ist ohne die getrennte Schlüsseldatei wertlos.</p></li>
+      <li><h3>Du wählst, wer den Schlüssel hat</h3><p>Entweder aktualisiert der Server rund um die Uhr, oder deine Daten öffnen sich nur, während du angemeldet bist.</p></li>
+      <li><h3>Keine Werbung, keine Statistik</h3><p>Der Browser lädt nichts von fremden Adressen.</p></li>
+      <li><h3>Die PIN bleibt bei dir</h3><p>Die PIN von Trade Republic wird nie gespeichert.</p></li>
+    </ul>
+    <h3 class="under">Was deinen Server verlässt</h3>
+    <table>
+      <thead><tr><th scope="col">Ziel</th><th scope="col">Was</th></tr></thead>
+      <tbody>
+        <tr><td>Trade Republic, Enable Banking</td><td>die Anmeldung an deinen eigenen Konten</td></tr>
+        <tr><td>Yahoo Finance, iShares, Markenfarben von Trade Republic</td><td>Abfragen zu Wertpapieren, ohne Stückzahlen</td></tr>
+        <tr><td>Claude, nur mit eigenem Schlüssel</td><td>Händlernamen für Kategorien, Angaben zu Sachwerten, Summen für den Monatsrückblick</td></tr>
+        <tr><td>Apps, die du über den Connector verbindest</td><td>was sie abfragen</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="band install" id="installieren">
+  <div class="wrap">
+    <h2>In drei Schritten auf deinem Server</h2><p class="lead">Du brauchst einen Linux-Server mit Docker und eine Domain. Zu Hause ohne offene Ports geht es mit einem Cloudflare-Tunnel.</p>
+    <ol class="steps">
+      <li><h3>Domain verbinden</h3><p>Zeig mit der Domain auf deinen Server und gib die Ports 80 und 443 frei.</p></li>
+      <li><h3>Skript starten</h3><p>Es fragt nach Domain und Land und kümmert sich um HTTPS.</p></li>
+      <li><h3>Passkey anlegen</h3><p>Öffne die angezeigte Adresse, scanne den QR-Code und verbinde deine Konten.</p></li>
+    </ol>
+    <div class="code"><button class="copy" type="button" data-done="Kopiert">Kopieren</button>
+<pre>git clone https://github.com/PuffyBooy/Monet.git
+cd Monet
+./deploy/install.sh</pre></div>
+    <p class="more"><a href="https://github.com/PuffyBooy/Monet/blob/main/README.de.md#installieren">Zur ganzen Anleitung auf GitHub</a></p>
+  </div>
+</section>
+</main>
+<footer class="wrap">
+  <ul><li><a href="https://github.com/PuffyBooy/Monet">GitHub</a></li><li><a href="https://github.com/PuffyBooy/Monet/issues">Fehler oder Idee melden</a></li><li><a href="https://github.com/PuffyBooy/Monet/security/advisories/new">Sicherheitslücke melden</a></li><li><a href="https://github.com/PuffyBooy/Monet/blob/main/LICENSE">MIT-Lizenz</a></li></ul>
+  <p>Monet ist ein privates Projekt in einer frühen Version und steht in keiner Verbindung zu Trade Republic, Enable Banking, Yahoo, iShares oder einer Bank. Der Zugang zu Trade Republic und die Kurse von Yahoo sind inoffiziell und können jederzeit ausfallen. Ob du sie nach den Bedingungen der Anbieter nutzen darfst, musst du selbst prüfen. Alle Zahlen sind ohne Gewähr und keine Anlageberatung.</p>
+  <p>Diese Website setzt keine Cookies und zählt keine Besucher. Sie liegt bei GitHub Pages, und GitHub speichert beim Aufruf deine IP-Adresse aus Sicherheitsgründen.</p>
+</footer>
+<script src="../script.js"></script>
+</body>
+</html>
