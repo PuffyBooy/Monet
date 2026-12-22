@@ -128,8 +128,8 @@ if is_on tunnel; then
 elif ! is_on caddy; then
   say "Auf Port 80 oder 443 läuft schon ein anderer Webserver. An ihm wurde nichts geändert." "Another web server already runs on port 80 or 443. Nothing was changed there."
   say "Er muss mit HTTPS hierher weiterleiten. Ist es Caddy, füg das in sein Caddyfile ein und lade es neu:" "It has to forward here with HTTPS. If it is Caddy, add this to its Caddyfile and reload it:"
-  printf '\n%s {\n\theader Strict-Transport-Security "max-age=31536000"\n\treverse_proxy 127.0.0.1:%s\n}\n' "$DOMAIN" "${APP_PORT:-8017}"
-  [ -z "$SITE_DOMAIN" ] || printf '%s {\n\treverse_proxy 127.0.0.1:%s\n}\n' "$SITE_DOMAIN" "${SITE_PORT:-8018}"
+  printf '\n%s {\n\theader Strict-Transport-Security "max-age=31536000"\n\tencode zstd gzip\n\treverse_proxy 127.0.0.1:%s\n}\n' "$DOMAIN" "${APP_PORT:-8017}"
+  [ -z "$SITE_DOMAIN" ] || printf '%s {\n\tencode zstd gzip\n\treverse_proxy 127.0.0.1:%s\n}\n' "$SITE_DOMAIN" "${SITE_PORT:-8018}"
   echo
   say "Bis dahin sind die Adressen in der folgenden Prüfung nicht erreichbar." "Until then the addresses in the following check cannot be reached."
 fi

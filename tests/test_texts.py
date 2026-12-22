@@ -30,7 +30,7 @@ def _plain(node) -> str | None:
 
 
 def test_server_messages_are_translated():
-    shown = {"HTTPException", "ImportFailed", "BankError", "Unavailable", "Invalid", "Unreadable"}
+    shown = {"HTTPException", "ImportFailed", "BankError", "Unavailable", "Invalid", "Unreadable", "Refused"}
     for file in APP.glob("*.py"):
         for node in ast.walk(ast.parse(file.read_text("utf-8"))):
             if isinstance(node, ast.Call) and getattr(node.func, "id", "") in shown:
@@ -54,3 +54,14 @@ def test_placeholders_match():
 def test_claude_gets_names_in_the_chosen_language(lang, word):
     db.put("language", lang)
     assert texts.local("Lebensmittel") == word and set(review.LANGUAGE) == set(texts.LANGUAGES)
+
+
+def test_all_scripts_are_preloaded():
+    """Sonst entdeckt der Browser die Dateien erst nacheinander, und der Start dauert länger."""
+    static, seen, todo = APP / "static", set(), ["app.js"]
+    while todo:
+        name = todo.pop()
+        if name not in seen:
+            seen.add(name)
+            todo += re.findall(r'from "\./([\w-]+\.js)"', (static / name).read_text("utf-8"))
+    assert set(re.findall(r'modulepreload" href="/([\w-]+\.js)"', (static / "index.html").read_text("utf-8"))) == seen - {"app.js"}

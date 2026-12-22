@@ -1,17 +1,16 @@
 import { say, lang } from "./i18n.js";
-import { api, h, num, pct, toast, whole, money } from "./util.js";
+import { act, api, h, num, pct, toast, whole, money } from "./util.js";
 import { form } from "./auth.js";
-import { card, facts, seg, sheet, tile, more } from "./ui.js";
+import { card, facts, opening, seg, sheet, tile, more } from "./ui.js";
 import { useTheme } from "./theme.js";
 
 const dialog = document.getElementById("dialog");
 const KINDS = [["theme", say("Farben")], ["imports", say("CSV-Import")], ["rules", say("Händler")], ["tiles", say("Kacheln")]];
 const has = (p, kind) => kind === "theme" ? !!p.theme : p[kind].length > 0;
 const kinds = p => KINDS.filter(([k]) => has(p, k)).map(([, name]) => name).join(", ");
-const act = fn => async () => { try { await fn(); } catch (e) { toast(e.message); } };
 let extras = { theme: null, tiles: [] };
 
-export async function loadExtras() { extras = await api("/plugins/extras"); useTheme(extras.theme); }
+export async function loadExtras() { extras = await api("/plugins/extras"); useTheme(extras.theme); return extras; }
 
 const SHOW = { money: v => Math.abs(v) < 100 ? money(v) : whole(v), percent: v => pct(v, false), number: v => num(v, 2), months: v => say("{0} Monate", num(v, 1)) };
 /** Kacheln aus Plugins für die Übersicht. */
@@ -36,7 +35,9 @@ async function openPage(x, back) {
 
 /** ctx: { load(), back() } */
 export async function openPlugins(ctx, kind = "all") {
-  const { code, installed, theme, repo } = await api("/plugins"), again = () => openPlugins(ctx, kind);
+  const got = await opening("Plugins", () => api("/plugins")), again = () => openPlugins(ctx, kind);
+  if (!got) return;
+  const { code, installed, theme, repo } = got;
   const mine = new Map(installed.map(p => [p.id, p])), directory = h("div"), preview = h("div");
   const changed = async () => { await loadExtras(); await ctx.load(); await again(); };
   const add = async p => { await api("/plugins", p); await changed(); toast(p.imports.length ? say("Hinzugefügt. Die Datei liest du in den Einstellungen unter „Bestand aus Datei“ ein.") : say("Hinzugefügt.")); };

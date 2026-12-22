@@ -1,11 +1,23 @@
 import { LOCALE, NUMBERS, lang, message, say, store } from "./i18n.js";
 export { store };
 
+/** Nach einem Tipp zeigt der Knopf, dass etwas läuft, bis fn fertig ist. So lange zählt ein zweiter Tipp nicht. */
+const working = (el, fn) => e => {
+  if (el.ariaBusy === "true") return;
+  const running = fn(e);
+  if (typeof running?.then !== "function") return;
+  el.ariaBusy = "true";
+  return running.catch(x => toast(x.message)).finally(() => { el.ariaBusy = null; });
+};
+/** Meldet Fehler und stellt einen Schalter zurück, wenn es nicht geklappt hat. */
+export const act = fn => async e => { const box = e?.currentTarget; try { await fn(e); } catch (x) { toast(x.message); if (box?.type === "checkbox") box.checked = !box.checked; } };
+export const sleep = ms => new Promise(r => setTimeout(r, ms));
+
 /** h("div.klasse#id", {attribute}, ...kinder). Text wird immer als Text eingefügt, nie als HTML. */
 export function h(spec, attrs = {}, ...kids) {
   const [, tag, rest] = spec.match(/^(\w+)(.*)$/), el = document.createElement(tag);
   for (const [, t, v] of rest.matchAll(/([.#])([\w-]+)/g)) t === "." ? el.classList.add(v) : el.id = v;
-  for (const [k, v] of Object.entries(attrs)) k.startsWith("on") ? el.addEventListener(k.slice(2), v) : v === true ? el.setAttribute(k, "") : v != null && v !== false && el.setAttribute(k, v);
+  for (const [k, v] of Object.entries(attrs)) k.startsWith("on") ? el.addEventListener(k.slice(2), k === "onclick" ? working(el, v) : v) : v === true ? el.setAttribute(k, "") : v != null && v !== false && el.setAttribute(k, v);
   el.append(...kids.filter(k => k != null && k !== false)); return el;
 }
 
@@ -13,9 +25,9 @@ export async function api(path, body, method) {
   const isForm = body instanceof FormData;
   let r;
   try {
-    r = await fetch("/api" + path, { method: method ?? (body ? "POST" : "GET"), headers: body && !isForm ? { "Content-Type": "application/json" } : {},
+    r = await fetch("/api" + path, { signal: AbortSignal.timeout(120_000), method: method ?? (body ? "POST" : "GET"), headers: body && !isForm ? { "Content-Type": "application/json" } : {},
       body: body ? (isForm ? body : JSON.stringify(body)) : undefined });
-  } catch { throw new Error(say("Der Server ist gerade nicht erreichbar.")); }
+  } catch (e) { throw new Error(e.name === "TimeoutError" ? say("Das dauert zu lange. Bitte versuch es noch einmal.") : say("Der Server ist gerade nicht erreichbar.")); }
   const j = await r.json().catch(() => ({}));
   if (r.ok) return j;
   if (r.status === 401 && !path.startsWith("/login") && !path.startsWith("/setup")) dispatchEvent(new Event("loggedout"));

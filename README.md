@@ -49,8 +49,8 @@ The app runs in the browser and can be added to the home screen on iPhone and An
 | Accounts at many European banks | [Enable Banking](https://enablebanking.com), needs your own registration there | every 6 hours and on opening |
 | George (Erste Bank, Sparkasse), Bank Austria | CSV export of your transactions | after a new import |
 | Other banks | the same, if the columns have similar names | after a new import |
-| DADAT | Export of your holdings | prices automatic, holdings after a new export |
-| Any other broker | [List of your purchases](#your-own-list) as CSV | prices automatic, purchases after a new import |
+| DADAT | Export of your holdings, or type them in | prices automatic, holdings after a new export |
+| Any other broker | Type in your holdings, or a [list of your purchases](#your-own-list) as CSV | prices automatic, purchases after a new import |
 | Scalable Capital | CSV export of your transactions, with a [plugin](#plugins) | prices automatic, purchases after a new import |
 | Belongings and cash | Entered in the app | AI estimate if you want |
 
@@ -104,6 +104,8 @@ Date,ISIN,Name,Type,Shares,Price,Account
 ```
 
 `Type` is Stock, ETF, Crypto or Bond. `Name`, `Type` and `Account` are optional. A new import replaces the purchases of the accounts listed in the file.
+
+You can also type the holdings in: **Portfolio → Add an account without a connection**, then ISIN, shares and average price. If you leave out the purchase date, the chart shows the time before with the holdings of the first day. Monet marks this below the chart.
 
 ## Bank statements as a file
 

@@ -47,6 +47,54 @@ def test_transfers_between_own_accounts_do_not_count():
     assert sum(x["out"] for x in s) == 20 and sum(x["in"] for x in s) == 0
 
 
+def transfers():
+    return {r["id"] for r in db.q("SELECT id FROM tx WHERE category='transfer'")}
+
+
+def test_one_outgoing_payment_pairs_with_one_incoming():
+    spending.add("bgiro", [tx(1, 2, -50, "Erika Muster")])
+    spending.add("tr", [tx(1, 2, 50, "Erika Muster"), tx(2, 1, 50, "Oma")])
+    assert transfers() == {"bgiro:1", "tr:1"}
+
+
+def test_shopping_is_never_paired_with_a_gift():
+    spending.add("bgiro", [tx(1, 1, -20, "SPAR"), tx(2, 1, -30, "Peter Pan")])
+    spending.add("tr", [tx(1, 1, 20, "Oma"), tx(2, 1, 30, "Susi Sorglos")])
+    assert not transfers()
+    live = {"id": "x", "eventType": "CARD_TRANSACTION", "timestamp": f"{ago(1)}T10:00:00.000+0000", "title": "Kiosk", "amount": {"value": -44}}
+    spending.add("tr", spending.from_tr_timeline([live]))
+    spending.add("bgiro", [tx(3, 1, 44, "Kiosk")])
+    assert not transfers()
+
+
+def test_money_sent_to_a_depot_without_connection():
+    db.q("INSERT INTO accounts(id,name) VALUES('dadat','DADAT')")
+    spending.add("bgiro", [tx(1, 5, -300, "DAD.AT Verrechnungskonto"), tx(2, 4, -9, "Dadaistisches Theater")])
+    assert transfers() == {"bgiro:1"}
+    # Der eigene Name wird aus zwei sicheren Paaren gelernt.
+    spending.add("bgiro", [tx(f"a{i}", 30 * i + 9, -100 - i, "Erika Muster") for i in range(2)] + [tx("solo", 3, -70, "Muster Erika")])
+    spending.add("tr", [tx(f"a{i}", 30 * i + 9, 100 + i, "Erika Muster") for i in range(2)])
+    assert "bgiro:solo" in transfers() and "bgiro:2" not in transfers()
+
+
+def test_own_choice_beats_pairing_and_pairs_dissolve():
+    spending.add("bgiro", [tx(1, 1, -200, "Erika Muster")])
+    spending.add("tr", [tx(1, 1, 200, "Erika Muster")])
+    assert len(transfers()) == 2
+    spending.set_category("bgiro:1", "home", False)
+    assert not transfers() and db.one("SELECT category FROM tx WHERE id='tr:1'")["category"] == "income"
+
+
+def test_same_booking_with_a_new_number_stays_single():
+    assert spending.add("b1", [tx("r1", 1, -5, "Kiosk"), tx("r2", 1, -5, "Kiosk")]) == 2
+    assert spending.add("b1", [tx("x1", 1, -5, "KIOSK 7"), tx("x2", 1, -5, "KIOSK 7")]) == 0
+    assert spending.add("b1", [tx("x1", 1, -5, "KIOSK 7"), tx("x2", 1, -5, "KIOSK 7"), tx("x3", 1, -5, "KIOSK 7")]) == 1
+    # Auch Datei nach Verbindung, um einen Tag verschoben. Zwei gleiche Einkäufe an zwei Tagen bleiben zwei.
+    assert spending.add("tr", [tx("live-a", 2, -3, "Kiosk"), tx("live-b", 1, -3, "Kiosk")]) == 2
+    assert spending.add("tr", [tx("c1", 3, -3, "Kiosk"), tx("c2", 1, -3, "Kiosk")]) == 0
+    assert spending.add("tr", [tx("live-c", 1, -3, "Kiosk")]) == 1
+
+
 def test_recurring_finds_subscriptions_not_favourite_shops():
     rows = [tx(f"n{i}", 5 + 30 * i, -12.99, "NETFLIX.COM") for i in range(4)]
     rows += [tx(f"g{i}", 3 + 30 * i, 800 + i, "Firma Gmbh") for i in range(4)]
@@ -85,7 +133,7 @@ def test_tr_live_events_do_not_duplicate_the_file():
     e = lambda i, kind, amount, **k: {"id": i, "eventType": kind, "timestamp": stamp, "title": "Spar", "amount": {"value": amount}, **k}
     rows = spending.from_tr_timeline([e("a", "CARD_TRANSACTION", -5.5), e("b", "CARD_TRANSACTION", -5.5), e("c", "TRADING_TRADE_EXECUTED", -90),
                                       e("d", "CARD_TRANSACTION", -3, status="CANCELED"), e("f", "CARD_SUCCESSFUL_VERIFICATION", 0)])
-    assert [r["id"] for r in rows] == ["live-b"]
+    assert [r["id"] for r in rows] == ["live-a", "live-b"]
     assert [(r["name"], r["category"]) for r in spending.from_tr_timeline([e("x", "CREDIT", 1.5) | {"title": "NVIDIA", "subtitle": "Bardividende"}])] == [("Dividende NVIDIA", "income")]
     assert spending.add("tr", rows) == 1 and spending.add("tr", spending.from_tr_timeline([e("b", "CARD_TRANSACTION", -5.5)])) == 0
 
@@ -115,6 +163,7 @@ def entry(amount, sign, day, ref=None, status="BOOK", name="SPAR"):
 @pytest.fixture
 def service(monkeypatch):
     log = []
+    db.put_secret("bank_app", {"id": "x", "pem": "y"})
 
     def call(method, path, app=None, visitor=None, **kw):
         log.append((method, path, visitor, kw))
@@ -143,6 +192,10 @@ def test_bank_flow(service):
     with pytest.raises(bank.BankError):
         bank.finish("code", "falsch")
     assert bank.finish("code", state) == 1
+    # Das Konto ist sofort da, Stand und Umsätze folgen.
+    assert spending.wallet()[0]["status"] == "loading" and not db.q("SELECT 1 FROM tx")
+    bank.refresh()
+    assert [k["params"].get("strategy") for _, path, _, k in service if path.endswith("/transactions")] == ["longest", "longest"]
     account = spending.wallet()[0]
     assert account["name"] == "Testbank" and account["value"] == 321.5 and account["status"] == "live"
     assert [r["amount"] for r in db.q("SELECT amount FROM tx ORDER BY amount")] == [-3, -3, -3, 40]
@@ -163,10 +216,37 @@ def test_bank_flow(service):
 def test_expired_consent_is_reported(service, monkeypatch):
     bank.connect("Testbank")
     bank.finish("code", service[-1][3]["json"]["state"])
+    bank.refresh()
     monkeypatch.setattr(bank, "_call", lambda *a, **k: (_ for _ in ()).throw(bank.BankError("x", 401, "EXPIRED_SESSION")))
     bank.refresh(force=True)
     a = spending.wallet()[0]
     assert a["status"] == "reauth" and a["value"] == 321.5
+
+
+def test_bank_list_is_asked_once(service):
+    assert bank.banks() == bank.banks() == ["Testbank"]
+    bank.connect("Testbank")
+    assert [path for _, path, _, _ in service] == ["/aspsps", "/auth"]
+
+
+def test_repeated_references_do_not_swallow_bookings():
+    rows = bank.parse([entry("3", "DBIT", ago(1), "x", name="A"), entry("4", "DBIT", ago(1), "x", name="B"), entry("5", "DBIT", ago(1), "y", name="C")])
+    assert len({r["id"] for r in rows}) == 3
+
+
+def test_removed_account_gets_no_late_bookings(service, monkeypatch):
+    bank.connect("Testbank")
+    bank.finish("code", service[-1][3]["json"]["state"])
+    aid, get = spending.wallet()[0]["id"], bank._get
+
+    def late(path, visitor, **kw):
+        answer = get(path, visitor, **kw)
+        if path.endswith("/transactions"):
+            bank.remove(aid)
+        return answer
+    monkeypatch.setattr(bank, "_get", late)
+    bank.refresh()
+    assert not db.q("SELECT 1 FROM tx") and not spending.wallet() and not db.get("bank_links")
 
 
 def test_key_file_is_checked():

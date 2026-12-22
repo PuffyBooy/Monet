@@ -6,6 +6,7 @@ und die Quelle für den Verlauf.
 import functools
 import logging
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
@@ -57,6 +58,15 @@ def find_symbol(isin: str) -> str | None:
     hits = [h["symbol"] for h in _get("/v1/finance/search", q=isin, quotesCount=6, newsCount=0).get("quotes", [])
             if h.get("symbol")]
     return next((h for h in hits if h.endswith(".DE")), hits[0] if hits else None)
+
+
+@shared(86400)
+def describe(isin: str) -> dict | None:
+    """Name und Art eines Titels."""
+    hits = [h for h in _get("/v1/finance/search", q=isin, quotesCount=6, newsCount=0).get("quotes", []) if h.get("symbol")]
+    hit = next((h for h in hits if h["symbol"].endswith(".DE")), hits[0] if hits else None)
+    name = hit and (hit.get("longname") or hit.get("shortname"))
+    return {"name": " ".join(name.split())[:80], "type": hit.get("quoteType")} if name else None
 
 
 @shared(120)
@@ -117,11 +127,13 @@ def in_eur(c: dict, span: str, fx_cache: dict) -> dict:
 def fetch(symbols: dict[str, str], span: str = "5d") -> tuple[dict[str, dict], dict[str, str]]:
     """symbols: ISIN -> Kürzel. Liefert Ergebnisse und Fehler je ISIN, einer reißt die anderen nicht mit."""
     out, errors, fx = {}, {}, {}
-    for isin, symbol in symbols.items():
+    with ThreadPoolExecutor(6) as pool:
+        asked = {isin: pool.submit(chart, symbol, span) for isin, symbol in symbols.items()}
+    for isin, answer in asked.items():
         try:
-            out[isin] = in_eur(chart(symbol, span), span, fx)
+            out[isin] = in_eur(answer.result(), span, fx)
         except Exception as e:
-            log.warning("Kein Kurs für %s: %s", symbol, type(e).__name__)
+            log.warning("Kein Kurs für %s: %s", symbols[isin], type(e).__name__)
             errors[isin] = type(e).__name__
     return out, errors
 
