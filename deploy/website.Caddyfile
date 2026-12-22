@@ -1,0 +1,19 @@
+# Website aus site/. HTTPS macht der Dienst caddy, der Tunnel oder dein eigener Webserver davor.
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+:8080 {
+	root * /tmp/site
+	encode zstd gzip
+	header {
+		Content-Security-Policy "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	@files path *.webp *.woff2 *.jpg *.png *.ico
+	header @files Cache-Control "public, max-age=86400"
+	file_server
+}

@@ -24,6 +24,7 @@ services:
     restart: unless-stopped
     environment:
       DOMAIN: ${DOMAIN}
+      SITE_DOMAIN: ${SITE_DOMAIN:-http://website.invalid}
     ports: ["80:80", "443:443", "443:443/udp"]
     volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data"]
     depends_on: [app]
@@ -36,6 +37,29 @@ services:
     environment:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
     depends_on: [app]
+  # Öffentliche Website aus site/ unter eigener Adresse. Einschalten mit ./deploy/website.sh.
+  website:
+    image: caddy:2-alpine
+    profiles: [website]
+    restart: unless-stopped
+    environment:
+      SITE: https://${SITE_DOMAIN:-website.invalid}
+      APP: https://${DOMAIN}
+      TUNNEL: ${TUNNEL_TOKEN:+1}
+    # Setzt die beiden Adressen ein. Der Hinweis auf Cloudflare bleibt nur stehen, wenn der Tunnel benutzt wird.
+    command:
+      - sh
+      - -c
+      - |
+        cp -r /site /tmp/site && cd /tmp/site || exit 1
+        [ -n "$$TUNNEL" ] || sed -i '/data-tunnel/d' index.html de/index.html
+        sed -i "s|__SITE__|$$SITE|g; s|__APP__|$$APP|g" index.html de/index.html
+        exec caddy run --config /etc/caddy/Caddyfile
+    volumes: ["../site:/site:ro", "./website.Caddyfile:/etc/caddy/Caddyfile:ro"]
+    ports: ["127.0.0.1:8018:8080"]
+    read_only: true
+    tmpfs: [/tmp, /data, /config]
+    security_opt: ["no-new-privileges:true"]
 volumes:
   data:
   caddy:
