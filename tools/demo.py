@@ -31,7 +31,7 @@ import example  # noqa: E402
 import pyotp  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import auth, config, db, engine, main, quotes, review, valuation, xray  # noqa: E402
+from app import analysis, auth, config, db, engine, main, quotes, review, valuation, xray  # noqa: E402
 
 # Die Zeiträume, die die Oberfläche anbietet
 SPANS = json.loads(re.search(r"RANGES = (\[.*?\])", (ROOT / "app" / "static" / "app.js").read_text("utf-8"))[1])
@@ -47,10 +47,14 @@ FRIENDS = {"Mia": ("DE0007164600", "XF000BTC0017"), "Jonas": ("US5949181045", "U
 TEXT = {
     "de": {"bike": "Fahrrad", "details": "Rennrad, 2023, guter Zustand", "reason": "Vergleichbare Räder werden gebraucht für 1.700 bis 2.050 € angeboten.",
            "headline": "Ein ruhiger Monat mit Plus im Depot.", "spending": "Am meisten ging für Wohnen auf. Essen und Einkäufe blieben im gewohnten Rahmen.",
-           "depot": "Der Sparplan lief wie immer. Der MSCI World ist dein größter Posten.", "notable": ["Die Fixkosten sind gleich geblieben."]},
+           "depot": "Der Sparplan lief wie immer. Der MSCI World ist dein größter Posten.", "notable": ["Die Fixkosten sind gleich geblieben."],
+           "question": "Was wäre, wenn die Börse um 30 % fällt?", "answer": "Dein Depot wäre dann {after} € wert, also {loss} € weniger.", "title": "Vorher und nachher",
+           "why": "Gerechnet ist mit einem gleichen Rückgang für alle Titel. Dein Cash fällt dabei nicht mit.", "rows": ("Heute", "Nach dem Rückgang"), "assumed": "Rückgang in Prozent"},
     "en": {"bike": "Bicycle", "details": "Road bike, 2023, good condition", "reason": "Comparable used bikes are offered for €1,700 to €2,050.",
            "headline": "A quiet month with a gain in the portfolio.", "spending": "Most of it went on housing. Food and shopping stayed within the usual range.",
-           "depot": "The savings plan ran as always. The MSCI World is your largest position.", "notable": ["Fixed costs stayed the same."]},
+           "depot": "The savings plan ran as always. The MSCI World is your largest position.", "notable": ["Fixed costs stayed the same."],
+           "question": "What if the market falls by 30%?", "answer": "Your portfolio would then be worth €{after}, which is €{loss} less.", "title": "Before and after",
+           "why": "This assumes the same fall for every holding. Your cash does not fall with it.", "rows": ("Today", "After the fall"), "assumed": "Fall in percent"},
 }
 
 
@@ -70,6 +74,15 @@ def yahoo(path: str, **params) -> dict:
     return {"chart": {"result": [{
         "meta": {"currency": "EUR", "regularMarketPrice": price, "regularMarketTime": now, "exchangeTimezoneName": "Europe/Berlin"},
         "timestamp": stamps, "indicators": {"quote": [{"close": closes}]}, "events": {"dividends": dividends}}]}}
+
+
+def answer(lang: str) -> dict:
+    """Erfundenes Gespräch in der Analyse, gerechnet mit dem Depot aus example.py."""
+    text, invested = TEXT[lang], sum(p["value"] for p in engine.portfolio()["positions"])
+    whole = lambda v: f"{v:,.0f}".replace(",", "." if lang == "de" else ",")  # noqa: E731
+    rows = [{"label": label, "value": round(value, 2), "unit": "eur"} for label, value in zip(text["rows"], (invested, invested * .7))]
+    return {"headline": text["answer"].format(after=whole(invested * .7), loss=whole(invested * .3)), "next": [], "unproven": [],
+            "sections": [{"title": text["title"], "text": text["why"], "rows": rows}], "assumptions": {text["assumed"]: 30}}
 
 
 class Person:
@@ -98,6 +111,7 @@ def record(lang: str) -> dict:
             (quotes, "_get", yahoo), (main, "_loop", lambda: main.asyncio.sleep(0)),
             (auth, "_verify_registration", lambda c, challenge: SimpleNamespace(credential_id=c["id"].encode(), credential_public_key=b"x", sign_count=0)),
             (review, "_ask", lambda facts: {k: text[k] for k in ("headline", "spending", "depot", "notable")} | {"created": int(time.time())}),
+            (analysis, "_ask", lambda *a: answer(lang)),
             (valuation, "_ask", lambda *a: estimate | {"reason": text["reason"], "ts": int(time.time())}),
         ):
             stack.enter_context(patch.object(target, name, value))
@@ -135,6 +149,8 @@ def record(lang: str) -> dict:
         me("POST", "/refresh", {})
         with db.as_user(db.OWNER):
             engine.sync()
+        with patch("app.db.spawn", lambda target, *args: target(*args)):
+            me("POST", "/analysis", {"text": text["question"]})
         return collect(me, today, bike)
 
 
@@ -142,7 +158,7 @@ def collect(me: Person, today: date, asset: int) -> dict:
     isins = [p["isin"] for p in me.get("/portfolio")["positions"]]
     last_month = (today.replace(day=1) - timedelta(days=1)).isoformat()[:7]
     me("POST", f"/review/{last_month}", {})
-    paths = ["/state", "/portfolio", "/xray", "/work", "/calendar", "/goals", "/friends", "/review", f"/review/{last_month}", f"/assets/{asset}", "/day", "/week",
+    paths = ["/state", "/portfolio", "/xray", "/work", "/calendar", "/goals", "/friends", "/review", f"/review/{last_month}", "/analysis", "/analysis/1", f"/assets/{asset}", "/day", "/week",
              "/plugins", "/plugins/extras", "/passkeys", "/ai", "/bank", "/privacy", "/apps", "/tr/status"]
     paths += [f"/history?span={span}&scope={scope}" for scope in ("all", "depot") for span in SPANS]
     paths += [f"/history/{isin}?span={span}" for isin in isins for span in SPANS]
