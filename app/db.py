@@ -228,6 +228,9 @@ def init() -> None:
 
 def _adopt_old_login() -> None:
     """In den ersten Versionen gab es nur einen Nutzer, seine Anmeldung lag bei den Daten."""
+    # "Nur mit Login" gibt es erst seit login.db. Dann ist hier nichts zu tun, und der Schlüssel fehlt beim Start.
+    if strict(OWNER):
+        return
     with as_user(OWNER):
         if not one("SELECT 1 FROM sqlite_master WHERE name='passkeys'"):
             return

@@ -9,7 +9,7 @@ import pyotp
 import pytest
 from fastapi.testclient import TestClient
 
-from app import auth, config, db, engine, main, review, traderepublic, valuation
+from app import auth, config, db, engine, main, review, service, traderepublic, valuation
 
 PASSWORD = "ein langes Datenpasswort"
 
@@ -233,6 +233,30 @@ def test_strict_needs_the_password(two, tmp_path):
     db.init()
     with db.as_user(2):
         assert db.one("SELECT name FROM assets")["name"] == "Bens Uhr"
+
+
+def test_restart_while_the_owner_is_locked(tmp_path):
+    """Der Server kennt den Schlüssel nach einem Neustart nicht und muss trotzdem starten."""
+    anna = Device("anna")
+    codes = anna.set_up("geheim", automatic=False, password=PASSWORD)["recovery"]
+    anna.add("Annas Uhr")
+    assert db.strict(db.OWNER)
+    db.close()
+    before = (tmp_path / "monet.db").read_bytes()
+    with TestClient(main.app, base_url=config.ORIGIN) as http:
+        assert http.get("/healthz").json() == {"ok": True}
+        assert http.get("/api/state").json()["authed"] is False
+        db.backup()
+        service.tidy()
+        assert db.OWNER not in db._stores and (tmp_path / "monet.db").read_bytes() == before
+        # Das angemeldete Gerät bringt den Schlüssel mit, ein anderes braucht das Passwort.
+        assert anna.things() == ["Annas Uhr"]
+        db.lock(db.OWNER)
+        phone = Device("anna")
+        flow, answer = phone.sign_in(codes[0])
+        assert answer == {"locked": True}
+        phone("POST", "/login/unlock", {"flow": flow, "password": PASSWORD})
+        assert phone.things() == ["Annas Uhr"]
 
 
 def test_unlock_only_after_both_factors(two):
