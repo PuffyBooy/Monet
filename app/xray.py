@@ -11,7 +11,7 @@ from pathlib import Path
 
 from curl_cffi import requests
 
-from . import db
+from . import db, quotes
 
 log = logging.getLogger("xray")
 _ISHARES = "https://www.ishares.com/uk/individual/en/products/{}/fund/1506575576011.ajax?fileType=csv&fileName=holdings&dataType=fund"
@@ -83,6 +83,13 @@ def parse(text: str) -> tuple[str | None, list[dict]]:
     return as_of, out
 
 
+@quotes.shared(86400)
+def _load(isin: str) -> tuple[str | None, list[dict]]:
+    r = requests.get(FUNDS[isin], impersonate="chrome", timeout=30)
+    r.raise_for_status()
+    return parse(r.text)
+
+
 def refresh() -> None:
     """Einmal pro Woche neu laden. Schlägt es fehl, gilt der letzte Stand weiter."""
     held = {r["isin"] for r in db.q("SELECT DISTINCT isin FROM positions")}
@@ -93,9 +100,7 @@ def refresh() -> None:
             continue
         db.put(f"fund_try_{isin}", int(time.time()))
         try:
-            r = requests.get(FUNDS[isin], impersonate="chrome", timeout=30)
-            r.raise_for_status()
-            as_of, holdings = parse(r.text)
+            as_of, holdings = _load(isin)
             db.put(f"fund_{isin}", {"loaded": int(time.time()), "as_of": as_of, "holdings": holdings})
         except Exception as e:
             log.warning("Fondsinhalt %s nicht geladen: %s", isin, e)

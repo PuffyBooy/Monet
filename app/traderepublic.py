@@ -12,7 +12,7 @@ import time
 import requests
 from pytr.api import TradeRepublicApi, TradeRepublicError
 
-from . import db
+from . import db, service
 
 log = logging.getLogger("traderepublic")
 KINDS = {"stock": "stock", "fund": "etf", "etf": "etf", "crypto": "crypto", "bond": "bond", "derivative": "derivative"}
@@ -104,7 +104,7 @@ def pending() -> dict:
 
 
 def connected() -> bool:
-    return db.get("tr_session") is not None
+    return db.get("tr_session") is not None and service.allowed("tr")
 
 
 def disconnect() -> None:

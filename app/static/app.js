@@ -7,7 +7,7 @@ import { I, icon, tint, seg, tone, delta, card, more, chip, glyph, tile, amount,
 import { daily, dailyCard, loadDaily, connected } from "./daily.js";
 import { dayCard, loadReview } from "./review.js";
 import { goalsCard, calendarCard, loadPlan } from "./plan.js";
-import { form, gate, showLogin, showSetup } from "./auth.js";
+import { DOCUMENTS, form, gate, showConfirm, showDocument, showLogin, showSetup } from "./auth.js";
 import { consent } from "./apps.js";
 import { loadExtras, openPlugins, tilesCard } from "./plugins.js";
 import { useTheme } from "./theme.js";
@@ -36,7 +36,7 @@ function paint() {
 // ---------- Übersicht ----------
 function notice() {
   const tr = data.accounts.find(a => a.id === "tr");
-  if (!data.positions.length) return [say("Noch keine Daten in der App."), say("Einrichten")];
+  if (!data.positions.length && !data.wallet.length && !data.assets.length) return [say("Noch keine Daten in der App."), say("Einrichten")];
   if (tr?.status === "reauth") return [say("Trade Republic braucht eine neue Bestätigung."), say("Verbinden")];
   if (data.missing.length) return [say("Kein Kurs für {0}.", data.missing.join(", ")), null];
   if (data.last_sync && Date.now() / 1000 - data.last_sync > 3 * data.sync_minutes * 60) return [say("Die Daten sind gerade nicht aktuell."), null];
@@ -239,17 +239,23 @@ async function refresh(quiet) {
 }
 // Neu laden, damit nichts von diesem Nutzer im Speicher bleibt.
 const logout = () => { store("welcome", ""); useTheme(null); location.replace("/"); };
-const settings = () => openSettings({ data: () => data, load, refresh, logout, plugins: () => openPlugins({ load, back: settings }).catch(e => toast(e.message)) }).catch(e => toast(e.message));
+let off = [];
+const settings = () => openSettings({ off, data: () => data, load, refresh, logout, plugins: () => openPlugins({ load, back: settings }).catch(e => toast(e.message)) }).catch(e => toast(e.message));
 async function start() {
   const s = await api("/state");
   if (adopt(s.lang)) return;
-  if (!s.setup) return showSetup(start);
-  if (!s.authed) return location.hash.length > 1 && location.pathname === "/" ? showSetup(start, true) : showLogin(start);
+  const page = location.pathname.slice(1);
+  if (page in DOCUMENTS) return showDocument(page);
+  if (!s.setup) return showSetup(start, s, "owner");
+  if (!s.authed) return page === "register" ? showSetup(start, s, "register") : location.hash.length > 1 && !page ? showSetup(start, s, "invited") : showLogin(start, s);
+  off = s.off;
+  if (page === "register") history.replaceState(null, "", "/");
+  if (s.confirm.length) return showConfirm(start, s.confirm, async () => { await api("/logout", {}); logout(); });
   // Der Server braucht die Sprache für die Texte von Claude.
   if (!s.lang || store("langsync")) { await api("/language", { lang }, "PUT"); store("langsync", ""); }
   if (location.pathname === "/connect") return consent();
   await connected();
-  if (!s.welcome) return welcome(start);
+  if (!s.welcome) return welcome(start, off);
   await load(); refresh(true);
   clearInterval(timer); timer = setInterval(() => document.visibilityState === "visible" && refresh(true), 300_000);
 }

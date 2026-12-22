@@ -33,6 +33,7 @@ fi
 [ -s app.key ] || head -c 32 /dev/urandom | base64 | tr '+/' '-_' > app.key
 chmod 444 app.key  # Das Verzeichnis selbst ist nur für dich lesbar.
 chmod 700 .
+chmod -R a+rX ../extensions  # Code-Plugins liest die App als eigener Nutzer.
 
 docker compose up -d --build
 . ./.env

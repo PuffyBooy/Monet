@@ -1,4 +1,4 @@
-"""Datei-Import: DADAT-Depotbestand (CSV), Trade-Republic-Transaktionen (CSV) und Startbestand (JSON)."""
+"""Datei-Import: DADAT-Depotbestand, Trade-Republic-Transaktionen, Kontoauszüge und eigene Listen (CSV), Startbestand (JSON)."""
 import csv
 import io
 import json
@@ -7,10 +7,14 @@ from collections import defaultdict
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from . import db, goals, spending
+from . import db, goals, spending, statement
 
 ISIN = re.compile(r"\b[A-Z]{2}[A-Z0-9]{9}\d\b")
 KIND = {"STOCK": "stock", "FUND": "etf", "CRYPTO": "crypto", "BOND": "bond", "DERIVATIVE": "derivative"}
+
+
+# Mehr verschiedene Titel hat niemand, und für jeden fragt die App regelmäßig Kurse ab.
+MAX_INSTRUMENTS = 500
 
 
 class ImportFailed(ValueError):
@@ -34,6 +38,8 @@ def _f(value) -> float:
 
 
 def decode(raw: bytes) -> str:
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return raw.decode("utf-16", "replace")
     try:
         return raw.decode("utf-8-sig")
     except UnicodeDecodeError:
@@ -43,6 +49,8 @@ def decode(raw: bytes) -> str:
 def save_instrument(isin: str, name: str | None, kind: str) -> None:
     """Ein schon vergebener Name bleibt, damit ein Import ihn nicht mit Depotkürzeln überschreibt."""
     db.q("INSERT INTO instruments(isin,name,kind) VALUES(?,?,?) ON CONFLICT(isin) DO NOTHING", isin, name or isin, kind)
+    if db.one("SELECT COUNT(*) n FROM instruments")["n"] > MAX_INSTRUMENTS:
+        raise ImportFailed(f"Mehr als {MAX_INSTRUMENTS} verschiedene Wertpapiere gehen nicht.")
 
 
 def replace_positions(account: str, positions: list[dict]) -> None:
@@ -57,7 +65,8 @@ def _account(aid: str, name: str) -> None:
     db.q("INSERT INTO accounts(id,name) VALUES(?,?) ON CONFLICT(id) DO NOTHING", aid, name)
 
 
-def run(raw: bytes) -> str:
+def run(raw: bytes, name: str = "", balance: float | None = None) -> str:
+    """name und balance gelten nur für den Kontoauszug eines Girokontos."""
     text = decode(raw)
     if text.lstrip().startswith("{"):
         return _seed(text)
@@ -70,12 +79,17 @@ def run(raw: bytes) -> str:
     head = {COLUMNS.get(c.strip().lower(), c.strip().lower()) for c in re.split("[;,]", text.split("\n", 1)[0])}
     if {"isin", "datum", "kurs"} <= head:
         return _list(text)
+    if statement.matches(text):
+        try:
+            return statement.run(text, name, balance)
+        except statement.Unreadable as e:
+            raise ImportFailed(str(e)) from None
     raise _unknown()
 
 
 def _unknown() -> ImportFailed:
     return ImportFailed("Diese Datei kenne ich nicht. Vielleicht gibt es dafür ein Plugin. Ohne Plugin gehen der DADAT-Depotbestand, der Trade-Republic-Export, "
-                        "die Startdatei und eine Liste mit Datum, ISIN, Name, Stück, Kurs und Konto.")
+                        "Kontoauszüge von George und Bank Austria, die Startdatei und eine Liste mit Datum, ISIN, Name, Stück, Kurs und Konto.")
 
 
 def _list(text: str) -> str:
@@ -248,6 +262,9 @@ def _history(account: str, trades: list[tuple], cash_days: dict[str, float]) -> 
 def _seed(text: str) -> str:
     try:
         data = json.loads(text)
+        if "monet_export" in data:
+            from .transfer import restore
+            return restore(data)
         with db.tx():
             for i in data["instruments"]:
                 save_instrument(i["isin"], i["name"], i["kind"])

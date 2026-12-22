@@ -27,9 +27,16 @@ function swatch(theme) {
 }
 const row = (p, ...right) => h("li.row", {}, h("span.grow", {}, p.name[lang], h("small", {}, p.about[lang]), h("small", {}, kinds(p) + " · " + p.author)), p.theme ? swatch(p.theme) : null, h("span.acts", {}, ...right));
 
+/** Eigene Seite eines Code-Plugins. page.js exportiert eine Funktion, die den Bereich füllt. */
+async function openPage(x, back) {
+  const box = h("section.card"), page = await import(`/api/extensions/${x.id}/page.js?v=${encodeURIComponent(x.version)}`);
+  sheet(x.name[lang], null, box, h("button.text", { onclick: back }, say("Zurück")));
+  await page.default(box, { h, lang, money, pct, num, ask: (action, data = {}) => api(`/extensions/${x.id}/${action}`, data) });
+}
+
 /** ctx: { load(), back() } */
 export async function openPlugins(ctx, kind = "all") {
-  const { installed, theme, repo } = await api("/plugins"), again = () => openPlugins(ctx, kind);
+  const { code, installed, theme, repo } = await api("/plugins"), again = () => openPlugins(ctx, kind);
   const mine = new Map(installed.map(p => [p.id, p])), directory = h("div"), preview = h("div");
   const changed = async () => { await loadExtras(); await ctx.load(); await again(); };
   const add = async p => { await api("/plugins", p); await changed(); toast(p.imports.length ? say("Hinzugefügt. Die Datei liest du in den Einstellungen unter „Bestand aus Datei“ ein.") : say("Hinzugefügt.")); };
@@ -45,6 +52,10 @@ export async function openPlugins(ctx, kind = "all") {
     installed.length ? card(say("Deine Plugins"), null, h("ul.rows", {}, ...installed.map(p => row(p,
       p.theme ? h("button.text", { "aria-pressed": String(theme === p.id), onclick: act(async () => { await api("/plugins/theme", { id: theme === p.id ? null : p.id }, "PUT"); await changed(); }) }, theme === p.id ? say("Ausschalten") : say("Verwenden")) : null,
       h("button.text", { onclick: act(async () => { await api("/plugins/" + p.id, null, "DELETE"); await changed(); }) }, say("Entfernen")))))) : null,
+    code.length ? card(say("Vom Betreiber"), null, h("p.muted", {}, say("Diese Plugins enthalten Code, den der Betreiber am Server installiert hat. Schaltest du eines ein, kann es alle deine Daten in Monet lesen.")),
+      h("ul.rows", {}, ...code.map(x => h("li.row", {}, h("span.grow", {}, x.name[lang], h("small", {}, x.about[lang]), x.error ? h("small.down", {}, say("Lässt sich nicht laden: {0}", x.error)) : null),
+        x.on && x.page ? h("button.text", { onclick: act(() => openPage(x, again)) }, say("Öffnen")) : null,
+        x.error ? null : h("label.switch", {}, h("input", { type: "checkbox", role: "switch", "aria-label": x.name[lang], checked: x.on, onchange: act(async () => { await api("/extensions/" + x.id, { on: !x.on }, "PUT"); await changed(); }) })))))) : null,
     card(say("Verzeichnis"), null, h("p.muted", {}, say("Geprüfte Plugins aus dem öffentlichen Verzeichnis auf GitHub.")), directory),
     card(say("Eigenes Plugin"), null, h("p.muted", {}, say("Lade eine Datei oder den Link zu einer Datei auf GitHub. "), h("a", { href: `https://github.com/${repo}/tree/HEAD/plugins`, target: "_blank", rel: "noreferrer" }, say("So baust du selbst eines."))),
       form([h("input", { type: "file", name: "file", accept: ".json", "aria-label": say("Datei"), required: true })], say("Datei öffnen"), async fd => {

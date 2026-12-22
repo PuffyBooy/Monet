@@ -46,6 +46,8 @@ Die App läuft im Browser und lässt sich am iPhone und auf Android wie eine App
 |---|---|---|
 | Trade Republic | Anmeldung in der App, über das inoffizielle Projekt [pytr](https://github.com/pytr-org/pytr) | alle 15 Minuten und beim Öffnen |
 | Girokonten bei vielen europäischen Banken | [Enable Banking](https://enablebanking.com), eigene Anmeldung dort nötig | alle 6 Stunden und beim Öffnen |
+| George (Erste Bank, Sparkasse), Bank Austria | CSV-Export deiner Umsätze | nach neuem Import |
+| Andere Banken | ebenso, wenn die Spalten ähnlich heißen | nach neuem Import |
 | DADAT | Export des Depotbestands | Kurse automatisch, Bestand nach neuem Export |
 | Jedes andere Depot | [Liste deiner Käufe](#eigene-liste) als CSV | Kurse automatisch, Käufe nach neuem Import |
 | Scalable Capital | CSV-Export der Transaktionen, mit einem [Plugin](#plugins) | Kurse automatisch, Käufe nach neuem Import |
@@ -66,8 +68,9 @@ Du brauchst einen Linux-Server mit [Docker](https://docs.docker.com/engine/insta
 
    Das Skript fragt nach Domain und Land und kümmert sich um HTTPS.
 3. Öffne die angezeigte Adresse, scanne den QR-Code mit einer Authenticator-App und lege deinen Passkey an.
-4. Verbinde in den Einstellungen deine Konten oder lies eine Datei ein.
-5. Für die KI-Funktionen: Lege in der [Claude Console](https://platform.claude.com) einen API-Schlüssel an, setze dort ein Ausgabenlimit und trage den Schlüssel in den Einstellungen ein. Das verwendete Modell setzt voraus, dass Anfragen dort 30 Tage gespeichert werden. Ohne Schlüssel läuft alles andere normal.
+4. Wähle ein Datenpasswort, oder lass den Server von selbst aktualisieren. Den Unterschied erklärt [Sicherheit](#sicherheit).
+5. Verbinde in den Einstellungen deine Konten oder lies eine Datei ein.
+6. Für die KI-Funktionen: Lege in der [Claude Console](https://platform.claude.com) einen API-Schlüssel an, setze dort ein Ausgabenlimit und trage den Schlüssel in den Einstellungen ein. Das verwendete Modell setzt voraus, dass Anfragen dort 30 Tage gespeichert werden. Ohne Schlüssel läuft alles andere normal.
 
 ### Zu Hause ohne offene Ports
 
@@ -99,6 +102,12 @@ Datum;ISIN;Name;Art;Stück;Kurs;Konto
 
 `Art` ist Aktie, ETF, Krypto oder Anleihe. `Name`, `Art` und `Konto` dürfen fehlen. Die englischen Spaltennamen `Date`, `Type`, `Shares`, `Price` und `Account` gehen auch, dann mit Zahlen wie `1,234.50`. Ein neuer Import ersetzt die Käufe der Konten, die in der Datei stehen.
 
+## Kontoauszug als Datei
+
+Lade in deinem Online-Banking die Umsätze als CSV herunter und unter **Einstellungen → Girokonto per Datei** hoch. Beim ersten Mal gibst du auch den Kontostand an, denn er steht nicht in der Datei. Danach reicht ab und zu ein neuer Export. Umsätze, die schon da sind, zählen nicht doppelt, und der Kontostand läuft mit.
+
+Die Formate von George und Bank Austria folgen öffentlichen Beispielen, nicht einer offiziellen Beschreibung. Vergleiche das Ergebnis bitte mit deiner Bank.
+
 ## Sicherheit
 
 - Anmeldung mit Passkey und zusätzlich einem Einmalcode. Es gibt kein Passwort.
@@ -106,9 +115,9 @@ Datum;ISIN;Name;Art;Stück;Kurs;Konto
 - Die PIN von Trade Republic wird nie gespeichert. Zugänge sind in der Datenbank noch einmal extra verschlüsselt, der Schlüssel liegt getrennt davon.
 - Der Browser lädt nichts von fremden Adressen, und es gibt keine Statistik oder Werbung.
 - Die ganze Datenbank ist verschlüsselt, mit einem eigenen Schlüssel für jeden Nutzer. Eine gestohlene Festplatte oder Sicherung ist ohne `app.key` wertlos.
-- Jeder Nutzer wählt in den Einstellungen, wer diesen Schlüssel hat:
-  - **Automatisch** (Voreinstellung): Der Server kann die Daten entschlüsseln und aktualisiert alle 15 Minuten, auch wenn niemand angemeldet ist. Wer vollen Zugriff auf den Server hat, kommt an die Daten.
-  - **Nur mit Login**: Der Schlüssel öffnet sich mit deinem eigenen Datenpasswort und bleibt nur im Speicher, solange du die App benutzt und bis zu 15 Minuten danach. Aktualisiert wird, während die App offen ist. Gehen Datenpasswort und Rettungsschlüssel verloren, sind die Daten weg.
+- Jeder Nutzer entscheidet, wer diesen Schlüssel hat:
+  - **Automatisch**, erst nach Bestätigung einer Warnung: Der Server kann die Daten entschlüsseln und aktualisiert alle 15 Minuten, auch wenn niemand angemeldet ist. Wer vollen Zugriff auf den Server hat, kommt an die Daten.
+  - **Nur mit Login** (Voreinstellung): Der Schlüssel öffnet sich mit deinem eigenen Datenpasswort und bleibt nur im Speicher, solange du die App benutzt und bis zu 15 Minuten danach. Aktualisiert wird, während die App offen ist. Gehen Datenpasswort und Rettungsschlüssel verloren, sind die Daten weg.
 
 Was den Server verlässt:
 
@@ -121,13 +130,28 @@ Was den Server verlässt:
 
 Eine App, die du über den Connector verbindest, bekommt, was sie abfragt, und gibt es an ihren eigenen Anbieter weiter. Mehr dazu unter [Claude und andere KI-Apps](#claude-und-andere-ki-apps).
 
+Unter **Einstellungen → Deine Daten** kann jeder alle seine Daten als Datei herunterladen und sein Konto löschen.
+
 Eine Lücke gefunden? Melde sie bitte über [Security Advisories](https://github.com/PuffyBooy/Monet/security/advisories/new) und nicht als öffentliches Issue.
 
 ## Mehrere Nutzer
 
-Eine Installation reicht für bis zu zehn Personen, zum Beispiel für eine Familie. Wer sie einrichtet, ist der Besitzer und lädt andere unter **Einstellungen → Nutzer** ein. Die Einladung ist ein Link, der sieben Tage und nur einmal gilt.
+Eine Installation reicht für eine Familie oder einen Freundeskreis. Wer sie einrichtet, ist der Besitzer und lädt andere unter **Einstellungen → Nutzer** ein. Die Einladung ist ein Link, der sieben Tage und nur einmal gilt.
 
 Jeder hat einen eigenen Login, eine eigene verschlüsselte Datenbank und eigene Zugänge zu Trade Republic, Enable Banking und KI. Nichts davon wird geteilt, und der Besitzer sieht die Daten der anderen in der App nicht. Er kann Nutzer löschen und einen neuen Login-Link schicken, wenn jemand sein Gerät verliert.
+
+Die Bankverbindung und die Anmeldung bei Trade Republic gehen zuerst nur für den Besitzer. Alle anderen lesen Dateien ein. Unter **Freigaben** neben dem Namen schaltet der Besitzer beides für einzelne Personen ein. Der Grund: Ruft dein Server Bankdaten für andere ab, brauchst du dafür vielleicht eine Erlaubnis als Kontoinformationsdienst. Die Zustimmung der Nutzer ersetzt sie nicht. Kläre das bitte vorher.
+
+### Andere sich registrieren lassen
+
+Ohne Einladung kommt niemand herein. Unter **Einstellungen → Registrierung** kann der Besitzer die App öffnen, zum Beispiel für eine geschlossene Alpha:
+
+1. Datenschutz, Nutzungsbedingungen und Impressum hinterlegen. Für alle drei gibt es Entwürfe auf Deutsch und Englisch. Sie sind nicht rechtlich geprüft und haben Stellen, die du ausfüllen musst.
+2. **Mit Code** wählen und den Link an die Testpersonen schicken. **Für alle** öffnet die App für jeden im Internet.
+
+Bei der Registrierung stimmt man den Texten zu. Die App speichert, welcher Fassung jemand wann zugestimmt hat, und fragt nach einer Änderung noch einmal. Wer sich selbst registriert, bekommt 50 MB Platz, die Zahl der Plätze ist begrenzt, und leere, unbenutzte Konten verschwinden nach einer Woche. Auch die KI und den Connector kann der Besitzer für andere abschalten.
+
+Speichern andere ihre Finanzdaten bei dir, bist du nach der DSGVO dafür verantwortlich.
 
 ## Claude und andere KI-Apps
 
@@ -150,6 +174,8 @@ Für Claude im Web und am Handy muss Monet aus dem Internet erreichbar sein.
 Unter **Einstellungen → Plugins** fügst du mit einem Klick etwas hinzu: Farben, Importe für weitere Depots, Händler mit ihrer Kategorie und Kacheln für die Übersicht. Jeder Nutzer wählt seine eigenen.
 
 Plugins sind reine Datendateien ohne Code. Die Liste kommt aus dem [Ordner plugins](plugins) in diesem Repository, und jedes wird vor der Aufnahme geprüft. Eigene lädst du als Datei oder über einen Link zu GitHub. Wie du eines baust und teilst, steht in der [Anleitung](plugins/README.md).
+
+Es gibt auch Plugins mit Code. Sie können alles, was die App kann. Darum installiert sie nur, wer den Server betreibt, als Ordner in [extensions](extensions). Jeder Nutzer schaltet sie für sich ein. Mehr dazu in der [Anleitung für Code-Plugins](extensions/README.md).
 
 Der Import für Scalable Capital folgt einem Beispiel aus einem Nutzerforum und keiner offiziellen Beschreibung. Vergleiche das Ergebnis bitte mit deinem Depot.
 

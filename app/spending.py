@@ -7,7 +7,7 @@ import statistics
 import time
 import unicodedata
 from bisect import bisect_right
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import date, timedelta
 
 import anthropic
@@ -99,6 +99,13 @@ def guess(name: str, note: str, mcc: str, amount: float) -> tuple[str, str]:
     if old := db.one("SELECT category FROM tx WHERE key=? AND source<>'none' ORDER BY day DESC LIMIT 1", k):
         return old["category"], "auto"
     return "other", "none"
+
+
+def fingerprint(seen: Counter, day: str, amount: float, name: str, note: str) -> str:
+    """Ohne Nummer der Bank zählt der Inhalt. Gleiche Umsätze am selben Tag werden durchnummeriert."""
+    body = f"{day}|{amount:.2f}|{name}|{note}"
+    seen[body] += 1
+    return hashlib.sha256(f"{body}|{seen[body]}".encode()).hexdigest()[:24]
 
 
 def add(account: str, rows: list[dict]) -> int:

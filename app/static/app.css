@@ -158,3 +158,6 @@ h1{font-size:56px}.sheet h1{font-size:26px}h2{font-size:24px}
 .outlook{margin:0;height:150px}.thing .art{margin-left:0}
 dialog{width:540px;height:100dvh;margin:0 0 0 auto;box-shadow:-20px 0 60px rgba(0,0,0,.3)}.sheet{padding:24px 32px 40px}#toast{bottom:28px}
 }
+.switch .grow small{display:block}.row.wrap{flex-wrap:wrap;row-gap:0}.row.wrap .grow{flex-basis:100%}.row.wrap .text{margin-right:12px}
+.legal h3{margin:24px 0 4px}.footer{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:8px}.footer a{color:inherit;padding:6px 0}.legal{white-space:pre-line;overflow-wrap:break-word;line-height:1.5}
+.gate:has(.legal){width:min(680px,100%);max-width:680px;margin-top:5vh}

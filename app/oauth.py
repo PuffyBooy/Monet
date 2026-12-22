@@ -14,7 +14,7 @@ from cryptography.fernet import InvalidToken
 from fastapi import HTTPException, Request
 from pydantic import BaseModel, Field
 
-from . import auth, config, db
+from . import auth, config, db, service
 
 RESOURCE = "/mcp"
 ACCESS_SECONDS = 3600
@@ -203,7 +203,7 @@ def bearer(header: str):
     now = int(time.time())
     row = db.login.one("SELECT * FROM app_tokens WHERE hash=? AND kind='access' AND until>?", auth.digest(text.strip()), now) if kind.lower() == "bearer" else None
     app = row and db.login.one("SELECT * FROM apps WHERE id=?", row["app"])
-    if not app:
+    if not app or "apps" in service.off(app["user"]):
         return None
     if row["key"]:
         db.unlock(app["user"], _open(row, text.strip()))

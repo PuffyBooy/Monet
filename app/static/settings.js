@@ -1,9 +1,10 @@
 import { say, message, lang, choose, LANGS } from "./i18n.js";
 import { api, passkeyCreate, h, day, clock, toast, store } from "./util.js";
-import { form, gate, codeField, recovery, strong } from "./auth.js";
+import { form, gate, codeField, recovery, strong, warning, automaticWarning, footer } from "./auth.js";
 import { seg } from "./ui.js";
 import { appsCard } from "./apps.js";
 import { pluginsCard } from "./plugins.js";
+import { accountCard, serviceCard } from "./service.js";
 const dialog = document.getElementById("dialog");
 const act = fn => async () => { try { await fn(); } catch (e) { toast(e.message); } };
 
@@ -51,11 +52,23 @@ function brokerCard(tr, again, ctx) {
     live ? h("button.text", { onclick: act(async () => { await api("/tr/disconnect", {}); await ctx.load(); again(); }) }, say("Verbindung trennen")) : null);
 }
 
-const bankCard = (bank, again, ctx) => card(say("Girokonten"), ...bankSetup(bank, again, ctx));
+const bankCard = (bank, again, ctx) => card(say("Girokonten"), ...bankSetup({ ...bank, accounts: bank.accounts.filter(a => a.status !== "file") }, again, ctx));
 
 const fileCard = (again, ctx) => card(say("Bestand aus Datei"), h("p.muted", {}, say("Trade-Republic-Export, DADAT-Depotbestand, Startdatei oder für jedes andere Depot eine eigene Liste deiner Käufe. Für manche Depots gibt es auch ein Plugin. Aus dem Trade-Republic-Export kommen auch deine Umsätze.")),
   form([h("input", { type: "file", name: "file", accept: ".csv,.json", "aria-label": say("Datei"), required: true })], say("Importieren"), async fd => {
     const r = await api("/import", fd); await ctx.load(); await again(); toast(message(r.message)); }));
+
+/** Kontoauszug aus dem Online-Banking, für alle ohne Bankverbindung. */
+function csvCard(bank, again, ctx) {
+  const mine = bank.accounts.filter(a => a.status === "file"), names = [...new Set(mine.map(a => a.name))];
+  return card(say("Girokonto per Datei"), h("p.muted", {}, say("Lade in deinem Online-Banking die Umsätze als CSV herunter und hier hoch. Vorbereitet ist das für George und Bank Austria, andere Banken gehen oft auch. Umsätze, die schon da sind, zählen nicht doppelt.")),
+    mine.length ? h("ul.rows", {}, ...mine.map(a => h("li.row", {}, h("span.grow", {}, a.name, h("small", {}, say("zuletzt eingelesen am {0}", day(a.as_of)))),
+      sure(say("Entfernen"), say("Samt Umsätzen löschen?"), async () => { await api("/bank/" + a.id, null, "DELETE"); await ctx.load(); again(); })))) : null,
+    form([h("input", { type: "file", name: "file", accept: ".csv,.txt", "aria-label": say("Datei"), required: true }),
+      h("label", {}, say("Kontostand laut Bank"), h("input", { name: "balance", inputmode: "decimal", autocomplete: "off", maxlength: 20, placeholder: "1.234,56", required: !mine.length }), h("small", {}, mine.length ? say("Nur nötig, wenn der Stand in der App nicht mehr stimmt.") : say("Er steht nicht in der Datei. Beim nächsten Mal rechnet die App ihn weiter."))),
+      h("label", {}, say("Name des Kontos"), h("input", { name: "name", autocomplete: "off", maxlength: 60, placeholder: names[0] ?? "George" }), h("small", {}, say("Nur nötig, wenn du bei einer Bank mehrere Konten hast. Verwende dann immer denselben Namen.")))], say("Importieren"), async fd => {
+      const r = await api("/import", fd); await ctx.load(); await again(); toast(message(r.message)); }));
+}
 
 const aiCard = (ai, again) => card(say("KI"), h("p.muted", {}, ai.ready ? say("Aktiv. Claude schätzt deine Sachwerte alle 30 Tage, ordnet unbekannte Händler zu und schreibt den Monatsrückblick.") : say("Claude schätzt den Wert deiner Sachwerte, ordnet Händler zu, die die App nicht kennt, und schreibt den Monatsrückblick. Dafür brauchst du einen eigenen API-Schlüssel, abgerechnet wird nach Verbrauch.")),
   ai.ready ? h("label.switch", {}, h("span.grow", {}, say("Monatsrückblick von selbst schreiben")), h("input", { type: "checkbox", role: "switch", checked: ai.review, onchange: e => act(() => api("/review", { on: e.target.checked }, "PUT"))() })) : null,
@@ -69,7 +82,6 @@ const aiCard = (ai, again) => card(say("KI"), h("p.muted", {}, ai.ready ? say("A
 const password = (name, label, autocomplete) => h("label", {}, label, h("input", { name, type: "password", autocomplete, minlength: 12, maxlength: 200, required: true }));
 function privacyCard(strict, again) {
   const box = h("div"), agree = text => h("label.switch.agree", {}, h("input", { type: "checkbox", required: true }), h("span.grow", {}, text));
-  const warning = (...points) => h("div.warning", { role: "alert" }, h("b", {}, say("Bitte lesen, bevor du umstellst")), h("ul", {}, ...points.map(p => h("li", {}, p))));
   const toStrict = () => box.replaceChildren(warning(
     say("Es aktualisiert sich nichts mehr von selbst, nur noch wenn du die App offen hast."),
     say("Verlierst du das Datenpasswort und den Rettungsschlüssel, sind deine Daten weg. Niemand kann sie wiederherstellen."),
@@ -82,26 +94,27 @@ function privacyCard(strict, again) {
       const r = await strong(() => api("/privacy", { strict: true, password: fd.get("password") }, "PUT"));
       dialog.replaceChildren(h("div.sheet", {}, h("h1", {}, say("Dein Rettungsschlüssel")), h("p", {}, say("Er ersetzt das Datenpasswort, falls du es vergisst. Speichere ihn jetzt, er wird nicht noch einmal angezeigt.")), h("p.key", {}, r.rescue), h("button.primary", { onclick: again }, say("Gespeichert"))));
     }));
-  const toAutomatic = () => box.replaceChildren(warning(
-    say("Der Server kann deine Daten dann jederzeit entschlüsseln, auch wenn du nicht angemeldet bist."),
-    say("Wer vollen Zugriff auf den Server hat, kommt damit an deine Daten."),
-    say("Das Datenpasswort und der Rettungsschlüssel gelten nicht mehr. Deine anderen Geräte und verbundenen Apps werden abgemeldet.")),
-    form([agree(say("Ich habe verstanden, dass der Betreiber des Servers an meine Daten kommen kann."))], say("Automatisch aktualisieren"), async () => {
+  const toAutomatic = () => box.replaceChildren(automaticWarning(), h("p", {}, say("Das Datenpasswort und der Rettungsschlüssel gelten danach nicht mehr. Deine anderen Geräte und verbundenen Apps werden abgemeldet.")),
+    form([agree(say("Ich habe verstanden, dass der Betreiber des Servers an meine Daten kommen kann, und stimme dem zu."))], say("Automatisch aktualisieren"), async () => {
       await strong(() => api("/privacy", { strict: false }, "PUT")); toast(say("Deine Daten aktualisieren sich wieder von selbst.")); again();
     }));
   return card(say("Verschlüsselung"), h("p.muted", {}, say("Deine Daten liegen immer verschlüsselt auf dem Server. Du wählst, wer den Schlüssel hat.")),
-    seg(say("Verschlüsselung"), [["auto", say("Automatisch")], ["strict", say("Nur mit Login")]], strict ? "strict" : "auto", to => to === (strict ? "strict" : "auto") ? box.replaceChildren() : to === "strict" ? toStrict() : toAutomatic()),
+    seg(say("Verschlüsselung"), [["strict", say("Nur mit Login")], ["auto", say("Automatisch")]], strict ? "strict" : "auto", to => to === (strict ? "strict" : "auto") ? box.replaceChildren() : to === "strict" ? toStrict() : toAutomatic()),
     h("p.small.muted", {}, strict ? say("Nur mit Login: Der Schlüssel öffnet sich erst mit deinem Datenpasswort. Aktualisiert wird, wenn du die App offen hast.") : say("Automatisch: Der Server hat den Schlüssel und aktualisiert alle 15 Minuten, auch wenn du nicht da bist.")), box);
 }
 
 // ---------- Nutzer ----------
 function peopleCard(people, again) {
-  const box = h("div");
+  const box = h("div"), who = u => u.open ? say("Konto {0}", u.id) : u.name;
+  const permit = u => box.replaceChildren(h("h3", {}, who(u)), h("p.small.muted", {}, say("Beides ist für andere aus, weil dein Server dann ihre Bankdaten abruft. Dafür brauchst du als Anbieter vielleicht eine Erlaubnis.")),
+    ...[["bank", say("Bankverbindung")], ["tr", "Trade Republic"]].map(([k, name]) => h("label.switch", {}, h("span.grow", {}, name), h("input", { type: "checkbox", role: "switch", checked: u.allow.includes(k), onchange: act(async () => {
+      const allow = u.allow.includes(k) ? u.allow.filter(x => x !== k) : [...u.allow, k]; await strong(() => api(`/users/${u.id}/allow`, { features: allow }, "PUT")); u.allow = allow; }) }))));
   const link = (name, r) => box.replaceChildren(h("p", {}, say("Schick diesen Link an {0}. Er gilt {1} Tage und nur einmal.", name, r.days)), h("p.key", {}, r.url),
     h("button.text", { onclick: act(async () => { await navigator.clipboard.writeText(r.url); toast(say("Link kopiert.")); }) }, say("Link kopieren")));
   return card(say("Nutzer"), h("p.muted", {}, say("Jeder hat einen eigenen Login, eigene Daten und eigene Zugänge zu Banken und KI. Niemand sieht in der App die Daten der anderen.")),
-    h("ul.rows", {}, ...people.users.map(u => h("li.row", {}, h("span.grow", {}, u.name, h("small", {}, u.seen ? say("zuletzt aktiv am {0}", day(u.seen)) : say("gerade nicht angemeldet"))),
-      h("button.text", { onclick: act(async () => link(u.name, await strong(() => api("/invites", { user: u.id })))) }, say("Neuer Login")),
+    h("ul.rows", {}, ...people.users.map(u => h("li.row.wrap", {}, h("span.grow", {}, who(u), u.open ? h("small", {}, say("selbst registriert")) : null, h("small", {}, u.seen ? say("zuletzt aktiv am {0}", day(u.seen)) : say("gerade nicht angemeldet"))),
+      h("button.text", { onclick: () => permit(u) }, say("Freigaben")),
+      h("button.text", { onclick: act(async () => link(who(u), await strong(() => api("/invites", { user: u.id })))) }, say("Neuer Login")),
       sure(say("Löschen"), say("Alles löschen?"), async () => { await strong(() => api("/users/" + u.id, null, "DELETE")); again(); }))),
       ...people.invites.map(i => h("li.row", {}, h("span.grow", {}, i.name, h("small", {}, i.user ? say("neuer Login, Link gilt bis {0}", day(i.until)) : say("eingeladen, Link gilt bis {0}", day(i.until)))),
         h("button.text", { onclick: act(async () => { await api("/invites/" + i.id, null, "DELETE"); again(); }) }, say("Zurückziehen"))))),
@@ -112,33 +125,35 @@ function peopleCard(people, again) {
 
 // ---------- Erste Schritte ----------
 /** Führt neue Nutzer durch ihre eigenen Zugänge. Nichts davon kommt vom Besitzer. */
-export async function welcome(done, step = +(store("welcome") || 0)) {
+export async function welcome(done, off, step = +(store("welcome") || 0)) {
   store("welcome", String(step));
   const [portfolio, ai, bank] = await Promise.all([api("/portfolio"), api("/ai"), api("/bank")]);
-  const tr = portfolio.accounts.find(a => a.id === "tr"), nothing = async () => {}, again = () => welcome(done, step);
+  const tr = portfolio.accounts.find(a => a.id === "tr"), nothing = async () => {}, again = () => welcome(done, off, step);
   const ctx = { load: nothing, refresh: () => api("/refresh", {}) };
   const steps = [
-    [tr && tr.status !== "file", () => brokerCard(tr, again, ctx)],
-    [bank.accounts.length > 0, () => bankCard(bank, again, ctx)],
-    [ai.ready, () => aiCard(ai, again)],
-    [portfolio.positions.length > 0, () => fileCard(again, ctx)]];
+    off.includes("tr") ? null : [tr && tr.status !== "file", () => brokerCard(tr, again, ctx)],
+    off.includes("bank") ? [bank.accounts.length > 0, () => csvCard(bank, again, ctx)] : [bank.accounts.length > 0, () => bankCard(bank, again, ctx)],
+    off.includes("ai") ? null : [ai.ready, () => aiCard(ai, again)],
+    [portfolio.positions.length > 0, () => fileCard(again, ctx)]].filter(Boolean);
+  step = Math.min(step, steps.length - 1);
   const [ready, show] = steps[step], next = async () => {
-    if (step + 1 < steps.length) return welcome(done, step + 1);
+    if (step + 1 < steps.length) return welcome(done, off, step + 1);
     await api("/welcome", {}, "PUT"); store("welcome", ""); done();
   };
   gate(say("Deine Zugänge"), h("p.muted", {}, say("Schritt {0} von {1}. Verwende hier nur deine eigenen Zugänge, sie gehören nur zu deinem Login.", step + 1, steps.length)), show(),
     h(ready ? "button.primary" : "button.text", { onclick: act(next) }, ready ? step + 1 < steps.length ? say("Weiter") : say("Weiter zur App") : say("Habe ich nicht, überspringen")),
-    step ? h("button.text", { onclick: act(() => welcome(done, step - 1)) }, say("Zurück")) : null);
+    step ? h("button.text", { onclick: act(() => welcome(done, off, step - 1)) }, say("Zurück")) : null);
   scrollTo(0, 0);
 }
 
-/** ctx: { data(), load(), refresh(), logout() } */
+/** ctx: { off, data(), load(), refresh(), logout() } */
 export async function openSettings(ctx) {
   const [keys, ai, bank, privacy, people, apps] = await Promise.all([api("/passkeys"), api("/ai"), api("/bank"), api("/privacy"), api("/users"), api("/apps")]);
+  const service = people.owner ? await api("/service") : null, { documents } = await api("/state"), has = k => !ctx.off.includes(k);
   const again = () => openSettings(ctx), tr = ctx.data().accounts.find(a => a.id === "tr");
   dialog.replaceChildren(h("div.sheet", {}, h("header.bar", {}, h("h1", {}, say("Einstellungen")), h("button.done", { onclick: () => dialog.close() }, say("Fertig"))),
-    brokerCard(tr, again, ctx), bankCard(bank, again, ctx), fileCard(again, ctx), aiCard(ai, again), appsCard(apps, card, sure, again), pluginsCard(card, ctx.plugins),
-    people.owner ? peopleCard(people, again) : null,
+    has("tr") ? brokerCard(tr, again, ctx) : null, has("bank") ? bankCard(bank, again, ctx) : null, csvCard(bank, again, ctx), fileCard(again, ctx), has("ai") ? aiCard(ai, again) : null, has("apps") ? appsCard(apps, card, sure, again) : null, pluginsCard(card, ctx.plugins),
+    people.owner ? peopleCard(people, again) : null, service ? serviceCard(service, card, again) : null,
     privacyCard(privacy.strict, again),
     card(say("Sprache"), seg(say("Sprache"), LANGS, lang, choose), ai.ready ? h("p.small.muted", {}, say("Neue KI-Texte schreibt Claude ab jetzt in dieser Sprache.")) : null),
     card(say("Sicherheit"), h("ul.rows", {}, ...keys.map(k => h("li.row", {}, h("span.grow", {}, k.name, h("small", {}, say("seit {0}", day(k.created)))),
@@ -148,7 +163,7 @@ export async function openSettings(ctx) {
         await api("/passkeys/finish", { flow, credential: await passkeyCreate(options), name: fd.get("name") }); again(); }),
       h("button.text", { onclick: act(async () => { const r = await strong(() => api("/recovery", {})); dialog.replaceChildren(h("div.sheet", {}, h("h1", {}, say("Neue Codes")), ...recovery(r.recovery), h("button.primary", { onclick: again }, say("Gespeichert")))); }) }, say("Neue Wiederherstellungscodes")),
       h("button.text", { onclick: act(async () => { await api("/logout/others", {}); toast(say("Alle anderen Geräte sind abgemeldet.")); }) }, say("Andere Geräte abmelden")),
-      h("button.text", { onclick: act(async () => { await api("/logout", {}); ctx.logout(); }) }, say("Abmelden")))));
+      h("button.text", { onclick: act(async () => { await api("/logout", {}); ctx.logout(); }) }, say("Abmelden"))), accountCard(people.owner, card, sure, ctx), footer(documents)));
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
 }

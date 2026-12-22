@@ -38,10 +38,10 @@ class Device:
     def credential(self):
         return {"id": auth.bytes_to_base64url(self.passkey.encode())}
 
-    def set_up(self, code: str) -> dict:
-        begun = self("POST", "/setup/begin", {"code": code})
+    def set_up(self, code: str, path: str = "/setup/begin", agreed=(), **choice) -> dict:
+        begun = self("POST", path, {"code": code, "agreed": list(agreed), "data": bool(agreed)})
         self.secret = begun["secret"]
-        return self("POST", "/setup/finish", {"flow": begun["flow"], "credential": {"id": self.passkey}, "code": pyotp.TOTP(self.secret).now()})
+        return self("POST", "/setup/finish", {"flow": begun["flow"], "credential": {"id": self.passkey}, "code": pyotp.TOTP(self.secret).now()} | (choice or {"automatic": True}))
 
     def sign_in(self, code: str) -> str:
         flow = self("POST", "/login/begin")["flow"]
@@ -82,7 +82,8 @@ def test_everyone_sees_only_their_own_data(two):
 
 def test_every_data_route_needs_a_user():
     stranger = Device("x")
-    open_routes = {"/api/state", "/api/setup/begin", "/api/setup/finish", "/api/login/begin", "/api/login/passkey", "/api/login/code", "/api/login/unlock"}
+    open_routes = {"/api/state", "/api/setup/begin", "/api/setup/finish", "/api/login/begin", "/api/login/passkey", "/api/login/code", "/api/login/unlock",
+                   "/api/register/begin", "/api/documents/{kind}"}
     for route in main.app.routes:
         if route.path.startswith("/api/") and route.path not in open_routes:
             for method in route.methods - {"HEAD"}:
@@ -138,7 +139,7 @@ def test_invitations(two, monkeypatch):
     second = late("POST", "/setup/begin", {"code": token})
     eve.set_up(token)
     late("POST", "/setup/begin", {"code": token}, status=401)
-    late("POST", "/setup/finish", {"flow": second["flow"], "credential": {"id": "late"}, "code": pyotp.TOTP(second["secret"]).now()}, status=401)
+    late("POST", "/setup/finish", {"flow": second["flow"], "credential": {"id": "late"}, "code": pyotp.TOTP(second["secret"]).now(), "automatic": True}, status=401)
     late("POST", "/setup/begin", {"code": "geheim"}, status=401)
     token = anna("POST", "/invites", {"name": "Spät"})["url"].split("#")[1]
     db.login.q("UPDATE invites SET until=1")

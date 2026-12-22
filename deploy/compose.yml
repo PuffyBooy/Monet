@@ -8,9 +8,10 @@ services:
       SETUP_CODE: ${SETUP_CODE}
       COUNTRY: ${COUNTRY:-AT}
       PLUGINS_REPO: ${PLUGINS_REPO:-PuffyBooy/Monet}
+      EXTENSIONS_DIR: /extensions
       KEY_FILE: /run/secrets/app_key
     secrets: [app_key]
-    volumes: ["data:/data"]
+    volumes: ["data:/data", "../extensions:/extensions:ro"]
     ports: ["127.0.0.1:8017:8000"]
     read_only: true
     tmpfs: [/tmp]

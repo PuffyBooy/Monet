@@ -1,9 +1,12 @@
-"""Anmeldung: Passkey plus Einmalcode, Einladungen, Sitzungen, Wiederherstellung."""
+"""Anmeldung: Passkey plus Einmalcode, Einladungen, Registrierung, Sitzungen, Wiederherstellung."""
 import base64
+import contextlib
 import hashlib
 import hmac
+import ipaddress
 import json
 import secrets
+import threading
 import time
 
 import pyotp
@@ -26,15 +29,18 @@ from webauthn.helpers.structs import (
     UserVerificationRequirement,
 )
 
-from . import config, db
+from . import config, db, service
 
 COOKIE = "__Host-monet"
 FLOW_SECONDS = 300
+# Beim Einrichten braucht man Zeit, um ein Passwort zu wählen und eine App zu installieren.
+SETUP_SECONDS = 1200
 INVITE_DAYS = 7
 MAX_USERS = 10
 MIN_PASSWORD = 12
 _flows: dict[str, dict] = {}
 _failures: dict[str, list[float]] = {}
+_heavy = threading.Semaphore(2)
 
 
 def digest(value: str) -> str:
@@ -43,14 +49,14 @@ def digest(value: str) -> str:
 
 # --- kurzlebige Vorgänge -------------------------------------------------
 
-def new_flow(kind: str, **data) -> str:
+def new_flow(kind: str, seconds: int = FLOW_SECONDS, **data) -> str:
     now = time.time()
     for k in [k for k, f in _flows.items() if f["until"] < now]:
         del _flows[k]
     if len(_flows) > 5000:
         raise HTTPException(429, "Zu viele Anfragen. Bitte kurz warten.")
     fid = secrets.token_urlsafe(24)
-    _flows[fid] = {"kind": kind, "until": now + FLOW_SECONDS, **data}
+    _flows[fid] = {"kind": kind, "until": now + seconds, **data}
     return fid
 
 
@@ -70,6 +76,26 @@ def _limit(name: str, maximum: int = 8, window: int = 900) -> None:
     _failures[name] = [t for t in _failures.get(name, []) if t > now - window]
     if len(_failures[name]) >= maximum:
         raise HTTPException(429, "Zu viele Fehlversuche. Bitte 15 Minuten warten.")
+
+
+def address(request: Request) -> str:
+    """Caddy hängt die echte Adresse als letzte an, alles davor könnte erfunden sein."""
+    return request.headers.get("x-forwarded-for", "").split(",")[-1].strip() or request.client.host
+
+
+def slow_down(name: str, who: str, maximum: int, window: int) -> None:
+    """Zählt jede Anfrage. Bei IPv6 gilt der ganze Anschluss als einer, weil dort jeder sehr viele Adressen hat."""
+    if ":" in who:
+        with contextlib.suppress(ValueError):
+            who = str(ipaddress.ip_network(f"{who}/64", strict=False))
+    now, key = time.time(), f"{name}:{who}"
+    if len(_failures) > 20_000:
+        for k in [k for k, times in list(_failures.items()) if not times or times[-1] < now - 86400]:
+            _failures.pop(k, None)
+    recent = [t for t in _failures.get(key, []) if t > now - window]
+    if len(recent) >= maximum:
+        raise HTTPException(429, "Zu viele Anfragen. Bitte kurz warten.")
+    _failures[key] = [*recent, now]
 
 
 def _fail(name: str) -> None:
@@ -176,7 +202,7 @@ def invite(name: str, user: int | None = None) -> str:
     with db.login.tx():
         db.login.q("DELETE FROM invites WHERE until<? OR user=?", now, user)
         if user is None:
-            taken = db.login.one("SELECT (SELECT COUNT(*) FROM users) + (SELECT COUNT(*) FROM invites WHERE user IS NULL) n")["n"]
+            taken = db.login.one("SELECT (SELECT COUNT(*) FROM users WHERE open=0) + (SELECT COUNT(*) FROM invites WHERE user IS NULL) n")["n"]
             if taken >= MAX_USERS:
                 raise HTTPException(400, "Mehr Nutzer gehen in einer Installation nicht.")
         else:
@@ -195,63 +221,101 @@ def _invited(token: str):
     return row
 
 
-def setup_begin(code: str) -> dict:
-    code, user, name, token = code.strip(), db.OWNER, "", None
+def setup_begin(code: str, agreed: list[int], data: bool) -> dict:
+    code, user, name, token, consent = code.strip(), db.OWNER, "", None, []
     if is_set_up():
         row = _invited(code)
         user, name, token = row["user"], row["name"], code
+        consent = service.check_agreed(agreed, data, service.pending(user) if user else None)
     else:
         _limit("setup")
         if not config.SETUP_CODE or not hmac.compare_digest(code.encode(), config.SETUP_CODE.encode()):
             _fail("setup")
             raise HTTPException(401, "Der Einrichtungscode stimmt nicht.")
+    return _begin(user, name, consent, token=token)
+
+
+def register_begin(code: str, agreed: list[int], data: bool) -> dict:
+    """Jemand registriert sich selbst, ohne Einladung."""
+    service.check_open(code)
+    return _begin(None, "", service.check_agreed(agreed, data), code=code)
+
+
+def _chooses(user: int | None) -> bool:
+    """Neue Nutzer und der Besitzer beim ersten Mal wählen, wer den Schlüssel hat. Danach geht das in den Einstellungen."""
+    if user is None:
+        return True
+    if user != db.OWNER or db.strict(user):
+        return False
+    with db.as_user(user):
+        return not db.get("welcome", False)
+
+
+def _begin(user: int | None, name: str, consent: list, **proof) -> dict:
     known = db.login.one("SELECT handle FROM users WHERE id=?", user) if user else None
     handle = known["handle"] if known else secrets.token_urlsafe(16)
     options, challenge = _registration_options(handle, name)
     secret = pyotp.random_base32()
     uri = pyotp.TOTP(secret).provisioning_uri(name=f"{name} ({config.DOMAIN})" if name else config.DOMAIN, issuer_name="Monet")
     return {
-        "flow": new_flow("setup", challenge=challenge, secret=secret, user=user, name=name, handle=handle, token=token),
+        "flow": new_flow("setup", SETUP_SECONDS, challenge=challenge, secret=secret, user=user, name=name, handle=handle, consent=consent,
+                         choose=_chooses(user), **proof),
+        "choose": _chooses(user),
         "options": options, "secret": secret,
         "qr": segno.make(uri).svg_data_uri(scale=5, border=2, dark="#111", light="#fff"),
     }
 
 
-def setup_finish(fid: str, credential: dict, code: str, name: str, response: Response) -> dict:
+def setup_finish(fid: str, credential: dict, code: str, name: str, password: str, automatic: bool, response: Response) -> dict:
     f = take_flow(fid, "setup")
+    if f["choose"] and not automatic:
+        _check_password(password)
     _limit(f"setup:{fid}")
     step = _totp_step(f["secret"], "".join(c for c in code if c.isdigit()))
     if not step:
         _fail(f"setup:{fid}")
         raise HTTPException(401, "Der Code aus der Authenticator-App stimmt nicht.")
     v = _verify_registration(credential, f["challenge"])
-    user = f["user"]
+    user, key, rescue = f["user"], None, None
+    if f["choose"] and not automatic:
+        key, rescue, lock = _new_lock(password)
     with db.login.tx():
         # Erst hier zählt es: Code und Einladung gelten genau einmal, auch bei zwei Versuchen gleichzeitig.
-        if f["token"] is None:
+        if "code" in f:
+            service.check_open(f["code"])
+        elif f["token"] is None:
             if is_set_up():
                 raise HTTPException(409, "Die App ist schon eingerichtet.")
         else:
             db.login.q("DELETE FROM invites WHERE id=?", _invited(f["token"])["id"])
         if user is None:
-            user = db.login.q("INSERT INTO users(name,handle,key,created) VALUES(?,?,?,?) RETURNING id", f["name"], f["handle"], db.new_key(), int(time.time()))[0]["id"]
+            user = db.login.q("INSERT INTO users(name,handle,key,lock,created,open) VALUES(?,?,?,?,?,?) RETURNING id", f["name"], f["handle"],
+                              None if key else db.new_key(), lock if key else None, int(time.time()), "code" in f)[0]["id"]
         for table in ("passkeys", "sessions", *db.APP_TABLES):
             db.login.q(f"DELETE FROM {table} WHERE user=?", user)
         db.login.q("UPDATE users SET totp=?, totp_last=? WHERE id=?", db.encrypt(f["secret"]), step, user)
         _store_passkey(user, v, name)
         codes = new_recovery_codes(user)
+        service.record(user, f["consent"])
+        if f["choose"] and automatic:
+            service.record_automatic(user)
     _flows.pop(fid, None)
+    if key and user == db.OWNER:
+        old = db.decrypt(db.login.one("SELECT key FROM users WHERE id=?", user)["key"])
+        db.change_key(user, old, key, lambda: db.login.q("UPDATE users SET key=NULL, lock=? WHERE id=?", lock, user))
+    elif key:
+        db.unlock(user, key)
     # Bei strenger Verschlüsselung fehlt hier das Datenpasswort, dann folgt die normale Anmeldung.
-    if not db.strict(user):
-        _start_session(user, response)
-    return {"recovery": codes}
+    if key or not db.strict(user):
+        _start_session(user, response, key)
+    return {"recovery": codes, "rescue": rescue}
 
 
 def people() -> dict:
     """Für den Besitzer: wer dabei ist und welche Einladungen offen sind. Beträge und Konten stehen hier nie."""
     return {
-        "users": [dict(r) for r in db.login.q(
-            "SELECT id, name, created, (SELECT MAX(seen) FROM sessions WHERE user=users.id) seen FROM users WHERE id<>? ORDER BY id", db.OWNER)],
+        "users": [dict(r) | {"allow": [f for f in r["allow"].split(",") if f]} for r in db.login.q(
+            "SELECT id, name, created, open, allow, (SELECT MAX(seen) FROM sessions WHERE user=users.id) seen FROM users WHERE id<>? ORDER BY id", db.OWNER)],
         "invites": [dict(r) for r in db.login.q("SELECT id, name, user, until FROM invites WHERE until>? ORDER BY id", int(time.time()))],
     }
 
@@ -305,7 +369,9 @@ def login_unlock(fid: str, password: str, response: Response) -> dict:
 # --- Strenge Verschlüsselung ---------------------------------------------------
 
 def _from_password(password: str, salt: str) -> Fernet:
-    raw = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), n=2**16, r=8, p=1, maxmem=2**27, dklen=32)
+    # Jede Rechnung braucht 64 MB, darum nie viele gleichzeitig.
+    with _heavy:
+        raw = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), n=2**16, r=8, p=1, maxmem=2**27, dklen=32)
     return Fernet(base64.urlsafe_b64encode(raw))
 
 
@@ -327,6 +393,20 @@ def _open_lock(user: int, password: str) -> str | None:
     return None
 
 
+def _check_password(password: str) -> None:
+    if len(password) < MIN_PASSWORD:
+        raise HTTPException(400, "Das Datenpasswort braucht mindestens zwölf Zeichen.")
+
+
+def _new_lock(password: str) -> tuple[str, str, str]:
+    """Neuer Datenschlüssel, der Rettungsschlüssel dazu und beides verpackt für login.db."""
+    new, rescue, lock = secrets.token_hex(32), secrets.token_hex(16), {}
+    for name, text in (("password", password), ("rescue", rescue)):
+        salt = secrets.token_hex(16)
+        lock[name] = {"salt": salt, "key": _from_password(text, salt).encrypt(new.encode()).decode()}
+    return new, "-".join(rescue[i:i + 4] for i in range(0, 32, 4)), json.dumps(lock)
+
+
 def session_key(request: Request, sess) -> str | None:
     """Der Datenschlüssel, den dieses Gerät bei strenger Verschlüsselung mitbringt."""
     return token_box(request.cookies[COOKIE]).decrypt(sess["key"].encode()).decode() if sess["key"] else None
@@ -344,19 +424,16 @@ def make_strict(request: Request, sess, password: str) -> dict:
     user = sess["user"]
     if db.strict(user):
         raise HTTPException(409, "Das ist schon eingestellt.")
-    if len(password) < MIN_PASSWORD:
-        raise HTTPException(400, "Das Datenpasswort braucht mindestens zwölf Zeichen.")
-    old, new, rescue, lock = db.decrypt(db.login.one("SELECT key FROM users WHERE id=?", user)["key"]), secrets.token_hex(32), secrets.token_hex(16), {}
-    for name, text in (("password", password), ("rescue", rescue)):
-        salt = secrets.token_hex(16)
-        lock[name] = {"salt": salt, "key": _from_password(text, salt).encrypt(new.encode()).decode()}
+    _check_password(password)
+    old = db.decrypt(db.login.one("SELECT key FROM users WHERE id=?", user)["key"])
+    new, rescue, lock = _new_lock(password)
 
     def save():
-        db.login.q("UPDATE users SET key=NULL, lock=? WHERE id=?", json.dumps(lock), user)
+        db.login.q("UPDATE users SET key=NULL, lock=? WHERE id=?", lock, user)
         _drop_others(sess)
         db.login.q("UPDATE sessions SET key=? WHERE hash=?", token_box(request.cookies[COOKIE]).encrypt(new.encode()).decode(), sess["hash"])
     db.change_key(user, old, new, save)
-    return {"rescue": "-".join(rescue[i:i + 4] for i in range(0, 32, 4))}
+    return {"rescue": rescue}
 
 
 def make_automatic(request: Request, sess) -> dict:
@@ -367,6 +444,7 @@ def make_automatic(request: Request, sess) -> dict:
 
     def save():
         db.login.q("UPDATE users SET key=?, lock=NULL WHERE id=?", db.encrypt(new), user)
+        service.record_automatic(user)
         _drop_others(sess)
         db.login.q("UPDATE sessions SET key=NULL WHERE hash=?", sess["hash"])
     db.change_key(user, key, new, save)
@@ -405,6 +483,7 @@ async def require(request: Request):
     row = session(request)
     if not row:
         raise HTTPException(401, "Bitte anmelden.")
+    slow_down("user", str(row["user"]), 600, 60)
     db.enter(row["user"])
     return row
 
@@ -415,6 +494,16 @@ async def require_recent(request: Request):
     if row["strong_at"] < time.time() - config.STEP_UP_SECONDS:
         raise HTTPException(403, "reauth")
     return row
+
+
+def needs(feature: str, recent: bool = False):
+    """Für Anbindungen, die der Betreiber für Fremde abschalten kann."""
+    async def check(request: Request):
+        row = await (require_recent if recent else require)(request)
+        if not service.allowed(feature):
+            raise HTTPException(403, service.OFF)
+        return row
+    return check
 
 
 def _only_owner(row):
