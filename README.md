@@ -30,6 +30,7 @@ Investments, bank accounts, spending, savings goals and belongings in one web ap
 - **Spending**: by week and month, with automatic categories, budgets, detected fixed costs and cash in hand.
 - **Portfolio**: every position with a small price chart, history and purchases, plus a calendar for dividends and savings plans.
 - **Analysis**: allocation by company, type, sector, country and account. X-Ray shows as a ring how much of a company you also hold through ETFs.
+- **Ask your numbers**: ask in your own words about your portfolio, risk, spending or savings goals. Claude looks things up and calculates, and the app checks every amount in the answer against your data.
 - **Daily recap**: a painting that matches the day, a dry joke and a real quote, then winners, losers and a comparison with the DAX and S&P 500 for every trading day since your first purchase.
 - **Weekly recap**: a new painting every Sunday with one poplar for each trading day, the taller the better. With winners, losers, spending and what comes next.
 - **Savings goals**: progress and a forecast with an adjustable savings rate.
@@ -132,7 +133,7 @@ What leaves your server:
 | Trade Republic, Enable Banking | the sign-in to your own accounts |
 | Yahoo Finance, iShares, brand colours from Trade Republic | requests about securities, without quantities |
 | GitHub | only when you open the plugins page or load a plugin by link, without any of your data |
-| Claude, only with your own key | Categories: merchant names only. Belongings: only the details of the item. Monthly recap: totals per category, largest merchants, portfolio figures and savings goals, without people's names, account numbers or payment references. Can be turned off. |
+| Claude, only with your own key | Categories: merchant names only. Belongings: only the details of the item. Monthly recap: totals per category, largest merchants, portfolio figures and savings goals, can be turned off. Your own questions under Analysis: the question and the figures looked up for it, including single transactions. Never people's names, account numbers or payment references. |
 
 An app connected through the connector gets what it asks for, and passes it on to its own provider. See [Claude and other AI apps](#claude-and-other-ai-apps).
 

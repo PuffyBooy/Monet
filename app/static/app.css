@@ -113,6 +113,21 @@ button.share{color:var(--muted);transition:color .25s}button.share[aria-pressed=
 .points{display:flex;flex-direction:column;gap:10px}.points li{padding-left:18px;position:relative}.points li::before{content:"";position:absolute;left:0;top:.62em;width:10px;height:3px;border-radius:2px;background:var(--accent)}
 @media(max-width:899px){.daily .main,.daily .side{display:contents}.daily .tx{order:1}}
 
+/* Fragen an die eigenen Zahlen */
+.ask{margin-top:6px;gap:16px}.askfield{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:0 8px 0 20px;border-radius:30px;background:var(--glass);box-shadow:inset 0 1px 0 var(--edge),0 10px 30px rgba(0,0,0,.16);text-align:left;font-size:18px;color:var(--muted)}
+.askfield i,.writer .primary{flex:none;display:grid;place-items:center;width:44px;height:44px;min-height:0;padding:0;border-radius:22px;background:var(--accent);color:var(--on)}.askfield svg,.writer svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ideas{display:flex;flex-wrap:wrap;gap:8px}.ideas button{min-height:44px;padding:9px 16px;border-radius:22px;background:var(--pill);font-size:15px;font-weight:500;line-height:1.25;text-align:left}
+.turn{display:flex;flex-direction:column;gap:24px;min-width:0}.question{align-self:flex-end;max-width:86%;padding:10px 16px;border-radius:20px 20px 5px 20px;background:var(--pill);overflow-wrap:anywhere}.turn .lead{font-size:25px;line-height:1.22;font-weight:650;letter-spacing:-.02em;text-wrap:pretty}
+.turn .card{gap:12px}.turn+.turn{padding-top:26px;border-top:1px solid var(--line)}.unproven{color:var(--warn)}
+.working{display:flex;align-items:center;gap:16px;min-height:64px}.working b,.working small{display:block}.pulse{flex:none;width:34px;height:34px;border-radius:50%;border:3px solid var(--accent);animation:pulse 1.5s ease-in-out infinite}@keyframes pulse{50%{scale:.55;opacity:.45}}
+.writer{position:sticky;z-index:2;bottom:calc(14px + env(safe-area-inset-bottom));flex-direction:row;align-items:flex-end;gap:8px;margin-top:auto;padding:7px;border-radius:30px;background:var(--solid);box-shadow:inset 0 1px 0 var(--edge),0 12px 32px rgba(0,0,0,.28)}.writer textarea{flex:1;min-width:0;min-height:44px;padding:10px 8px 10px 14px;border:0;border-radius:22px;background:none;resize:none;outline-offset:-3px}
+.fresh .lead,.fresh .card,.fresh .working,.fresh .question{animation:come .5s cubic-bezier(.22,.8,.24,1) backwards}.fresh .lead{animation-delay:.05s}.fresh .card{animation-delay:.2s}.fresh .card~.card{animation-delay:.35s}@keyframes come{from{opacity:0;transform:translateY(12px)}}
+.fresh .grown i{animation:widen .8s cubic-bezier(.22,.8,.24,1) backwards;transform-origin:left}@keyframes widen{from{transform:scaleX(0)}}
+/* Am Handy eine Zeile zum Wischen, damit der Ring darunter gleich zu sehen ist. */
+@media(max-width:899px){.ask .ideas{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1*var(--side));padding:0 var(--side)}.ask .ideas button{flex:none;white-space:nowrap}}
+@media(min-width:900px){.ask{max-width:760px}}
+@media(prefers-reduced-motion:reduce){.pulse,.fresh *{animation:none!important}}
+
 /* Formulare */
 form{display:flex;flex-direction:column;gap:12px}label{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--muted)}label[hidden]{display:none}
 input:not([type=checkbox]),select,textarea{width:100%;min-height:48px;padding:11px 14px;border:1px solid var(--line);border-radius:14px;background:var(--field);color:var(--ink);font-size:16px}textarea{resize:vertical}select option{background:var(--solid);color:var(--ink)}

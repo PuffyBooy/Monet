@@ -7,6 +7,7 @@ import { eventRow } from "./review.js";
 
 let plan = null, dates = null, reload = null;
 export async function loadPlan() { return [plan, dates] = await Promise.all([api("/goals"), api("/calendar")]); }
+export const hasGoals = () => !!plan?.goals.length;
 const dialog = document.getElementById("dialog");
 
 // ---------- Prognose ----------
