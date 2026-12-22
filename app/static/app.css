@@ -1,12 +1,12 @@
 @font-face{font-family:Figtree;src:url(/figtree.woff2) format("woff2");font-weight:300 900;font-display:swap}
-:root{color-scheme:dark light;--bg:#0b0b0c;--solid:#17181b;--ink:#f5f5f7;--muted:#b0b0b8;--line:rgba(255,255,255,.11);--accent:#3fd8cc;--on:#0b1413;--up:#3ddc68;--down:#ff8178;--chart:var(--accent);--ref:#9a9aa2;
---glass:rgba(32,35,41,.8);--pill:rgba(255,255,255,.15);--field:rgba(255,255,255,.07);--edge:rgba(255,255,255,.2);--focus:#6db3f7;--warn:#ffd58a;--shade:0%;--side:20px}
+:root{color-scheme:dark light;--bg:#0b0b0c;--solid:#17181b;--ink:#f5f5f7;--muted:#bcbcc4;--line:rgba(255,255,255,.11);--accent:#3fd8cc;--on:#0b1413;--up:#3ddc68;--down:#ff8178;--chart:var(--accent);--ref:#9a9aa2;
+--glass:rgba(32,35,41,.8);--pill:rgba(255,255,255,.15);--field:rgba(255,255,255,.07);--edge:rgba(255,255,255,.2);--focus:#6db3f7;--warn:#ffd58a;--shade:0%;--side:20px;--pane:rgba(20,21,25,.66);--sheen:rgba(255,255,255,.08)}
 @media(prefers-color-scheme:light){:root{--bg:#eff5f7;--solid:#fff;--ink:#0f1719;--muted:#4a5a62;--line:rgba(10,40,50,.13);--accent:#08706a;--on:#fff;--up:#08723a;--down:#b3291f;--ref:#5d6d75;
---glass:rgba(255,255,255,.82);--pill:rgba(8,90,96,.13);--field:rgba(255,255,255,.75);--edge:rgba(255,255,255,.9);--focus:#1769c2;--warn:#7a4b00;--shade:26%}}
+--glass:rgba(255,255,255,.82);--pill:rgba(8,90,96,.13);--field:rgba(255,255,255,.75);--edge:rgba(255,255,255,.9);--focus:#1769c2;--warn:#7a4b00;--shade:26%;--pane:rgba(255,255,255,.66);--sheen:rgba(255,255,255,.95)}}
 *{box-sizing:border-box}
 html{background:var(--bg);color:var(--ink);font:400 16px/1.4 Figtree,-apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
 body{margin:0;min-height:100dvh;position:relative;overflow-x:hidden}
-#water{position:absolute;z-index:-1;left:0;top:0;width:100%;height:435px;filter:blur(7px);-webkit-mask-image:linear-gradient(#000 30%,transparent);mask-image:linear-gradient(#000 30%,transparent);pointer-events:none}
+#water{position:fixed;z-index:-1;left:0;top:0;width:100%;height:100vh;height:100lvh;filter:blur(7px);-webkit-mask-image:var(--fade);mask-image:var(--fade);pointer-events:none;--fade:linear-gradient(#000 12%,rgba(0,0,0,.5) 58%,rgba(0,0,0,.42))}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;padding:0;-webkit-tap-highlight-color:transparent}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
@@ -146,7 +146,7 @@ dialog{border:0;padding:0;color:inherit;background:var(--bg);width:100%;max-widt
 
 @media(min-width:900px){
 :root{--side:40px}
-#water{height:620px;-webkit-mask-image:linear-gradient(#000 25%,transparent);mask-image:linear-gradient(#000 25%,transparent)}
+#water{filter:blur(11px)}
 #app{display:grid;grid-template-columns:210px minmax(0,1fr);gap:0 var(--side);padding:28px var(--side) 60px 28px}
 .rail{position:sticky;top:28px;height:max-content}.name{display:flex;align-items:center;gap:12px;padding:0 16px 22px;font-size:27px;font-weight:650;letter-spacing:-.03em}.name .logo{width:34px;height:34px}.top .logo{display:none}
 .tabs{position:static;translate:none;width:auto;flex-direction:column;border-radius:30px;padding:6px;gap:2px;box-shadow:inset 0 1px 0 var(--edge),0 14px 36px rgba(0,0,0,.2)}
@@ -213,6 +213,14 @@ button.row.pressed::before,button.share.pressed::before,.dayopen.pressed::before
 .switch.pressed input:not([type=radio])::after{width:32px}.switch.pressed input:not([type=radio]):checked::after{left:17px}
 /* Was von der Seite hereinkommt, darf die Seite nicht breiter machen. */
 @media(max-width:899px){#app{overflow-x:clip}}
+/* Flächen: Abschnitte liegen als mattes Glas auf dem gemalten Hintergrund (water.js). */
+.page .card:not(.blank,.welcome,.stats .tile,.card .tile),.page .stats,.wheel .stack{background:var(--pane);box-shadow:inset 0 1px 0 var(--sheen);border:0;border-radius:26px}
+.page .card:not(.blank,.welcome,.tile),.wheel .stack{padding:18px 18px 14px;margin:0 -8px}.page .stats{padding:16px;margin:8px -8px 0;gap:12px 10px}@media(min-width:390px) and (max-width:899px){.page .stats{display:flex;flex-wrap:wrap;justify-content:space-between}}@media(max-width:389px){.page .stats{grid-template-columns:1fr 1fr}}
+.page .tiles:not(.card .tiles){gap:10px;margin:0 -8px}.page .tiles .tile:not(.card .tile){padding:14px 18px}.wheel .pair{border-top:0;padding-top:0}
+.page .card .rows>li:first-child,.shares>li:last-child{border:0}.page .main,.page .side{gap:14px}
+/* Beim Scrollen tauchen die Flächen sanft auf. */
+@supports (animation-timeline:view()){@media(prefers-reduced-motion:no-preference){.page .card:not(.tile),.wheel .stack{animation:surface linear both;animation-timeline:view();animation-range:entry 0px entry 130px}}}@keyframes surface{from{opacity:.25;scale:.955}}
+@media(hover:hover){.page .card:has(>button.dayopen){transition:background .3s}.page .card:has(>button.dayopen):hover{background:var(--solid)}}
 /* Kurve */
 .dot{transition:r .35s var(--spring)}.held .dot{r:9px}.bought{transition:opacity .3s}.changing .bought{opacity:0;transition:none}.tip{animation:in .2s var(--soft)}
 /* Fenster kommen am Handy von unten und am Laptop von rechts. */

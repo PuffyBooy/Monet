@@ -40,7 +40,7 @@ Investments, bank accounts, spending, savings goals and belongings in one web ap
 - **Plugins**: colour themes, imports for more brokers, shop categories and extra figures, installed with one click.
 - **Monthly recap**: a short summary of your month, written by AI if you want.
 
-The app runs in the browser and can be added to the home screen on iPhone and Android like a native app. The interface comes in English and German. It follows your browser and can be changed in the settings. Light and dark follow your device.
+The app runs in the browser and can be added to the home screen on iPhone and Android like a native app. The interface comes in English and German. It follows your browser and can be changed in the settings. Light and dark follow your device. Every section has its own painted background that moves slowly, and stays still if your device asks for less motion.
 
 ## Supported accounts
 

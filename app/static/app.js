@@ -2,7 +2,7 @@ import { say, message, adopt, lang } from "./i18n.js";
 import { api, h, money, whole, pct, num, day, clock, sleep, toast, setHidden, isHidden, store } from "./util.js";
 import { lineChart, ring, spark, outlook } from "./charts.js";
 import { drawing } from "./art.js";
-import { flow, mood } from "./water.js";
+import { flow, mood, motif } from "./water.js";
 import { arrive, glide, grow, parts, tween } from "./feel.js";
 import { I, icon, tint, seg, tone, delta, card, more, chip, glyph, tile, amount, facts, brandColor, setLogos, shareRow, strip, logo, opening, waiting } from "./ui.js";
 import { daily, dailyCard, loadDaily, connected } from "./daily.js";
@@ -25,7 +25,7 @@ const PAGES = [["home", say("Übersicht"), "M3 17l5.5-6 4 3.5L21 6"], ["daily", 
 const COLORS = ["#e76624", "#338ced", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef"], CASH = "#a3a8ad", REST = "#4d7f86", THING = "#b98a5e", GIRO = "#4fb3bf";
 const KIND = { etf: "#338ced", stock: "#e76624", cash: CASH, crypto: "#9887ef", thing: THING, giro: GIRO };
 const CATEGORIES = { vehicle: say("Fahrzeug"), watch: say("Uhr und Schmuck"), tech: say("Technik"), property: say("Immobilie"), collectible: say("Sammlerstück"), other: say("Sonstiges") };
-const ui = { page: "home", unit: store("unit") || "eur", span: store("span") || "3M", scope: store("scope") ?? "all", sort: "value", by: "firm", more: false, thing: null, fresh: true };
+const ui = { page: store("page") || "home", unit: store("unit") || "eur", span: store("span") || "3M", scope: store("scope") ?? "all", sort: store("sort") || "value", by: store("by") || "firm", more: false, thing: null, fresh: true };
 /** Form der zuletzt gezeigten Kurve und der zuletzt gezeigte Betrag. Von dort bewegt sich die Übersicht weiter. */
 let shape = null, sumShown = null;
 let data = null, points = [], xray = null, colors = {}, busy = null, timer = null;
@@ -36,7 +36,7 @@ const go = page => {
   // Ein Tipp auf den offenen Bereich führt nach oben.
   if (page === ui.page) return scrollTo({ top: 0, behavior: "smooth" });
   const at = id => PAGES.findIndex(p => p[0] === id), side = Math.sign(at(page) - at(ui.page));
-  Object.assign(ui, { page, fresh: true }); shape = null; render(); scrollTo(0, 0);
+  store("page", page); Object.assign(ui, { page, fresh: true }); shape = null; render(); scrollTo(0, 0);
   const el = app.querySelector(".page"); el.classList.add("in"); arrive(parts(el), side);
 };
 
@@ -133,7 +133,7 @@ function list() {
   const rest = fold ? h("li", {}, h("button.row", { "aria-expanded": String(ui.more), onclick: () => set({ more: !ui.more }) }, h("i.chip", { "aria-hidden": "true" }, String(small.length)), h("span.grow", {}, say("Weitere"), h("small", {}, say("kleine Positionen"))), h("span.end", {}, money(small.reduce((s, p) => s + p.value, 0))), icon(I.down))) : null;
   const sum = data.positions.reduce((s, p) => s + (move(p)[0] ?? 0), 0), before = data.securities - sum;
   return [h("p.sub", {}, h("b", {}, money(data.total)), delta(sum, ui.unit === "pct" ? pct(before > 0 ? sum / before * 100 : 0) : money(sum, true)), h("span.muted", {}, SINCE[ui.span])),
-    h("div.hero.controls", {}, ranges(), h("div.line", {}, seg(say("Sortieren"), [["value", say("Wert")], ["up", say("Gewinner")], ["down", say("Verlierer")]], ui.sort, sort => set({ sort })), unit())),
+    h("div.hero.controls", {}, ranges(), h("div.line", {}, seg(say("Sortieren"), [["value", say("Wert")], ["up", say("Gewinner")], ["down", say("Verlierer")]], ui.sort, sort => { store("sort", sort); set({ sort }); }), unit())),
     h("div.columns", {}, h("div.main", {}, h("section.card", {}, h("ul.rows", {}, ...[...shown.map(positionRow), rest, ...(fold && ui.more ? small.map(positionRow) : [])].filter(Boolean)), items.length ? null : h("p.muted", {}, say("Noch keine Positionen. Lies in den Einstellungen deinen Bestand ein.")))),
       h("div.side", {}, calendarCard(), card(say("Depotkonten"), null, h("ul.rows", {}, ...data.accounts.map(a => {
         const line = [h("span.grow", {}, a.name, h("small", {}, state(a))), h("span.end", {}, money(a.value), h("small", {}, a.cash > 0 ? say("davon Cash {0}", money(a.cash)) : say("ohne Cash")))];
@@ -170,7 +170,7 @@ function wheel(items, detail) {
 function split() {
   const cuts = [["position", "Position"], ["kind", say("Art")], ["sector", say("Branche")], ["country", say("Land")], ["account", say("Konto")]];
   if (xray.opened.length) cuts.unshift(["firm", "X-Ray"]); else if (ui.by === "firm") ui.by = "position";
-  const tabs = seg(say("Aufteilung"), cuts, ui.by, by => set({ by, fresh: true })); tabs.classList.add("words");
+  const tabs = seg(say("Aufteilung"), cuts, ui.by, by => { store("by", by); set({ by, fresh: true }); }); tabs.classList.add("words");
   if (!data.total && !data.net) return [tabs, h("p.muted", {}, say("Noch keine Positionen. Lies in den Einstellungen deinen Bestand ein."))];
   if (ui.by === "sector" || ui.by === "country") {
     const items = xray[ui.by === "sector" ? "sectors" : "countries"], top = items[0]?.share || 1;
@@ -272,13 +272,13 @@ function rail() {
 }
 function render() {
   if (!data) return;
-  if (!has(ui.page)) ui.page = "home";
+  if (!has(ui.page) || !PAGES.some(p => p[0] === ui.page)) ui.page = "home";
   const title = PAGES.find(p => p[0] === ui.page)[1], body = { home, daily: () => daily({ data, load, settings, render }), list, split, things, friends: () => friends({ render }) }[ui.page](), after = typeof body.at(-1) === "function" ? body.pop() : null;
   app.replaceChildren(rail(), h("div.page", {}, h("header.top", {}, logo(), h("span.stand", { role: "status" }, standing()), h("div.icons", {},
       h("button.named", { title: say("Beträge ausblenden"), "aria-pressed": String(isHidden()), onclick: () => { setHidden(!isHidden()); render(); } }, icon(isHidden() ? I.eye : I.veil), h("span", {}, isHidden() ? say("Zeigen") : say("Verbergen"))),
       h("button.named#refresh" + (busy ? ".spin" : ""), { title: say("Kurse und Umsätze neu holen"), onclick: () => refresh() }, icon(I.refresh), h("span", {}, say("Neu laden"))),
       h("button.named", { onclick: settings }, icon(I.gear), h("span", {}, say("Einstellungen"))))), h(ui.page === "home" ? "h1.unseen" : "h1", {}, title), ...body.filter(Boolean)));
-  tabs.place(); app.removeAttribute("aria-busy"); shown = snapshot(); after?.(); ui.fresh = false; mood(data.day);
+  tabs.place(); app.removeAttribute("aria-busy"); shown = snapshot(); after?.(); ui.fresh = false; mood(data.day); motif(ui.page);
 }
 let lines = new Map(), wanted = 0;
 /** Verlauf, je Zeitraum nur einmal geholt, bis neue Daten kommen. */
@@ -340,7 +340,7 @@ async function refresh(quiet) {
   try { await busy; } catch (e) { if (!quiet) toast(e.message); }
 }
 // Neu laden, damit nichts von diesem Nutzer im Speicher bleibt.
-const logout = () => { store("welcome", ""); useTheme(null); location.replace("/"); };
+const logout = () => { store("welcome", ""); store("page", ""); useTheme(null); location.replace("/"); };
 /** Die App ist schon offen, während die Freigabe der Bank abgeschlossen wird. */
 async function finishing(link) {
   try { await link; toast(say("Die Bank ist verbunden. Deine Umsätze kommen gleich.")); } catch (e) { trouble = e.message; }
