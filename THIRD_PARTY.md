@@ -10,6 +10,7 @@
 | [cryptography](https://github.com/pyca/cryptography) | Apache-2.0 or BSD-3-Clause | Encrypting keys and credentials |
 | [sqlcipher3](https://github.com/coleifer/sqlcipher3) with [SQLCipher](https://github.com/sqlcipher/sqlcipher) | MIT, BSD-3-Clause | Encrypted database |
 | [anthropic](https://github.com/anthropics/anthropic-sdk-python) | Apache-2.0 | AI features |
+| [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) | MIT | Connector for Claude and other AI apps |
 | [Uvicorn](https://github.com/encode/uvicorn) | BSD-3-Clause | Web server |
 | [PyJWT](https://github.com/jpadilla/pyjwt) | MIT | Signing in to Enable Banking |
 | [python-multipart](https://github.com/Kludex/python-multipart) | Apache-2.0 | File import |

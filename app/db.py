@@ -42,7 +42,13 @@ CREATE TABLE IF NOT EXISTS sessions(
   key TEXT);
 CREATE TABLE IF NOT EXISTS invites(
   id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT NOT NULL UNIQUE, name TEXT NOT NULL, user INTEGER, until INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS apps(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, user INTEGER NOT NULL, client TEXT NOT NULL, name TEXT NOT NULL, host TEXT NOT NULL,
+  write INTEGER NOT NULL, created INTEGER NOT NULL, seen INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS app_tokens(
+  hash TEXT PRIMARY KEY, app INTEGER NOT NULL, user INTEGER NOT NULL, kind TEXT NOT NULL, until INTEGER NOT NULL, used INTEGER, key TEXT);
 """
+APP_TABLES = ("apps", "app_tokens")
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS kv(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS accounts(
@@ -296,7 +302,7 @@ def remove_user(user: int) -> None:
         raise ValueError("Der Besitzer bleibt")
     with _stores_lock:
         with login.tx():
-            for table in ("passkeys", "recovery", "sessions", "invites"):
+            for table in ("passkeys", "recovery", "sessions", "invites", *APP_TABLES):
                 login.q(f"DELETE FROM {table} WHERE user=?", user)
             login.q("DELETE FROM users WHERE id=?", user)
         if store := _stores.pop(user, None):

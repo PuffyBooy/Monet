@@ -12,14 +12,17 @@ from fastapi import Depends, FastAPI, File, HTTPException, Request, Response, Up
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.routing import Route
 
-from . import assets, auth, bank, config, dates, db, engine, goals, logos, importer, quotes, review, spending, texts, traderepublic, valuation, xray
+from . import actions, assets, auth, bank, config, connector, dates, db, engine, goals, logos, importer, oauth, review, spending, texts, traderepublic, valuation, xray
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 log = logging.getLogger("app")
 STATIC = Path(__file__).parent / "static"
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; "
        "connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+
+APP_PATHS = (oauth.RESOURCE, "/oauth/register", "/oauth/token")
 
 
 def _extras() -> None:
@@ -71,7 +74,8 @@ async def _loop():
 async def lifespan(_: FastAPI):
     db.init()
     tasks = [asyncio.create_task(_loop()), asyncio.create_task(_lock_loop())]
-    yield
+    async with connector.endpoint.running():
+        yield
     for task in tasks:
         task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
@@ -83,8 +87,8 @@ app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
 
 @app.middleware("http")
 async def guard(request: Request, call_next):
-    # Schreibende Anfragen müssen von der eigenen Seite kommen.
-    if request.method not in ("GET", "HEAD") and request.headers.get("origin") != config.ORIGIN:
+    # Schreibende Anfragen müssen von der eigenen Seite kommen. Verbundene Apps kommen von außen, aber ohne Cookie und mit eigenem Schlüssel.
+    if request.method not in ("GET", "HEAD") and request.url.path not in APP_PATHS and request.headers.get("origin") != config.ORIGIN:
         response = JSONResponse({"detail": "Anfrage abgelehnt."}, 403)
     elif int(request.headers.get("content-length") or 0) > 5_000_000:
         response = JSONResponse({"detail": "Die Datei ist zu groß."}, 413)
@@ -96,7 +100,7 @@ async def guard(request: Request, call_next):
     h["Referrer-Policy"] = "no-referrer"
     h["X-Robots-Tag"] = "noindex, nofollow"
     h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
-    h["Cache-Control"] = "no-store" if request.url.path.startswith("/api/") else "no-cache"
+    h["Cache-Control"] = "no-store" if request.url.path.startswith("/api/") or request.url.path in APP_PATHS else "no-cache"
     return response
 
 
@@ -136,24 +140,9 @@ class Connect(BaseModel):
     pin: str = Field(max_length=12)
 
 
-class Asset(BaseModel):
-    name: str = Field(min_length=1, max_length=80)
-    category: str
-    details: str = Field("", max_length=600)
-    bought: date
-    price: float = Field(gt=0, lt=1e8)
-
-
 class Category(BaseModel):
     category: str
     everywhere: bool = False
-
-
-class Cash(BaseModel):
-    name: str = Field(min_length=1, max_length=80)
-    amount: float = Field(gt=-1e7, lt=1e7)
-    category: str
-    day: date
 
 
 class Budget(BaseModel):
@@ -176,16 +165,6 @@ class BankName(BaseModel):
 class BankFinish(BaseModel):
     code: str = Field(max_length=2000)
     state: str = Field(max_length=200)
-
-
-class Goal(BaseModel):
-    name: str = Field(min_length=1, max_length=60)
-    target: float = Field(gt=0, lt=1e8)
-    source: str
-    saved: float = Field(0, ge=0, lt=1e8)
-    monthly: float = Field(0, ge=0, lt=1e6)
-    rate: float = Field(0, ge=0, le=15)
-    due: date | None = None
 
 
 class Switch(BaseModel):
@@ -341,6 +320,64 @@ def user_delete(user_id: int, _=Depends(auth.require_owner_recent)):
     return {"ok": True}
 
 
+# --- Verbundene Apps ----------------------------------------------------------------
+
+@app.get("/api/apps")
+def apps(sess=Depends(auth.require)):
+    return {"url": oauth.resource(), "apps": oauth.listing(sess["user"])}
+
+
+@app.post("/api/apps/check")
+def app_check(body: oauth.Ask, sess=Depends(auth.require)):
+    return oauth.check(body) | {"strict": db.strict(sess["user"])}
+
+
+@app.post("/api/apps/deny")
+def app_deny(body: oauth.Ask, _=Depends(auth.require)):
+    return oauth.deny(body)
+
+
+@app.post("/api/apps/allow")
+def app_allow(body: oauth.Allow, request: Request, sess=Depends(auth.require_recent)):
+    return oauth.allow(body, request, sess)
+
+
+@app.delete("/api/apps/{app_id}")
+def app_remove(app_id: int, sess=Depends(auth.require)):
+    oauth.remove(sess["user"], app_id)
+    return {"ok": True}
+
+
+@app.get("/.well-known/oauth-protected-resource")
+@app.get("/.well-known/oauth-protected-resource/mcp")
+def resource_metadata():
+    return oauth.resource_metadata()
+
+
+@app.get("/.well-known/oauth-authorization-server")
+def server_metadata():
+    return oauth.server_metadata()
+
+
+@app.exception_handler(oauth.OAuthError)
+def oauth_error(_: Request, e: oauth.OAuthError):
+    return JSONResponse({"error": str(e)}, 400)
+
+
+@app.post("/oauth/register", status_code=201)
+def app_register(body: dict):
+    return oauth.register(body)
+
+
+@app.post("/oauth/token")
+async def app_token(request: Request):
+    form = {k: v for k, v in (await request.form()).items() if isinstance(v, str)}
+    return await asyncio.to_thread(oauth.token, form)
+
+
+app.router.routes.append(Route(oauth.RESOURCE, endpoint=connector.endpoint))
+
+
 # --- Daten -----------------------------------------------------------------------
 
 @app.get("/api/portfolio")
@@ -406,12 +443,6 @@ def calendar_view(_=Depends(auth.require)):
     return dates.calendar()
 
 
-def _closed_month(month: str) -> str:
-    if not re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])", month) or not (review.first_month() or "9999") <= month <= review.last_month():
-        raise HTTPException(404, "Für diesen Monat gibt es keinen Rückblick.")
-    return month
-
-
 @app.get("/api/review")
 def review_latest(_=Depends(auth.require)):
     month = review.last_month()
@@ -420,13 +451,13 @@ def review_latest(_=Depends(auth.require)):
 
 @app.get("/api/review/{month}")
 def review_view(month: str, _=Depends(auth.require)):
-    return review.month(_closed_month(month))
+    return review.month(actions.closed_month(month))
 
 
 @app.post("/api/review/{month}")
 def review_write(month: str, _=Depends(auth.require)):
     try:
-        review.start(_closed_month(month))
+        review.start(actions.closed_month(month))
     except valuation.Unavailable as e:
         raise HTTPException(400, str(e)) from None
     return {"ok": True}
@@ -443,23 +474,16 @@ def goal_list(_=Depends(auth.require)):
     return {"goals": goals.listing(engine.value_now()["value"]), "sources": goals.SOURCES, "rate": engine.saving_rate()}
 
 
-def _save_goal(goal_id: int | None, body: Goal) -> dict:
-    if body.source not in goals.SOURCES:
-        raise HTTPException(400, "Unbekannte Quelle.")
-    if body.due and body.due.isoformat() <= quotes.vienna_day():
-        raise HTTPException(400, "Das Wunschdatum muss in der Zukunft liegen.")
-    goals.save(goal_id, body.name.strip(), body.target, body.source, body.saved, body.monthly, body.rate, body.due.isoformat() if body.due else None)
+@app.post("/api/goals")
+def goal_add(body: actions.Goal, _=Depends(auth.require)):
+    actions.save_goal(None, body)
     return {"ok": True}
 
 
-@app.post("/api/goals")
-def goal_add(body: Goal, _=Depends(auth.require)):
-    return _save_goal(None, body)
-
-
 @app.put("/api/goals/{goal_id}")
-def goal_edit(goal_id: int, body: Goal, _=Depends(auth.require)):
-    return _save_goal(goal_id, body)
+def goal_edit(goal_id: int, body: actions.Goal, _=Depends(auth.require)):
+    actions.save_goal(goal_id, body)
+    return {"ok": True}
 
 
 @app.delete("/api/goals/{goal_id}")
@@ -477,39 +501,27 @@ def spending_view(period: str = "month", offset: int = 0, _=Depends(auth.require
     return spending.summary(period, offset)
 
 
-def _category(name: str) -> str:
-    if name not in spending.CATEGORIES:
-        raise HTTPException(400, "Unbekannte Kategorie.")
-    return name
-
-
 @app.put("/api/tx/{tid}")
 def tx_category(tid: str, body: Category, _=Depends(auth.require)):
-    spending.set_category(tid, _category(body.category), body.everywhere)
+    spending.set_category(tid, actions.category(body.category), body.everywhere)
     return {"ok": True}
 
 
 @app.post("/api/tx")
-def tx_add(body: Cash, _=Depends(auth.require)):
-    if spending.cash_value() is None:
-        spending.set_cash(0)
-    spending.add("cash", [{"id": spending.manual_id(), "day": body.day.isoformat(), "amount": body.amount, "name": body.name.strip(), "category": _category(body.category)}])
+def tx_add(body: actions.Cash, _=Depends(auth.require)):
+    actions.add_cash(body)
     return {"ok": True}
 
 
 @app.delete("/api/tx/{tid}")
 def tx_delete(tid: str, _=Depends(auth.require)):
-    db.q("DELETE FROM tx WHERE id=? AND account='cash'", tid)
+    actions.remove_cash(tid)
     return {"ok": True}
 
 
 @app.put("/api/budgets/{category}")
 def budget(category: str, body: Budget, _=Depends(auth.require)):
-    if _category(category) not in spending.SPENDING:
-        raise HTTPException(400, "Dafür gibt es kein Budget.")
-    budgets = db.get("budgets", {})
-    budgets.pop(category, None)
-    db.put("budgets", budgets | ({category: body.limit} if body.limit else {}))
+    actions.set_budget(category, body.limit)
     return {"ok": True}
 
 
@@ -570,35 +582,19 @@ def bank_remove(aid: str, _=Depends(auth.require)):
 
 # --- Sachwerte -------------------------------------------------------------------
 
-def _asset(asset_id: int) -> dict:
-    found = assets.detail(asset_id)
-    if not found:
-        raise HTTPException(404, "Diesen Sachwert gibt es nicht mehr.")
-    return found
-
-
-def _save_asset(asset_id: int | None, body: Asset) -> dict:
-    if body.category not in assets.CATEGORIES:
-        raise HTTPException(400, "Unbekannte Art.")
-    if body.bought.isoformat() > quotes.vienna_day():
-        raise HTTPException(400, "Das Kaufdatum liegt in der Zukunft.")
-    return {"id": assets.save(asset_id, body.name.strip(), body.category, body.details.strip(), body.bought.isoformat(), body.price)}
-
-
 @app.post("/api/assets")
-def asset_add(body: Asset, _=Depends(auth.require)):
-    return _save_asset(None, body)
+def asset_add(body: actions.Asset, _=Depends(auth.require)):
+    return {"id": actions.save_asset(None, body)}
 
 
 @app.get("/api/assets/{asset_id}")
 def asset_view(asset_id: int, _=Depends(auth.require)):
-    return _asset(asset_id) | valuation.status(asset_id) | {"ai": valuation.ready()}
+    return actions.asset(asset_id) | valuation.status(asset_id) | {"ai": valuation.ready()}
 
 
 @app.put("/api/assets/{asset_id}")
-def asset_edit(asset_id: int, body: Asset, _=Depends(auth.require)):
-    _asset(asset_id)
-    return _save_asset(asset_id, body)
+def asset_edit(asset_id: int, body: actions.Asset, _=Depends(auth.require)):
+    return {"id": actions.save_asset(asset_id, body)}
 
 
 @app.delete("/api/assets/{asset_id}")
@@ -609,14 +605,14 @@ def asset_delete(asset_id: int, _=Depends(auth.require)):
 
 @app.post("/api/assets/{asset_id}/value")
 def asset_value(asset_id: int, body: Value, _=Depends(auth.require)):
-    _asset(asset_id)
+    actions.asset(asset_id)
     assets.set_value(asset_id, body.value, "manual")
     return {"ok": True}
 
 
 @app.post("/api/assets/{asset_id}/estimate")
 def asset_estimate(asset_id: int, _=Depends(auth.require)):
-    _asset(asset_id)
+    actions.asset(asset_id)
     try:
         valuation.start(asset_id)
     except valuation.Unavailable as e:
@@ -691,6 +687,7 @@ def health():
 
 @app.get("/")
 @app.get("/bank")
+@app.get("/connect")
 def index():
     return FileResponse(STATIC / "index.html")
 

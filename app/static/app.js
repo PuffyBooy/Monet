@@ -8,6 +8,7 @@ import { daily, dailyCard, loadDaily, connected } from "./daily.js";
 import { dayCard, loadReview } from "./review.js";
 import { goalsCard, calendarCard, loadPlan } from "./plan.js";
 import { form, gate, showLogin, showSetup } from "./auth.js";
+import { consent } from "./apps.js";
 import { openSettings, welcome } from "./settings.js";
 
 const app = document.getElementById("app"), dialog = document.getElementById("dialog");
@@ -241,9 +242,10 @@ async function start() {
   const s = await api("/state");
   if (adopt(s.lang)) return;
   if (!s.setup) return showSetup(start);
-  if (!s.authed) return location.hash.length > 1 ? showSetup(start, true) : showLogin(start);
+  if (!s.authed) return location.hash.length > 1 && location.pathname === "/" ? showSetup(start, true) : showLogin(start);
   // Der Server braucht die Sprache für die Texte von Claude.
   if (!s.lang || store("langsync")) { await api("/language", { lang }, "PUT"); store("langsync", ""); }
+  if (location.pathname === "/connect") return consent();
   await connected();
   if (!s.welcome) return welcome(start);
   await load(); refresh(true);

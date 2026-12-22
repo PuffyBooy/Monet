@@ -34,6 +34,7 @@ Depot, Girokonten, Ausgaben, Sparziele und Sachwerte in einer Web-App, die sich 
 - **Sparziele**: Fortschritt und Prognose mit einstellbarer Sparrate.
 - **Sachwerte**: Motorrad, Uhr oder Technik mit geschätztem Wert und Wertverlust.
 - **Mehrere Nutzer**: Lade deine Familie ein, jeder mit eigenem Login und getrennten, verschlüsselten Daten.
+- **Connector für Claude**: Frag Claude oder eine andere KI-App nach deinen Finanzen, oder lass dir etwas eintragen.
 - **Monatsrückblick**: eine kurze Zusammenfassung deines Monats, auf Wunsch per KI geschrieben.
 
 Die App läuft im Browser und lässt sich am iPhone und auf Android wie eine App auf den Startbildschirm legen. Die Oberfläche gibt es auf Deutsch und Englisch. Sie richtet sich nach dem Browser und lässt sich in den Einstellungen umstellen. Hell und Dunkel folgen deinem Gerät.
@@ -115,6 +116,8 @@ Was den Server verlässt:
 | Yahoo Finance, iShares, Markenfarben von Trade Republic | Abfragen zu Wertpapieren, ohne Stückzahlen |
 | Claude, nur mit eigenem Schlüssel | Kategorien: nur Händlernamen. Sachwerte: nur Angaben zum Gegenstand. Monatsrückblick: Summen je Kategorie, größte Händler, Depotzahlen und Sparziele, ohne Personennamen, Kontonummern und Verwendungszwecke. Abschaltbar. |
 
+Eine App, die du über den Connector verbindest, bekommt, was sie abfragt, und gibt es an ihren eigenen Anbieter weiter. Mehr dazu unter [Claude und andere KI-Apps](#claude-und-andere-ki-apps).
+
 Eine Lücke gefunden? Melde sie bitte über [Security Advisories](https://github.com/PuffyBooy/Monet/security/advisories/new) und nicht als öffentliches Issue.
 
 ## Mehrere Nutzer
@@ -122,6 +125,22 @@ Eine Lücke gefunden? Melde sie bitte über [Security Advisories](https://github
 Eine Installation reicht für bis zu zehn Personen, zum Beispiel für eine Familie. Wer sie einrichtet, ist der Besitzer und lädt andere unter **Einstellungen → Nutzer** ein. Die Einladung ist ein Link, der sieben Tage und nur einmal gilt.
 
 Jeder hat einen eigenen Login, eine eigene verschlüsselte Datenbank und eigene Zugänge zu Trade Republic, Enable Banking und KI. Nichts davon wird geteilt, und der Besitzer sieht die Daten der anderen in der App nicht. Er kann Nutzer löschen und einen neuen Login-Link schicken, wenn jemand sein Gerät verliert.
+
+## Claude und andere KI-Apps
+
+Monet hat einen eingebauten Connector für das [Model Context Protocol](https://modelcontextprotocol.io) (MCP). Danach kannst du zum Beispiel fragen: „Was habe ich diesen Monat für Lebensmittel ausgegeben, verglichen mit dem letzten?“ oder sagen: „Trag 12 Euro bar fürs Mittagessen ein.“
+
+1. In Claude die [Connectors](https://claude.ai/customize/connectors) öffnen und einen eigenen Connector hinzufügen.
+2. Die Adresse `https://deine-domain/mcp` eintragen. Sie steht auch in den Einstellungen von Monet.
+3. Verbinden, wie gewohnt bei Monet anmelden und auswählen, was die App darf:
+   - **Nur lesen**: beantwortet Fragen und ändert nichts.
+   - **Lesen und eintragen**: ändert auch Barzahlungen, Kategorien, Budgets, Sparziele und Sachwerte, alles nur in Monet. Kaufen, verkaufen oder überweisen geht nicht.
+
+Für Claude Code: `claude mcp add --transport http monet https://deine-domain/mcp`. Andere Apps mit MCP verwenden dieselbe Adresse, wenn sie OAuth mit dynamischer Registrierung können.
+
+Jeder Nutzer verbindet seine eigenen Apps, und eine App erreicht nur die Daten des Nutzers, der sie verbunden hat. Passkey, Einmalcode und Passwörter sieht sie nie. Trennen kannst du sie jederzeit in den Einstellungen. Bei der Verschlüsselung „Nur mit Login“ hat eine verbundene App einen eigenen Schlüssel und kann deine Daten auch öffnen, wenn du nicht da bist. Wechselst du diese Einstellung, werden alle Apps getrennt.
+
+Für Claude im Web und am Handy muss Monet aus dem Internet erreichbar sein.
 
 ## Betrieb
 

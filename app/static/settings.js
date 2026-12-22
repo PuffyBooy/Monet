@@ -2,6 +2,7 @@ import { say, message, lang, choose, LANGS } from "./i18n.js";
 import { api, passkeyCreate, h, day, clock, toast, store } from "./util.js";
 import { form, gate, codeField, recovery, strong } from "./auth.js";
 import { seg } from "./ui.js";
+import { appsCard } from "./apps.js";
 const dialog = document.getElementById("dialog");
 const act = fn => async () => { try { await fn(); } catch (e) { toast(e.message); } };
 
@@ -72,7 +73,7 @@ function privacyCard(strict, again) {
     say("Es aktualisiert sich nichts mehr von selbst, nur noch wenn du die App offen hast."),
     say("Verlierst du das Datenpasswort und den Rettungsschlüssel, sind deine Daten weg. Niemand kann sie wiederherstellen."),
     say("Trade Republic musst du eventuell öfter neu verbinden."),
-    say("Deine bisherigen Sicherungen werden gelöscht, und deine anderen Geräte werden abgemeldet."),
+    say("Deine bisherigen Sicherungen werden gelöscht. Deine anderen Geräte und verbundenen Apps werden abgemeldet."),
     say("Solange du die App benutzt und bis zu 15 Minuten danach ist der Schlüssel im Speicher des Servers.")),
     form([password("password", say("Datenpasswort, mindestens zwölf Zeichen"), "new-password"), password("again", say("Datenpasswort wiederholen"), "new-password"),
       agree(say("Ich habe verstanden, dass meine Daten ohne Datenpasswort und Rettungsschlüssel verloren sind."))], say("Streng verschlüsseln"), async fd => {
@@ -83,7 +84,7 @@ function privacyCard(strict, again) {
   const toAutomatic = () => box.replaceChildren(warning(
     say("Der Server kann deine Daten dann jederzeit entschlüsseln, auch wenn du nicht angemeldet bist."),
     say("Wer vollen Zugriff auf den Server hat, kommt damit an deine Daten."),
-    say("Das Datenpasswort und der Rettungsschlüssel gelten nicht mehr, und deine anderen Geräte werden abgemeldet.")),
+    say("Das Datenpasswort und der Rettungsschlüssel gelten nicht mehr. Deine anderen Geräte und verbundenen Apps werden abgemeldet.")),
     form([agree(say("Ich habe verstanden, dass der Betreiber des Servers an meine Daten kommen kann."))], say("Automatisch aktualisieren"), async () => {
       await strong(() => api("/privacy", { strict: false }, "PUT")); toast(say("Deine Daten aktualisieren sich wieder von selbst.")); again();
     }));
@@ -132,10 +133,10 @@ export async function welcome(done, step = +(store("welcome") || 0)) {
 
 /** ctx: { data(), load(), refresh(), logout() } */
 export async function openSettings(ctx) {
-  const [keys, ai, bank, privacy, people] = await Promise.all([api("/passkeys"), api("/ai"), api("/bank"), api("/privacy"), api("/users")]);
+  const [keys, ai, bank, privacy, people, apps] = await Promise.all([api("/passkeys"), api("/ai"), api("/bank"), api("/privacy"), api("/users"), api("/apps")]);
   const again = () => openSettings(ctx), tr = ctx.data().accounts.find(a => a.id === "tr");
   dialog.replaceChildren(h("div.sheet", {}, h("header.bar", {}, h("h1", {}, say("Einstellungen")), h("button.done", { onclick: () => dialog.close() }, say("Fertig"))),
-    brokerCard(tr, again, ctx), bankCard(bank, again, ctx), fileCard(again, ctx), aiCard(ai, again),
+    brokerCard(tr, again, ctx), bankCard(bank, again, ctx), fileCard(again, ctx), aiCard(ai, again), appsCard(apps, card, sure, again),
     people.owner ? peopleCard(people, again) : null,
     privacyCard(privacy.strict, again),
     card(say("Sprache"), seg(say("Sprache"), LANGS, lang, choose), ai.ready ? h("p.small.muted", {}, say("Neue KI-Texte schreibt Claude ab jetzt in dieser Sprache.")) : null),

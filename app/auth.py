@@ -37,13 +37,13 @@ _flows: dict[str, dict] = {}
 _failures: dict[str, list[float]] = {}
 
 
-def _hash(value: str) -> str:
+def digest(value: str) -> str:
     return hashlib.sha256(value.encode()).hexdigest()
 
 
 # --- kurzlebige Vorgänge -------------------------------------------------
 
-def _new_flow(kind: str, **data) -> str:
+def new_flow(kind: str, **data) -> str:
     now = time.time()
     for k in [k for k, f in _flows.items() if f["until"] < now]:
         del _flows[k]
@@ -54,11 +54,15 @@ def _new_flow(kind: str, **data) -> str:
     return fid
 
 
-def _flow(fid: str, kind: str) -> dict:
+def take_flow(fid: str, kind: str) -> dict:
     f = _flows.get(fid)
     if not f or f["kind"] != kind or f["until"] < time.time():
         raise HTTPException(400, "Der Vorgang ist abgelaufen. Bitte neu starten.")
     return f
+
+
+def end_flow(fid: str) -> None:
+    _flows.pop(fid, None)
 
 
 def _limit(name: str, maximum: int = 8, window: int = 900) -> None:
@@ -149,7 +153,7 @@ def _check_second_factor(user: int, code: str) -> None:
         step = _totp_step(db.decrypt(db.login.one("SELECT totp FROM users WHERE id=?", user)["totp"]), clean)
         if step and db.login.q("UPDATE users SET totp_last=? WHERE id=? AND totp_last<? RETURNING id", step, user, step):
             return
-    elif clean and db.login.q("DELETE FROM recovery WHERE hash=? AND user=? RETURNING hash", _hash(clean), user):
+    elif clean and db.login.q("DELETE FROM recovery WHERE hash=? AND user=? RETURNING hash", digest(clean), user):
         return
     _fail(f"code:{user}")
     raise HTTPException(401, "Der Code stimmt nicht oder wurde schon verwendet.")
@@ -160,7 +164,7 @@ def new_recovery_codes(user: int) -> list[str]:
     with db.login.tx():
         db.login.q("DELETE FROM recovery WHERE user=?", user)
         for c in codes:
-            db.login.q("INSERT INTO recovery VALUES(?,?)", _hash(c), user)
+            db.login.q("INSERT INTO recovery VALUES(?,?)", digest(c), user)
     return ["-".join(c[i:i + 4] for i in range(0, 16, 4)) for c in codes]
 
 
@@ -180,12 +184,12 @@ def invite(name: str, user: int | None = None) -> str:
             if not row:
                 raise HTTPException(404, "Diesen Nutzer gibt es nicht mehr.")
             name = row["name"]
-        db.login.q("INSERT INTO invites(hash,name,user,until) VALUES(?,?,?,?)", _hash(token), name, user, now + INVITE_DAYS * 86400)
+        db.login.q("INSERT INTO invites(hash,name,user,until) VALUES(?,?,?,?)", digest(token), name, user, now + INVITE_DAYS * 86400)
     return f"{config.ORIGIN}/#{token}"
 
 
 def _invited(token: str):
-    row = db.login.one("SELECT * FROM invites WHERE hash=? AND until>?", _hash(token), int(time.time()))
+    row = db.login.one("SELECT * FROM invites WHERE hash=? AND until>?", digest(token), int(time.time()))
     if not row:
         raise HTTPException(401, "Diese Einladung ist abgelaufen oder wurde schon verwendet.")
     return row
@@ -207,14 +211,14 @@ def setup_begin(code: str) -> dict:
     secret = pyotp.random_base32()
     uri = pyotp.TOTP(secret).provisioning_uri(name=f"{name} ({config.DOMAIN})" if name else config.DOMAIN, issuer_name="Monet")
     return {
-        "flow": _new_flow("setup", challenge=challenge, secret=secret, user=user, name=name, handle=handle, token=token),
+        "flow": new_flow("setup", challenge=challenge, secret=secret, user=user, name=name, handle=handle, token=token),
         "options": options, "secret": secret,
         "qr": segno.make(uri).svg_data_uri(scale=5, border=2, dark="#111", light="#fff"),
     }
 
 
 def setup_finish(fid: str, credential: dict, code: str, name: str, response: Response) -> dict:
-    f = _flow(fid, "setup")
+    f = take_flow(fid, "setup")
     _limit(f"setup:{fid}")
     step = _totp_step(f["secret"], "".join(c for c in code if c.isdigit()))
     if not step:
@@ -231,7 +235,7 @@ def setup_finish(fid: str, credential: dict, code: str, name: str, response: Res
             db.login.q("DELETE FROM invites WHERE id=?", _invited(f["token"])["id"])
         if user is None:
             user = db.login.q("INSERT INTO users(name,handle,key,created) VALUES(?,?,?,?) RETURNING id", f["name"], f["handle"], db.new_key(), int(time.time()))[0]["id"]
-        for table in ("passkeys", "sessions"):
+        for table in ("passkeys", "sessions", *db.APP_TABLES):
             db.login.q(f"DELETE FROM {table} WHERE user=?", user)
         db.login.q("UPDATE users SET totp=?, totp_last=? WHERE id=?", db.encrypt(f["secret"]), step, user)
         _store_passkey(user, v, name)
@@ -256,11 +260,11 @@ def people() -> dict:
 
 def login_begin() -> dict:
     options, challenge = _authentication_options()
-    return {"flow": _new_flow("login", challenge=challenge), "options": options}
+    return {"flow": new_flow("login", challenge=challenge), "options": options}
 
 
 def login_passkey(fid: str, credential: dict) -> dict:
-    f = _flow(fid, "login")
+    f = take_flow(fid, "login")
     challenge = f.pop("challenge", None)
     if not challenge:
         raise HTTPException(400, "Der Vorgang ist abgelaufen. Bitte neu starten.")
@@ -269,7 +273,7 @@ def login_passkey(fid: str, credential: dict) -> dict:
 
 
 def login_code(fid: str, code: str, response: Response) -> dict:
-    f = _flow(fid, "login")
+    f = take_flow(fid, "login")
     if not f.get("user"):
         raise HTTPException(401, "Zuerst den Passkey bestätigen.")
     if not f.get("code"):
@@ -284,7 +288,7 @@ def login_code(fid: str, code: str, response: Response) -> dict:
 
 def login_unlock(fid: str, password: str, response: Response) -> dict:
     """Letzter Schritt bei strenger Verschlüsselung: Datenpasswort oder Rettungsschlüssel."""
-    f = _flow(fid, "login")
+    f = take_flow(fid, "login")
     if not f.get("code"):
         raise HTTPException(401, "Zuerst den Passkey bestätigen.")
     _limit(f"password:{f['user']}")
@@ -305,7 +309,7 @@ def _from_password(password: str, salt: str) -> Fernet:
     return Fernet(base64.urlsafe_b64encode(raw))
 
 
-def _from_token(token: str) -> Fernet:
+def token_box(token: str) -> Fernet:
     return Fernet(base64.urlsafe_b64encode(hashlib.sha256(b"data:" + token.encode()).digest()))
 
 
@@ -323,6 +327,18 @@ def _open_lock(user: int, password: str) -> str | None:
     return None
 
 
+def session_key(request: Request, sess) -> str | None:
+    """Der Datenschlüssel, den dieses Gerät bei strenger Verschlüsselung mitbringt."""
+    return token_box(request.cookies[COOKIE]).decrypt(sess["key"].encode()).decode() if sess["key"] else None
+
+
+def _drop_others(sess) -> None:
+    """Nach einem Schlüsselwechsel bleibt nur dieses Gerät. Andere und verbundene Apps haben den alten Schlüssel."""
+    db.login.q("DELETE FROM sessions WHERE user=? AND hash<>?", sess["user"], sess["hash"])
+    for table in db.APP_TABLES:
+        db.login.q(f"DELETE FROM {table} WHERE user=?", sess["user"])
+
+
 def make_strict(request: Request, sess, password: str) -> dict:
     """Ab jetzt liegt der Schlüssel nur noch verpackt am Server. Andere Geräte müssen sich neu anmelden."""
     user = sess["user"]
@@ -337,8 +353,8 @@ def make_strict(request: Request, sess, password: str) -> dict:
 
     def save():
         db.login.q("UPDATE users SET key=NULL, lock=? WHERE id=?", json.dumps(lock), user)
-        db.login.q("DELETE FROM sessions WHERE user=? AND hash<>?", user, sess["hash"])
-        db.login.q("UPDATE sessions SET key=? WHERE hash=?", _from_token(request.cookies[COOKIE]).encrypt(new.encode()).decode(), sess["hash"])
+        _drop_others(sess)
+        db.login.q("UPDATE sessions SET key=? WHERE hash=?", token_box(request.cookies[COOKIE]).encrypt(new.encode()).decode(), sess["hash"])
     db.change_key(user, old, new, save)
     return {"rescue": "-".join(rescue[i:i + 4] for i in range(0, 32, 4))}
 
@@ -347,11 +363,11 @@ def make_automatic(request: Request, sess) -> dict:
     user = sess["user"]
     if not db.strict(user):
         raise HTTPException(409, "Das ist schon eingestellt.")
-    key, new = _from_token(request.cookies[COOKIE]).decrypt(sess["key"].encode()).decode(), secrets.token_hex(32)
+    key, new = session_key(request, sess), secrets.token_hex(32)
 
     def save():
         db.login.q("UPDATE users SET key=?, lock=NULL WHERE id=?", db.encrypt(new), user)
-        db.login.q("DELETE FROM sessions WHERE user=? AND hash<>?", user, sess["hash"])
+        _drop_others(sess)
         db.login.q("UPDATE sessions SET key=NULL WHERE hash=?", sess["hash"])
     db.change_key(user, key, new, save)
     return {"rescue": None}
@@ -361,8 +377,8 @@ def make_automatic(request: Request, sess) -> dict:
 
 def _start_session(user: int, response: Response, key: str | None = None) -> None:
     token, now = secrets.token_urlsafe(32), int(time.time())
-    db.login.q("INSERT INTO sessions VALUES(?,?,?,?,?,?)", _hash(token), user, now, now, now,
-               _from_token(token).encrypt(key.encode()).decode() if key else None)
+    db.login.q("INSERT INTO sessions VALUES(?,?,?,?,?,?)", digest(token), user, now, now, now,
+               token_box(token).encrypt(key.encode()).decode() if key else None)
     response.set_cookie(COOKIE, token, max_age=config.SESSION_MAX_DAYS * 86400,
                         httponly=True, secure=True, samesite="strict", path="/")
 
@@ -373,9 +389,9 @@ def session(request: Request):
         return None
     db.login.q("DELETE FROM sessions WHERE created<? OR seen<?",
                now - config.SESSION_MAX_DAYS * 86400, now - config.SESSION_IDLE_DAYS * 86400)
-    row = db.login.one("SELECT * FROM sessions WHERE hash=?", _hash(token))
+    row = db.login.one("SELECT * FROM sessions WHERE hash=?", digest(token))
     if row and row["key"]:
-        db.unlock(row["user"], _from_token(token).decrypt(row["key"].encode()).decode())
+        db.unlock(row["user"], token_box(token).decrypt(row["key"].encode()).decode())
     if row and row["seen"] < now - 60:
         db.login.q("UPDATE sessions SET seen=? WHERE hash=?", now, row["hash"])
     return row
@@ -417,11 +433,11 @@ async def require_owner_recent(request: Request):
 
 def reauth_begin() -> dict:
     options, challenge = _authentication_options()
-    return {"flow": _new_flow("reauth", challenge=challenge), "options": options}
+    return {"flow": new_flow("reauth", challenge=challenge), "options": options}
 
 
 def reauth_finish(fid: str, credential: dict, sess) -> dict:
-    f = _flow(fid, "reauth")
+    f = take_flow(fid, "reauth")
     _flows.pop(fid)
     _verify_passkey(credential, f["challenge"], sess["user"])
     db.login.q("UPDATE sessions SET strong_at=? WHERE hash=?", int(time.time()), sess["hash"])
@@ -431,11 +447,11 @@ def reauth_finish(fid: str, credential: dict, sess) -> dict:
 def add_begin(user: int) -> dict:
     row = db.login.one("SELECT handle, name FROM users WHERE id=?", user)
     options, challenge = _registration_options(row["handle"], row["name"], user)
-    return {"flow": _new_flow("add", challenge=challenge, user=user), "options": options}
+    return {"flow": new_flow("add", challenge=challenge, user=user), "options": options}
 
 
 def add_finish(user: int, fid: str, credential: dict, name: str) -> dict:
-    f = _flow(fid, "add")
+    f = take_flow(fid, "add")
     if f["user"] != user:
         raise HTTPException(400, "Der Vorgang ist abgelaufen. Bitte neu starten.")
     _flows.pop(fid)
