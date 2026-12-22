@@ -17,6 +17,8 @@ ask() {
   printf -v "$1" '%s' "${answer:-$old}"
 }
 is_domain() { [[ "$1" =~ ^([a-z0-9-]+\.)+[a-z]{2,}$ ]]; }
+# listening PORT ...: Hört am Server schon jemand auf einem der Ports? Direkt vom Kernel, 0A heißt "wartet auf Verbindungen".
+listening() { { cat /proc/net/tcp /proc/net/tcp6 2>/dev/null || true; } | awk '$4 == "0A" {print $2}' | grep -E ":($(printf '%04X|' "$@")none)\$" >/dev/null; }
 is_on() { [[ ",$COMPOSE_PROFILES," == *",$1,"* ]]; }
 
 change=
@@ -53,7 +55,7 @@ fi
 "${docker[@]}" compose version >/dev/null 2>&1 || fail "Docker Compose fehlt. Anleitung: https://docs.docker.com/compose/install/" "Docker Compose is missing. Guide: https://docs.docker.com/compose/install/"
 
 # Einstellungen. Eigene Zeilen in .env bleiben erhalten.
-DOMAIN='' SITE_DOMAIN='' COUNTRY=AT TUNNEL_TOKEN='' COMPOSE_PROFILES='' SETUP_CODE=''
+DOMAIN='' SITE_DOMAIN='' COUNTRY=AT TUNNEL_TOKEN='' COMPOSE_PROFILES='' SETUP_CODE='' APP_PORT='' SITE_PORT=''
 [ ! -f .env ] || . ./.env
 if [ ! -f .env ] || [ -n "$change" ]; then
   ask DOMAIN "Adresse der App, zum Beispiel app.example.com" "Address of the app, for example app.example.com"
@@ -77,14 +79,23 @@ if [ ! -f .env ] || [ -n "$change" ]; then
   web=caddy
   if [ -n "$TUNNEL_TOKEN" ]; then
     web=tunnel
-  elif ! is_on caddy && ss -ltnH 2>/dev/null | awk '{print $4}' | grep -qE ':(80|443)$'; then
+  elif ! is_on caddy && listening 80 443; then
     web=  # Hier läuft schon ein anderer Webserver.
+  fi
+  # Interne Ports, nur auf diesem Server erreichbar. Belegte werden übersprungen, einmal gewählte bleiben.
+  if [ -z "$APP_PORT" ]; then
+    APP_PORT=8017
+    [ -f .env ] || while listening "$APP_PORT"; do APP_PORT=$((APP_PORT + 1)); done
+  fi
+  if [ -z "$SITE_PORT" ]; then
+    SITE_PORT=$((APP_PORT + 1))
+    [ -f .env ] || while listening "$SITE_PORT"; do SITE_PORT=$((SITE_PORT + 1)); done
   fi
   COMPOSE_PROFILES="$web${SITE_DOMAIN:+${web:+,}website}"
   [ -n "$SETUP_CODE" ] || SETUP_CODE="$(head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 24)"
   {
-    [ ! -f .env ] || grep -vE '^(DOMAIN|SITE_DOMAIN|COUNTRY|TUNNEL_TOKEN|COMPOSE_PROFILES|SETUP_CODE)=' .env || true
-    for name in DOMAIN SITE_DOMAIN COUNTRY TUNNEL_TOKEN COMPOSE_PROFILES SETUP_CODE; do printf '%s=%s\n' "$name" "${!name}"; done
+    [ ! -f .env ] || grep -vE '^(DOMAIN|SITE_DOMAIN|COUNTRY|TUNNEL_TOKEN|COMPOSE_PROFILES|SETUP_CODE|APP_PORT|SITE_PORT)=' .env || true
+    for name in DOMAIN SITE_DOMAIN COUNTRY TUNNEL_TOKEN COMPOSE_PROFILES SETUP_CODE APP_PORT SITE_PORT; do printf '%s=%s\n' "$name" "${!name}"; done
   } > .env.new
   mv .env.new .env
 fi
@@ -115,9 +126,12 @@ if is_on tunnel; then
   echo "  $DOMAIN -> http://app:8000"
   [ -z "$SITE_DOMAIN" ] || echo "  $SITE_DOMAIN -> http://website:8080"
 elif ! is_on caddy; then
-  say "Auf Port 80 oder 443 läuft schon ein Webserver. Leite dort mit HTTPS weiter:" "A web server already runs on port 80 or 443. Forward there with HTTPS:"
-  echo "  $DOMAIN -> 127.0.0.1:8017"
-  [ -z "$SITE_DOMAIN" ] || echo "  $SITE_DOMAIN -> 127.0.0.1:8018"
+  say "Auf Port 80 oder 443 läuft schon ein anderer Webserver. An ihm wurde nichts geändert." "Another web server already runs on port 80 or 443. Nothing was changed there."
+  say "Er muss mit HTTPS hierher weiterleiten. Ist es Caddy, füg das in sein Caddyfile ein und lade es neu:" "It has to forward here with HTTPS. If it is Caddy, add this to its Caddyfile and reload it:"
+  printf '\n%s {\n\theader Strict-Transport-Security "max-age=31536000"\n\treverse_proxy 127.0.0.1:%s\n}\n' "$DOMAIN" "${APP_PORT:-8017}"
+  [ -z "$SITE_DOMAIN" ] || printf '%s {\n\treverse_proxy 127.0.0.1:%s\n}\n' "$SITE_DOMAIN" "${SITE_PORT:-8018}"
+  echo
+  say "Bis dahin sind die Adressen in der folgenden Prüfung nicht erreichbar." "Until then the addresses in the following check cannot be reached."
 fi
 
 # Ist alles von außen da? Das Zertifikat braucht beim ersten Mal etwas Zeit.

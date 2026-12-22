@@ -82,7 +82,7 @@ Without your own address, use a Cloudflare Tunnel: move the domain to Cloudflare
 
 ### Behind another web server
 
-If a web server is already running, forward the app with HTTPS to `127.0.0.1:8017` and the website to `127.0.0.1:8018`.
+If another web server is already running on port 80 or 443, the script leaves it alone and prints the entry for it. The app then listens on `127.0.0.1:8017` and the website on `127.0.0.1:8018`, or on the next free ports. The app uses at most 1 GB of memory. To change that, add a line like `MEMORY=2g` to `deploy/.env`.
 
 ### Try it first
 
