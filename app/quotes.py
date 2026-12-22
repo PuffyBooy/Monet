@@ -1,0 +1,106 @@
+"""Kurse und Tagesschlusskurse von Yahoo Finance, umgerechnet in Euro.
+
+Das ist die Reserve, solange Trade Republic nicht verbunden ist oder einen Titel nicht kennt,
+und die Quelle für den Verlauf.
+"""
+import logging
+import time
+from datetime import datetime, timezone
+from urllib.parse import quote
+from zoneinfo import ZoneInfo
+
+from curl_cffi import requests
+
+log = logging.getLogger("quotes")
+BASE = "https://query1.finance.yahoo.com"
+VIENNA = ZoneInfo("Europe/Vienna")
+
+# Handelsplätze in Euro, wo es sie gibt. Unbekannte ISINs werden über die Suche aufgelöst.
+SYMBOLS = {
+    "IE00B4L5Y983": "EUNL.DE", "IE00BK5BQT80": "VWCE.DE", "IE00BKM4GZ66": "IS3N.DE",
+    "US67066G1040": "NVD.DE", "US0231351067": "AMZ.DE", "US0378331005": "APC.DE",
+    "XF000XRP0018": "XRP-EUR", "XF000SOL0012": "SOL-EUR", "XF000BTC0017": "BTC-EUR", "XF000ETH0019": "ETH-EUR",
+}
+
+
+def _get(path: str, **params) -> dict:
+    r = requests.get(BASE + path, params=params, impersonate="chrome", timeout=15)
+    r.raise_for_status()
+    return r.json()
+
+
+def find_symbol(isin: str) -> str | None:
+    if isin in SYMBOLS:
+        return SYMBOLS[isin]
+    hits = [h["symbol"] for h in _get("/v1/finance/search", q=isin, quotesCount=6, newsCount=0).get("quotes", [])
+            if h.get("symbol")]
+    return next((h for h in hits if h.endswith(".DE")), hits[0] if hits else None)
+
+
+def chart(symbol: str, span: str) -> dict:
+    """Aktueller Kurs und Tagesschlüsse in der Handelswährung."""
+    res = _get(f"/v8/finance/chart/{quote(symbol, safe='=')}", range=span, interval="1d")["chart"]["result"][0]
+    meta = res["meta"]
+    tz = ZoneInfo(meta.get("exchangeTimezoneName") or "UTC")
+    closes = {}
+    raw = res["indicators"]["quote"][0].get("close") or []
+    for ts, c in zip(res.get("timestamp") or [], raw):
+        if c is not None:
+            closes[datetime.fromtimestamp(ts, tz).date().isoformat()] = float(c)
+    ts = int(meta.get("regularMarketTime") or time.time())
+    today = datetime.fromtimestamp(ts, tz).date().isoformat()
+    before = [d for d in closes if d < today]
+    currency, factor = meta.get("currency") or "EUR", 1.0
+    if currency in ("GBp", "GBX"):
+        currency, factor = "GBP", 0.01
+    return {
+        "price": float(meta["regularMarketPrice"]) * factor,
+        "prev": closes[max(before)] * factor if before else None,
+        "closes": {d: c * factor for d, c in closes.items()}, "ts": ts, "currency": currency,
+    }
+
+
+def dividends(symbol: str) -> dict[str, float]:
+    """Ausschüttungen der letzten zwei Jahre: Ex-Tag -> Euro je Stück, umgerechnet zum heutigen Kurs."""
+    res = _get(f"/v8/finance/chart/{quote(symbol, safe='=')}", range="2y", interval="1d", events="div")["chart"]["result"][0]
+    meta = res["meta"]
+    tz, currency, factor = ZoneInfo(meta.get("exchangeTimezoneName") or "UTC"), meta.get("currency") or "EUR", 1.0
+    found = (res.get("events") or {}).get("dividends") or {}
+    if found and currency in ("GBp", "GBX"):
+        currency, factor = "GBP", 0.01
+    if found and currency != "EUR":
+        factor /= chart(f"EUR{currency}=X", "5d")["price"]
+    return {datetime.fromtimestamp(int(d.get("date") or ts), tz).date().isoformat(): float(d["amount"]) * factor for ts, d in found.items()}
+
+
+def _rate_on(rates: dict[str, float], days: list[str], day: str) -> float:
+    earlier = [d for d in days if d <= day]
+    return rates[earlier[-1] if earlier else days[0]]
+
+
+def in_eur(c: dict, span: str, fx_cache: dict) -> dict:
+    if c["currency"] == "EUR":
+        return c
+    fx = fx_cache.get(c["currency"]) or chart(f"EUR{c['currency']}=X", span)
+    fx_cache[c["currency"]] = fx
+    days = sorted(fx["closes"])
+    out = dict(c, price=c["price"] / fx["price"], currency="EUR")
+    out["prev"] = c["prev"] / (fx["prev"] or fx["price"]) if c["prev"] else None
+    out["closes"] = {d: v / _rate_on(fx["closes"], days, d) for d, v in c["closes"].items()} if days else {}
+    return out
+
+
+def fetch(symbols: dict[str, str], span: str = "5d") -> tuple[dict[str, dict], dict[str, str]]:
+    """symbols: ISIN -> Kürzel. Liefert Ergebnisse und Fehler je ISIN, einer reißt die anderen nicht mit."""
+    out, errors, fx = {}, {}, {}
+    for isin, symbol in symbols.items():
+        try:
+            out[isin] = in_eur(chart(symbol, span), span, fx)
+        except Exception as e:
+            log.warning("Kein Kurs für %s: %s", symbol, type(e).__name__)
+            errors[isin] = type(e).__name__
+    return out, errors
+
+
+def vienna_day(ts: float | None = None) -> str:
+    return datetime.fromtimestamp(ts or time.time(), timezone.utc).astimezone(VIENNA).date().isoformat()

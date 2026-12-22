@@ -1,0 +1,13 @@
+__pycache__/
+.pytest_cache/
+.venv/
+data/
+deploy/.env
+deploy/app.key
+deploy/backup/
+*.db
+*.sqlite*
+# Eigene Daten gehören nie ins Repo.
+startbestand*.json
+beispiel.json
+*.csv

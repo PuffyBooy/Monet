@@ -1,0 +1,315 @@
+"""Abgleich, Bewertung und Verlauf."""
+import logging
+import threading
+import time
+from bisect import bisect_right
+from collections import defaultdict
+from datetime import date, datetime, timedelta
+
+from . import assets, config, dates, db, logos, quotes, spending, traderepublic
+from .importer import replace_positions, save_instrument
+
+log = logging.getLogger("engine")
+_lock = threading.Lock()
+KIND_NAMES = {"etf": "ETF", "stock": "Aktien", "crypto": "Krypto", "bond": "Anleihen", "derivative": "Derivate", "cash": "Cash"}
+
+
+# --- Abgleich --------------------------------------------------------------------
+
+def sync(min_age: int = 0, wait: bool = False) -> bool:
+    """Ein Durchlauf. Läuft schon einer oder ist der letzte frisch, passiert nichts."""
+    if not _lock.acquire(blocking=wait, timeout=90 if wait else -1):
+        return False
+    try:
+        if time.time() - db.get("last_sync", 0) < min_age:
+            return False
+        live = _sync_tr()
+        _sync_prices(live)
+        _sync_indices()
+        _snapshot()
+        db.put("last_sync", int(time.time()))
+        return True
+    finally:
+        _lock.release()
+
+
+def _sync_tr() -> dict:
+    if not traderepublic.connected():
+        return {}
+    dadat = [r["isin"] for r in db.q("SELECT DISTINCT isin FROM positions WHERE account<>'tr'")]
+    now = int(time.time())
+    try:
+        data = traderepublic.fetch(dadat)
+    except traderepublic.SessionExpired:
+        db.q("UPDATE accounts SET status='reauth', message=? WHERE id='tr'", "Bitte neu verbinden.")
+        return {}
+    except Exception as e:
+        log.warning("TR-Abfrage fehlgeschlagen: %s", type(e).__name__)
+        db.q("UPDATE accounts SET status='error', message=? WHERE id='tr'",
+             "Gerade nicht erreichbar. Der nächste Versuch folgt automatisch.")
+        return {}
+    with db.tx():
+        db.q("INSERT INTO accounts(id,name) VALUES('tr','Trade Republic') ON CONFLICT(id) DO NOTHING")
+        for p in data["positions"]:
+            m = data["meta"].get(p["isin"], {})
+            save_instrument(p["isin"], m.get("name") or p.get("name"), m.get("kind", "stock"))
+        replace_positions("tr", data["positions"])
+        db.q("UPDATE accounts SET cash=?, as_of=?, status='live', message=NULL WHERE id='tr'", data["cash"], now)
+    try:
+        spending.add("tr", spending.from_tr_timeline(data["events"]))
+    except (KeyError, ValueError, TypeError) as e:
+        log.warning("Umsätze von TR nicht lesbar: %s", type(e).__name__)
+    dates.save_plans(data.get("plans"))
+    return data["quotes"]
+
+
+def _save_price(isin: str, price: float, prev: float | None, ts: int, source: str) -> None:
+    db.q("INSERT INTO prices VALUES(?,?,?,?,?) ON CONFLICT(isin) DO UPDATE SET "
+         "price=excluded.price, prev=excluded.prev, ts=excluded.ts, source=excluded.source", isin, price, prev, ts, source)
+
+
+def _plausible(isin: str, price: float) -> bool:
+    """Schützt vor einem falsch aufgelösten Kürzel: Sprünge über 50 % in einer Woche werden verworfen."""
+    old = db.one("SELECT price, ts FROM prices WHERE isin=?", isin)
+    if not old or old["ts"] < time.time() - 7 * 86400:
+        return True
+    return 0.5 < price / old["price"] < 2
+
+
+def _sync_prices(live: dict) -> None:
+    for isin, p in live.items():
+        _save_price(isin, p["price"], p["prev"], p.get("ts") or int(time.time()), "tr")
+    held = db.q("SELECT DISTINCT i.isin, i.symbol FROM positions p JOIN instruments i USING(isin)")
+    today = quotes.vienna_day()
+    backfill = db.get("closes_day") != today
+    long_ago = {r["isin"] for r in held if not db.one("SELECT 1 FROM closes WHERE isin=? LIMIT 1", r["isin"])}
+    todo = {}
+    for r in held:
+        # Tagesschlüsse einmal am Tag, aktuelle Kurse nur für Titel, die TR nicht geliefert hat.
+        if r["isin"] in live and not backfill and r["isin"] not in long_ago:
+            continue
+        symbol = r["symbol"]
+        if not symbol:
+            try:
+                symbol = quotes.find_symbol(r["isin"])
+            except Exception:
+                symbol = None
+            if not symbol:
+                continue
+            db.q("UPDATE instruments SET symbol=? WHERE isin=?", symbol, r["isin"])
+        todo[r["isin"]] = symbol
+    new = {i: s for i, s in todo.items() if i in long_ago}
+    known = {i: s for i, s in todo.items() if i not in long_ago}
+    results, errors = {}, {}
+    for symbols, span in ((new, "5y"), (known, "1mo" if backfill else "5d")):
+        if symbols:
+            ok, bad = quotes.fetch(symbols, span)
+            results.update(ok)
+            errors.update(bad)
+    for isin, c in results.items():
+        if isin not in live:
+            if not _plausible(isin, c["price"]):
+                errors[isin] = "unplausibel"
+                continue
+            _save_price(isin, c["price"], c["prev"], c["ts"], "yahoo")
+        with db.tx():
+            for day, close in c["closes"].items():
+                if day < today:
+                    db.q("INSERT INTO closes VALUES(?,?,?) ON CONFLICT(isin,day) DO UPDATE SET close=excluded.close",
+                         isin, day, close)
+    if backfill and results and not errors:
+        db.put("closes_day", today)
+    db.put("price_errors", sorted(i for i in errors if i not in live))
+
+
+INDICES = {"^GDAXI": "DAX", "^GSPC": "S&P 500"}
+
+
+def _sync_indices() -> None:
+    """Vergleichswerte für den Tagesrückblick, in Punkten. Fehlt einer, bleibt der letzte Stand."""
+    today = quotes.vienna_day()
+    for symbol in INDICES:
+        full = db.get("index_day", {}).get(symbol) != today
+        try:
+            c = quotes.chart(symbol, "3mo" if full else "5d")
+        except Exception as e:
+            log.warning("Kein Stand für %s: %s", symbol, type(e).__name__)
+            continue
+        with db.tx():
+            _save_price(symbol, c["price"], c["prev"], c["ts"], "yahoo")
+            db.executemany("INSERT INTO closes VALUES(?,?,?) ON CONFLICT(isin,day) DO UPDATE SET close=excluded.close",
+                           [(symbol, day, close) for day, close in c["closes"].items() if day < today])
+            db.put("index_day", db.get("index_day", {}) | {symbol: today})
+
+
+def _snapshot() -> None:
+    # Merkt sich je Tag, was im Depot liegt, damit spätere Rückblicke mit der richtigen Stückzahl rechnen.
+    today = quotes.vienna_day()
+    with db.tx():
+        db.q("DELETE FROM held WHERE day=?", today)
+        db.q("INSERT INTO held SELECT ?, isin, SUM(qty) FROM positions GROUP BY isin", today)
+    v = value_now()
+    if not v["complete"]:
+        return
+    now = int(time.time())
+    db.q("INSERT OR REPLACE INTO snapshots VALUES(?,?,?)", now, v["value"], v["invested"])
+    # Nach 60 Tagen reicht ein Wert pro Tag.
+    db.q("DELETE FROM snapshots WHERE ts<? AND ts NOT IN (SELECT MAX(ts) FROM snapshots GROUP BY date(ts,'unixepoch'))",
+         now - 60 * 86400)
+
+
+# --- Bewertung -------------------------------------------------------------------
+
+def value_now() -> dict:
+    rows = db.q("SELECT p.qty,p.cost,r.price FROM positions p LEFT JOIN prices r USING(isin)")
+    cash = db.one("SELECT COALESCE(SUM(cash),0) c FROM accounts WHERE kind='broker'")["c"]
+    priced = [r for r in rows if r["price"] is not None]
+    return {
+        "value": sum(r["qty"] * r["price"] for r in priced) + cash,
+        "invested": sum(r["qty"] * (r["cost"] if r["cost"] is not None else r["price"]) for r in priced) + cash,
+        "complete": bool(rows) and len(priced) == len(rows),
+    }
+
+
+def portfolio() -> dict:
+    today = quotes.vienna_day()
+    accounts = [dict(r) for r in db.q("SELECT * FROM accounts WHERE kind='broker' ORDER BY name DESC")]
+    names = {a["id"]: a["name"] for a in accounts}
+    rows = db.q("SELECT p.*, i.name, i.kind, r.price, r.prev, r.ts, r.source FROM positions p "
+                "JOIN instruments i USING(isin) LEFT JOIN prices r USING(isin)")
+    merged: dict[str, dict] = {}
+    totals = defaultdict(float)
+    for r in rows:
+        m = merged.setdefault(r["isin"], {
+            "isin": r["isin"], "name": r["name"], "kind": r["kind"], "price": r["price"], "ts": r["ts"],
+            "source": r["source"], "qty": 0.0, "value": 0.0, "cost": 0.0, "day": 0.0, "accounts": []})
+        price = r["price"]
+        value = r["qty"] * price if price is not None else 0.0
+        m["qty"] += r["qty"]
+        m["value"] += value
+        m["accounts"].append({"name": names.get(r["account"], r["account"]), "qty": r["qty"]})
+        m["cost"] = None if r["cost"] is None or m["cost"] is None else m["cost"] + r["qty"] * r["cost"]
+        # Nur ein Kurs von heute ergibt eine Veränderung „heute“, am Wochenende also null.
+        if price is not None and r["prev"] and quotes.vienna_day(r["ts"]) == today:
+            m["day"] += r["qty"] * (price - r["prev"])
+        totals[r["account"]] += value
+    positions = sorted(merged.values(), key=lambda p: -p["value"])
+    for a in accounts:
+        a["value"] = totals[a["id"]] + a["cash"]
+    cash = sum(a["cash"] for a in accounts)
+    total = sum(p["value"] for p in positions) + cash
+    for p in positions:
+        p["gain"] = p["value"] - p["cost"] if p["cost"] is not None and p["price"] is not None else None
+        p["gain_pct"] = p["gain"] / p["cost"] * 100 if p["gain"] is not None and p["cost"] else None
+        p["buy_price"] = p["cost"] / p["qty"] if p["cost"] is not None and p["qty"] else None
+        p["share"] = p["value"] / total if total else 0
+    known = [p for p in positions if p["gain"] is not None]
+    wallet = spending.wallet()
+    wallet_total = sum(a["value"] for a in wallet)
+    things = assets.listing()
+    things_total = sum(a["value"] for a in things)
+    cost, day = sum(p["cost"] for p in known), sum(p["day"] for p in positions)
+    return {
+        "total": total, "cash": cash, "securities": total - cash, "cost": cost,
+        "gain": sum(p["gain"] for p in known), "gain_pct": sum(p["gain"] for p in known) / cost * 100 if cost else None,
+        "day": day, "day_pct": day / (total - day) * 100 if total - day else 0,
+        "assets": things, "assets_total": things_total, "logos": logos.known(), "wallet": wallet, "wallet_total": wallet_total,
+        "net": total + things_total + wallet_total,
+        "positions": positions, "accounts": accounts, "kinds": KIND_NAMES,
+        "missing": [p["name"] for p in positions if p["price"] is None],
+        "price_errors": db.get("price_errors", []), "last_sync": db.get("last_sync"),
+        "sync_minutes": config.SYNC_MINUTES,
+    }
+
+
+# --- Verlauf ---------------------------------------------------------------------
+
+RANGES = {"1T": 1, "1W": 7, "1M": 31, "3M": 92, "1J": 366, "MAX": 36500}
+
+
+def _past(until: str) -> list[dict]:
+    """Rechnet die Tage vor der ersten Messung aus Käufen, Tagesschlüssen und Kontoständen nach."""
+    trades = db.q("SELECT * FROM trades ORDER BY day, id")
+    if not trades:
+        return []
+    closes = defaultdict(lambda: ([], []))
+    for r in db.q("SELECT * FROM closes ORDER BY day"):
+        closes[r["isin"]][0].append(r["day"])
+        closes[r["isin"]][1].append(r["close"])
+    cash_rows = defaultdict(dict)
+    for r in db.q("SELECT * FROM cash_days"):
+        cash_rows[r["day"]][r["account"]] = r["balance"]
+    qty, cost, last, cash = defaultdict(float), defaultdict(float), {}, {}
+    out, i = [], 0
+    day, end = date.fromisoformat(trades[0]["day"]), date.fromisoformat(until)
+    if cash_rows:
+        day = min(day, date.fromisoformat(min(cash_rows)))
+    while day < end:
+        key = day.isoformat()
+        while i < len(trades) and trades[i]["day"] <= key:
+            t = trades[i]
+            isin, n = t["isin"], t["qty"]
+            if n > 0:
+                cost[isin] += n * t["price"]
+            elif qty[isin] > 0:
+                cost[isin] *= max(0.0, 1 + n / qty[isin])
+            qty[isin] += n
+            last[isin] = t["price"]
+            i += 1
+        cash.update(cash_rows.get(key, {}))
+        value = 0.0
+        for isin, n in qty.items():
+            days, prices = closes[isin]
+            k = bisect_right(days, key)
+            value += n * (prices[k - 1] if k else last[isin])
+        money = sum(cash.values())
+        out.append({"t": key, "value": round(value + money, 2), "invested": round(sum(cost.values()) + money, 2)})
+        day += timedelta(days=1)
+    return out
+
+
+def history(span: str, everything: bool = True) -> list[dict]:
+    days = RANGES[span]
+    now = time.time()
+    snaps = db.q("SELECT * FROM snapshots ORDER BY ts")
+    first_day = quotes.vienna_day(snaps[0]["ts"]) if snaps else quotes.vienna_day()
+    start = quotes.vienna_day(now - (days if span != "1T" else 0) * 86400)
+    if span in ("1T", "1W"):
+        recent = [s for s in snaps if quotes.vienna_day(s["ts"]) >= start]
+        if span == "1T":
+            before = [s for s in snaps if quotes.vienna_day(s["ts"]) < start][-1:]
+            recent = before + recent
+    else:
+        per_day = {quotes.vienna_day(s["ts"]): s for s in snaps}
+        recent = [s for d, s in per_day.items() if d >= start]
+    points = [{"t": datetime.fromtimestamp(s["ts"], quotes.VIENNA).isoformat(timespec="minutes"),
+               "value": round(s["value"], 2), "invested": round(s["invested"], 2)} for s in recent]
+    if span != "1T":
+        points = [p for p in _past(first_day) if p["t"] >= start] + points
+    if everything:
+        at, everyday = assets.timeline(), spending.timeline()
+        for p in points:
+            value, paid = at(p["t"][:10])
+            money = everyday(p["t"][:10])
+            p["value"], p["invested"] = round(p["value"] + value + money, 2), round(p["invested"] + paid + money, 2)
+    return points
+
+
+def saving_rate() -> float | None:
+    """Was in den letzten drei Monaten im Schnitt pro Monat neu ins Depot kam."""
+    points = history("3M", False)
+    if len(points) < 2:
+        return None
+    days = (date.fromisoformat(points[-1]["t"][:10]) - date.fromisoformat(points[0]["t"][:10])).days
+    return round((points[-1]["invested"] - points[0]["invested"]) / days * 30.44, 2) if days >= 28 else None
+
+
+def price_history(isin: str, span: str) -> list[dict]:
+    start = quotes.vienna_day(time.time() - RANGES[span] * 86400)
+    out = [{"t": r["day"], "value": r["close"]} for r in
+           db.q("SELECT day, close FROM closes WHERE isin=? AND day>=? ORDER BY day", isin, start)]
+    now = db.one("SELECT price, ts FROM prices WHERE isin=?", isin)
+    if now:
+        day = quotes.vienna_day(now["ts"])
+        out = [p for p in out if p["t"] < day] + [{"t": day, "value": now["price"]}]
+    return out

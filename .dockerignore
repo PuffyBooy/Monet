@@ -1,0 +1,10 @@
+**/__pycache__
+**/.pytest_cache
+.git
+data
+docs
+tests
+tools
+deploy/.env
+deploy/app.key
+deploy/backup

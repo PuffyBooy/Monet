@@ -1,0 +1,26 @@
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13", cache: pip}
+      - run: pip install -r requirements.txt pytest
+      - run: python -m pytest -q
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f deploy/Dockerfile -t monet .
+      - name: App im Container starten
+        run: |
+          docker run -d --name monet -p 8000:8000 -e DOMAIN=localhost -e SETUP_CODE=test monet
+          for i in $(seq 20); do curl -fs localhost:8000/healthz && exit 0; sleep 1; done
+          docker logs monet; exit 1

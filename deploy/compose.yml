@@ -1,0 +1,42 @@
+name: monet
+services:
+  app:
+    build: {context: .., dockerfile: deploy/Dockerfile}
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN}
+      SETUP_CODE: ${SETUP_CODE}
+      COUNTRY: ${COUNTRY:-AT}
+      KEY_FILE: /run/secrets/app_key
+    secrets: [app_key]
+    volumes: ["data:/data"]
+    ports: ["127.0.0.1:8017:8000"]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+  # Nur nötig, wenn am Server noch kein Reverse Proxy auf 80 und 443 läuft.
+  caddy:
+    image: caddy:2-alpine
+    profiles: [caddy]
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data"]
+    depends_on: [app]
+  # Für einen Server zu Hause ohne eigene öffentliche Adresse. Es muss kein Port offen sein.
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: [tunnel]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on: [app]
+volumes:
+  data:
+  caddy:
+secrets:
+  app_key:
+    file: ./app.key

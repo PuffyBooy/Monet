@@ -1,0 +1,91 @@
+{
+ "IE00B4L5Y983": {
+  "as_of": "2026-12-18",
+  "holdings": [
+   {
+    "name": "Apple Inc",
+    "weight": 0.0574,
+    "sector": "Technologie",
+    "country": "USA"
+   },
+   {
+    "name": "NVIDIA Corp",
+    "weight": 0.0377,
+    "sector": "Technologie",
+    "country": "USA"
+   },
+   {
+    "name": "Microsoft Corp",
+    "weight": 0.0372,
+    "sector": "Technologie",
+    "country": "USA"
+   },
+   {
+    "name": "Amazon Com Inc",
+    "weight": 0.0299,
+    "sector": "Zyklischer Konsum",
+    "country": "USA"
+   },
+   {
+    "name": "Broadcom Inc",
+    "weight": 0.0207,
+    "sector": "Technologie",
+    "country": "USA"
+   },
+   {
+    "name": "Alphabet Inc Class A",
+    "weight": 0.0193,
+    "sector": "Kommunikation",
+    "country": "USA"
+   },
+   {
+    "name": "Alphabet Inc Class C",
+    "weight": 0.0152,
+    "sector": "Kommunikation",
+    "country": "USA"
+   },
+   {
+    "name": "Meta Platforms Inc",
+    "weight": 0.0183,
+    "sector": "Kommunikation",
+    "country": "USA"
+   },
+   {
+    "name": "Tesla Inc",
+    "weight": 0.0131,
+    "sector": "Zyklischer Konsum",
+    "country": "USA"
+   },
+   {
+    "name": "Palantir Technologies Inc",
+    "weight": 0.0052,
+    "sector": "Technologie",
+    "country": "USA"
+   },
+   {
+    "name": "Netflix Inc",
+    "weight": 0.003,
+    "sector": "Kommunikation",
+    "country": "USA"
+   },
+   {
+    "name": "McDonalds Corp",
+    "weight": 0.0023,
+    "sector": "Zyklischer Konsum",
+    "country": "USA"
+   }
+  ],
+  "rest": {
+   "Technologie": 0.1288,
+   "Finanzen": 0.1581,
+   "Industrie": 0.1092,
+   "Gesundheit": 0.1029,
+   "Zyklischer Konsum": 0.0469,
+   "Kommunikation": 0.0239,
+   "Basiskonsum": 0.0548,
+   "Energie": 0.0406,
+   "Rohstoffe": 0.0308,
+   "Versorger": 0.0258
+  }
+ }
+}
