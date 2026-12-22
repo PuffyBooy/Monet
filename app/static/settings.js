@@ -138,7 +138,7 @@ export async function welcome(done, off, step = +(store("welcome") || 0)) {
   const steps = [
     off.includes("tr") ? null : [tr && tr.status !== "file", () => brokerCard(tr, again, ctx)],
     !portfolio.areas.includes("daily") ? null : off.includes("bank") ? [bank.accounts.length > 0, () => csvCard(bank, again, ctx)] : [bank.accounts.length > 0, () => bankCard(bank, again, ctx)],
-    off.includes("ai") ? null : [ai.ready, () => aiCard(ai, again)],
+    off.includes("ai") || !portfolio.areas.length ? null : [ai.ready, () => aiCard(ai, again)],
     [portfolio.positions.length > 0, () => fileCard(again, ctx)]].filter(Boolean);
   step = Math.min(step, steps.length - 1);
   const [ready, show] = steps[step], next = async () => {
