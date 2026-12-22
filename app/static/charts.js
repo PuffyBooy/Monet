@@ -1,5 +1,6 @@
 import { say, LOCALE } from "./i18n.js";
 import { h, money, num, pct } from "./util.js";
+import { still, tween } from "./feel.js";
 const NS = "http://www.w3.org/2000/svg";
 const s = (tag, attrs, ...kids) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); e.append(...kids.filter(k => k != null)); return e; };
 let ids = 0;
@@ -11,39 +12,71 @@ function ticks(lo, hi, n = 3) {
   return out;
 }
 
-const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** Höhe einer Linie an gleichmäßig verteilten Stellen. So lassen sich zwei Kurven mit verschieden vielen Punkten ineinander verwandeln. */
+const SAMPLES = 160;
+function sample(xs, ys, step) {
+  const end = xs.at(-1) || 1; let k = 0;
+  return Array.from({ length: SAMPLES + 1 }, (_, n) => {
+    const x = n / SAMPLES * end;
+    while (k < xs.length - 2 && xs[k + 1] < x) k++;
+    return step ? ys[xs[k + 1] <= x ? k + 1 : k] : ys[k] + (ys[k + 1] - ys[k]) * Math.min(1, (x - xs[k]) / (xs[k + 1] - xs[k] || 1));
+  });
+}
 const appear = el => { if (!still()) el.animate([{ clipPath: "inset(-20px 100% -20px 0)" }, { clipPath: "inset(-20px -2% -20px 0)" }], { duration: 1000, easing: "cubic-bezier(.3,.7,.2,1)" }); };
 
-/** Verlauf mit Fadenkreuz. second: zweite, gestufte Linie. price: Kurs statt Betrag, wird nie ausgeblendet.
- * wide: große Kurve ohne Raster über die ganze Breite. draw: Linie beim Erscheinen zeichnen. scrub(punkt) meldet den berührten Punkt, am Ende null. */
-export function lineChart(box, points, { second, price, span, wide, draw, scrub }) {
-  box.replaceChildren();
+/** Verlauf mit Fadenkreuz. second: zweite, gestufte Linie. percent: Werte in Prozent, mit einer Linie bei null. price: Kurs statt Betrag, wird nie ausgeblendet.
+ * wide: große Kurve ohne Raster über die ganze Breite. draw: Linie beim Erscheinen zeichnen. from: Form einer früheren Kurve, aus der sich diese verwandelt.
+ * scrub(punkt) meldet den berührten Punkt, am Ende null. Das Ergebnis ist die Form dieser Kurve. */
+export function lineChart(box, points, { second, price, percent, span, wide, draw, from = box.shape, scrub }) {
+  box.replaceChildren(); box.shape = null;
   if (points.length < 2) { box.append(h("div.empty", {}, say("Für diesen Zeitraum gibt es noch zu wenige Werte. Sie sammeln sich ab jetzt von selbst."))); return; }
   const W = box.clientWidth, H = box.clientHeight;
   if (!W || !H) return;
   const bottom = H - 26, right = wide ? W * .955 : W - 7, time = points.map(p => Date.parse(p.t)), id = "a" + ++ids, side = wide ? parseFloat(getComputedStyle(box).getPropertyValue("--side")) || 0 : 0;
-  const vals = points.flatMap(p => second ? [p.value, p[second]] : [p.value]), show = v => price ? say("{0} €", num(v, 2)) : money(v);
+  const vals = points.flatMap(p => second ? [p.value, p[second]] : [p.value]), show = v => percent ? pct(v) : price ? say("{0} €", num(v, 2)) : money(v);
   let lo = Math.min(...vals), hi = Math.max(...vals); const pad = (hi - lo || Math.abs(hi) * .02 || 1) * .08; lo -= pad; hi += pad;
   const X = t => (t - time[0]) / (time.at(-1) - time[0] || 1) * right, Y = v => 10 + (hi - v) / (hi - lo) * (bottom - 10);
   const fmt = (t, o) => new Date(t).toLocaleString(LOCALE, { timeZone: "Europe/Vienna", ...o });
   const short = span === "1T" ? { hour: "2-digit", minute: "2-digit" } : ["1J", "MAX"].includes(span) ? { month: "short", year: "numeric" } : { day: "numeric", month: "short" };
   const svg = s("svg", { role: "img", "aria-label": say("Von {0} auf {1}", show(points[0].value), show(points.at(-1).value)) }, s("defs", {}, gradient(id, [[0, "var(--chart)", .36], [1, "var(--chart)", 0]])));
+  if (percent && lo < 0 && hi > 0) svg.append(s("line", { x1: 0, x2: wide ? W : right, y1: Y(0), y2: Y(0), stroke: "var(--ref)", "stroke-width": 1.2, "stroke-dasharray": "2 5", "stroke-linecap": "round" }));
   if (!wide) for (const v of ticks(lo, hi)) {
     svg.append(s("line", { x1: 0, x2: right, y1: Y(v), y2: Y(v), stroke: "var(--line)" }));
-    if (Y(v) > 22 && (price || !money(0).startsWith("•"))) svg.append(s("text", { x: 0, y: Y(v) - 5 }, num(v, hi - lo < 10 ? 2 : 0).replace(/[.,]00$/, "")));
+    if (Y(v) > 22 && (price || percent || !money(0).startsWith("•"))) svg.append(s("text", { x: 0, y: Y(v) - 5 }, percent ? pct(v, true, hi - lo < 5 ? 1 : 0) : num(v, hi - lo < 10 ? 2 : 0).replace(/[.,]00$/, "")));
   }
   const path = (key, step) => points.map((p, i) => !i ? `M0 ${Y(p[key]).toFixed(1)}` : step ? `H${X(time[i]).toFixed(1)}V${Y(p[key]).toFixed(1)}` : `L${X(time[i]).toFixed(1)} ${Y(p[key]).toFixed(1)}`).join("");
   const line = s("path", { d: path("value"), fill: "none", stroke: "var(--chart)", "stroke-width": wide ? 3 : 2.5, "stroke-linejoin": "round", "stroke-linecap": "round" });
-  svg.append(s("path", { d: path("value") + `L${wide ? W : right} ${Y(points.at(-1).value).toFixed(1)}V${bottom}H0Z`, fill: `url(#${id})` }));
-  if (second) svg.append(s("path", { d: path(second, true), fill: "none", stroke: "var(--ref)", "stroke-width": 1.6, "stroke-dasharray": "2 5", "stroke-linecap": "round" }));
-  svg.append(line, ...points.flatMap((p, i) => p.bought ? [s("circle", { r: 4.5, cx: X(time[i]), cy: Y(p.value), fill: "var(--bg)", stroke: "var(--chart)", "stroke-width": 2 })] : []));
-  const cross = s("line", { y1: 8, y2: bottom, stroke: "var(--ref)", visibility: "hidden" }), dot = s("circle", { r: wide ? 7 : 5, fill: "var(--chart)", stroke: "var(--bg)", "stroke-width": wide ? 4 : 2, cx: right, cy: Y(points.at(-1).value) });
+  const area = s("path", { d: path("value") + `L${wide ? W : right} ${Y(points.at(-1).value).toFixed(1)}V${bottom}H0Z`, fill: `url(#${id})` });
+  const steps = second ? s("path", { d: path(second, true), fill: "none", stroke: "var(--ref)", "stroke-width": 1.6, "stroke-dasharray": "2 5", "stroke-linecap": "round" }) : null;
+  svg.append(area, ...[steps, line].filter(Boolean), ...points.flatMap((p, i) => p.bought ? [s("circle", { class: "bought", r: 4.5, cx: X(time[i]), cy: Y(p.value), fill: "var(--bg)", stroke: "var(--chart)", "stroke-width": 2 })] : []));
+  const cross = s("line", { y1: 8, y2: bottom, stroke: "var(--ref)", visibility: "hidden" }), dot = s("circle", { class: "dot", r: wide ? 7 : 5, fill: "var(--chart)", stroke: "var(--bg)", "stroke-width": wide ? 4 : 2, cx: right, cy: Y(points.at(-1).value) });
   svg.append(s("text", { x: side, y: H - 5 }, fmt(time[0], short)), s("text", { x: wide ? W - side : right, y: H - 5, "text-anchor": "end" }, fmt(time.at(-1), short)), cross, dot);
   const tip = h("div.tip", { hidden: true });
   box.append(svg, tip);
-  if (draw) appear(line);
-  const leave = () => { tip.hidden = true; cross.setAttribute("visibility", "hidden"); dot.setAttribute("cx", right); dot.setAttribute("cy", Y(points.at(-1).value)); scrub?.(null); };
+  const xs = time.map(X), shape = { H, value: sample(xs, points.map(p => Y(p.value))), second: second ? sample(xs, points.map(p => Y(p[second])), true) : null };
+  let settle = () => {};
+  if (from?.H === H && !still()) {
+    const real = [line, area, steps].map(p => p?.getAttribute("d")), end = Y(points.at(-1).value);
+    const mix = (a, b, k) => b.map((y, n) => `${n ? "L" : "M"}${(n / SAMPLES * right).toFixed(1)} ${(a[n] + (y - a[n]) * k).toFixed(1)}`).join("");
+    svg.classList.add("changing");
+    settle = tween(svg, 620, k => {
+      if (k === 1) { [line, area, steps].forEach((p, i) => p?.setAttribute("d", real[i])); dot.setAttribute("cy", end); svg.classList.remove("changing"); return; }
+      const d = mix(from.value, shape.value, k), last = from.value.at(-1) + (end - from.value.at(-1)) * k;
+      line.setAttribute("d", d); area.setAttribute("d", d + `L${wide ? W : right} ${last.toFixed(1)}V${bottom}H0Z`); dot.setAttribute("cy", last);
+      if (steps && from.second) steps.setAttribute("d", mix(from.second, shape.second, k));
+    });
+  } else if (draw) appear(line);
+  box.shape = shape;
+  let back = () => {}, at = null;
+  const leave = () => {
+    box.classList.remove("held"); tip.hidden = true; cross.setAttribute("visibility", "hidden"); scrub?.(null);
+    if (!at) return;
+    // Der Punkt läuft auf der Kurve zurück ans Ende.
+    const start = at; at = null;
+    back = tween(svg, 480, k => { const x = start + (right - start) * k, n = x / right * SAMPLES, i = Math.min(SAMPLES - 1, Math.floor(n)); dot.setAttribute("cx", x); dot.setAttribute("cy", k === 1 ? Y(points.at(-1).value) : shape.value[i] + (shape.value[i + 1] - shape.value[i]) * (n - i)); });
+  };
   const move = e => {
+    settle(); back(); box.classList.add("held");
     const x = e.clientX - box.getBoundingClientRect().left;
     let i = 0; time.forEach((t, k) => { if (Math.abs(X(t) - x) < Math.abs(X(time[i]) - x)) i = k; });
     const p = points[i], px = X(time[i]), when = fmt(time[i], p.t.includes("T") ? { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short", year: "numeric" });
@@ -51,9 +84,10 @@ export function lineChart(box, points, { second, price, span, wide, draw, scrub 
     if (second) tip.append(h("div", {}, say("Eingesetzt {0}", money(p[second]))));
     if (p.bought) tip.append(h("div.buy", {}, say("Gekauft für {0}", money(p.bought))));
     tip.hidden = false; tip.style.left = Math.max(side, Math.min(W - side - tip.offsetWidth, px - tip.offsetWidth / 2)) + "px";
-    cross.setAttribute("x1", px); cross.setAttribute("x2", px); cross.setAttribute("visibility", "visible"); dot.setAttribute("cx", px); dot.setAttribute("cy", Y(p.value)); scrub?.(p);
+    cross.setAttribute("x1", px); cross.setAttribute("x2", px); cross.setAttribute("visibility", "visible"); dot.setAttribute("cx", px); dot.setAttribute("cy", Y(p.value)); at = px; scrub?.(p);
   };
   box.onpointermove = move; box.onpointerdown = move; box.onpointerleave = leave; box.onpointercancel = leave;
+  return shape;
 }
 
 /** Kleine Kurve ohne Achsen für die Liste. */

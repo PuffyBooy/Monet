@@ -52,7 +52,7 @@ The app runs in the browser and can be added to the home screen on iPhone and An
 | DADAT | Export of your holdings, or type them in | prices automatic, holdings after a new export |
 | Any other broker | Type in your holdings, or a [list of your purchases](#your-own-list) as CSV | prices automatic, purchases after a new import |
 | Scalable Capital | CSV export of your transactions, with a [plugin](#plugins) | prices automatic, purchases after a new import |
-| Belongings and cash | Entered in the app | AI estimate if you want |
+| Belongings and cash | Entered in the app | AI estimate if you want, renewed every week |
 
 All amounts are in euros.
 

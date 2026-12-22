@@ -111,3 +111,27 @@ def test_title_bought_later_does_not_reach_back(monkeypatch):
     closes(WORLD, 90)
     engine.sync()
     assert values()[back(30)] == (200, 160) and values()[back(0)] == (320, 250)
+
+
+def test_change_of_a_title_in_a_period():
+    """Zehn Stück lagen schon im Depot, zwei kamen vor zehn Tagen dazu."""
+    db.q("INSERT INTO accounts(id,name) VALUES('a','A')")
+    db.q("INSERT INTO instruments(isin,name) VALUES(?,'SAP')", SAP)
+    db.q("INSERT INTO positions VALUES('a',?,12,85)", SAP)
+    db.executemany("INSERT INTO trades(account,day,isin,qty,price) VALUES('a',?,?,?,?)", [(back(400), SAP, 10, 80), (back(10), SAP, 2, 110)])
+    closes(SAP, 100)
+    moves = engine.portfolio()["positions"][0]["moves"]
+    assert set(moves) == set(engine.RANGES)
+    assert moves["1W"] == pytest.approx([120, 10]) and moves["1M"] == pytest.approx([100, 100 / 1220 * 100])
+    assert moves["MAX"][0] == pytest.approx(300)
+
+
+def test_profit_from_a_sale_stays_in_the_history():
+    db.q("INSERT INTO accounts(id,name) VALUES('a','A')")
+    db.q("INSERT INTO instruments(isin,name) VALUES(?,'SAP')", SAP)
+    db.executemany("INSERT INTO trades(account,day,isin,qty,price) VALUES('a',?,?,?,?)", [(back(60), SAP, 4, 80), (back(20), SAP, -2, 100)])
+    closes(SAP, 100)
+    points = {p["t"][:10]: p for p in engine.history("3M")}
+    assert "realized" not in points[back(30)] and points[back(10)]["realized"] == 40
+    p = points[back(10)]
+    assert p["value"] - p["invested"] + p["realized"] == points[back(30)]["value"] - points[back(30)]["invested"] == 80

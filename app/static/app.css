@@ -14,7 +14,7 @@ h1,h2,h3,p,ul,dl,dd{margin:0;padding:0}ul{list-style:none}
 h1{font-size:40px;line-height:1.1;font-weight:700;letter-spacing:-.04em}h2{font-size:22px;line-height:1.25;font-weight:700;letter-spacing:-.02em}h3{font-size:14px;font-weight:600}
 a{color:var(--accent)}small,.small{font-size:13px}.muted,small{color:var(--muted)}.accent{color:var(--accent)}.bad{color:var(--down)}.bad:empty{display:none}
 .up,small.up{color:var(--up)}.down,small.down{color:var(--down)}
-svg{display:block}.icon svg,.tabs svg,.more svg,.primary svg,.row>svg:not(.spark),.dayopen .head svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;width:22px;height:22px}
+svg{display:block}.icon svg,.named svg,.tabs svg,.more svg,.primary svg,.row>svg:not(.spark),.dayopen .head svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;width:22px;height:22px}
 .unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 /* Gerüst */
@@ -23,10 +23,12 @@ svg{display:block}.icon svg,.tabs svg,.more svg,.primary svg,.row>svg:not(.spark
 .columns{display:grid;gap:36px;margin-top:12px}
 .top{display:flex;align-items:center;gap:14px;margin-bottom:-10px}.stand{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;font-weight:500}
 .logo{width:30px;height:30px;fill:none;stroke:var(--accent)}
-.icons{display:flex;margin-right:-11px}
+.icons{display:flex;margin-right:-8px}
 .icon{width:44px;height:44px;display:grid;place-items:center;border-radius:22px}.icon[aria-pressed=true]{color:var(--accent)}.icon:disabled{opacity:.25;cursor:default}
 .spin svg{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(1turn)}}
 @media(prefers-reduced-motion:reduce){.spin svg{animation:none;opacity:.5}}
+.named{position:relative;min-width:60px;min-height:48px;padding:0 5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap}.named svg{width:21px;height:21px;color:var(--ink)}.named[aria-pressed=true],.named[aria-pressed=true] svg{color:var(--accent)}
+.unit{align-items:center;min-height:44px}.unit .seg,.controls .line .seg:last-child{flex:none;margin-right:-6px}.under{margin-top:-10px}.controls{gap:2px}
 .name{display:none}
 .tabs{position:fixed;z-index:5;left:50%;translate:-50% 0;bottom:calc(14px + env(safe-area-inset-bottom));width:min(420px,calc(100vw - 24px));display:flex;padding:5px;border-radius:34px;background:var(--glass);box-shadow:inset 0 1px 0 var(--edge),0 14px 36px rgba(0,0,0,.28);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6)}
 .tabs button{flex:1;min-width:0;min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:28px;font-size:11px;font-weight:600;color:var(--muted);transition:color .25s}
@@ -187,13 +189,43 @@ dialog{width:540px;height:100dvh;margin:0 0 0 auto;box-shadow:-20px 0 60px rgba(
 @media(prefers-reduced-motion:reduce){.sea li,.zero-line{transition:none}}
 @media(min-width:900px){.ring-side,.sea,.curves{margin:0}.corner{padding:24px 24px 0}.figures{grid-template-columns:repeat(4,1fr)}}
 
-/* Rückmeldung auf jeden Tipp */
+/* Gefühl. Die Regeln dazu stehen in feel.js. --soft bremst weich ab, --spring federt ein wenig nach. */
+:root{--soft:cubic-bezier(.22,.8,.24,1);--spring:cubic-bezier(.3,1.3,.5,1)}
+@supports (transition-timing-function:linear(0,1)){:root{--spring:linear(0,0.038,0.132,0.254,0.388,0.518,0.638,0.741,0.827,0.896,0.948,0.985,1.011,1.027,1.035,1.038,1.038,1.034,1.03,1.025,1.02,1.015,1.011,1.007,1)}}
 button,a,input,select,label{touch-action:manipulation}
-button{transition:opacity .15s,scale .15s}button:active{opacity:.55;transition-duration:0s}.primary:active,.icon:active{scale:.95}
+button,a,.switch{transition:scale .5s var(--spring),opacity .3s,color .25s}
+.pressed{scale:.96;opacity:.8;transition-duration:.14s;transition-timing-function:var(--soft)}
+.icon.pressed,.named.pressed,.tabs .pressed{scale:.9}.row.pressed,.share.pressed,.dayopen.pressed,.goals .pressed{scale:.985}.plot .pressed,.trees .pressed,.figures .pressed{scale:.97}.switch.pressed{scale:none;opacity:1}
+/* Zeilen bekommen beim Drücken und unter der Maus eine zarte Fläche, die etwas über den Text hinausgeht. */
+button.row,button.share,.dayopen{position:relative}button.row::before,button.share::before,.dayopen::before{content:"";position:absolute;z-index:-1;inset:0 -10px;border-radius:16px;background:var(--field);opacity:0;transition:opacity .35s}.dayopen::before{inset:-10px}
+button.row.pressed::before,button.share.pressed::before,.dayopen.pressed::before{opacity:1;transition-duration:.1s}
+.main,.side,.stack,.sheet,.rows{isolation:isolate}
+@media(hover:hover){button.row:hover::before,button.share:hover::before,.dayopen:hover::before{opacity:.7}.tabs button:hover,.seg button:hover,.icon:hover,.named:hover{color:var(--ink)}.primary:hover:not(:disabled){filter:brightness(1.06)}.plot button:hover i{opacity:.8}}
+.primary{transition:scale .5s var(--spring),opacity .3s,filter .3s}
+/* Fläche hinter der Auswahl */
+.seg,.tabs{position:relative}.tabs{position:fixed}.pill{position:absolute;left:0;top:0;border-radius:22px;background:var(--pill);pointer-events:none}.seg button,.tabs button{position:relative}
+.seg [aria-pressed=true]{background:none}.seg.words .pill{display:none}.tabs .pill{border-radius:28px;opacity:.7}
+.plot i{transition:background .3s,opacity .3s}.pick,.row small{transition:color .3s}
+.switch input{transition:background .3s}.switch input::after{transition:left .4s var(--spring),width .25s var(--soft)}
+.switch.pressed input:not([type=radio])::after{width:32px}.switch.pressed input:not([type=radio]):checked::after{left:17px}
+/* Was von der Seite hereinkommt, darf die Seite nicht breiter machen. */
+@media(max-width:899px){#app{overflow-x:clip}}
+/* Kurve */
+.dot{transition:r .35s var(--spring)}.held .dot{r:9px}.bought{transition:opacity .3s}.changing .bought{opacity:0;transition:none}.tip{animation:in .2s var(--soft)}
+/* Fenster kommen am Handy von unten und am Laptop von rechts. */
+dialog{--away:0 100%;translate:var(--away);transition:translate .46s var(--soft),display .46s allow-discrete,overlay .46s allow-discrete}
+dialog[open]{translate:0 0}dialog:not([open]){pointer-events:none}
+dialog::backdrop{opacity:0;transition:opacity .4s,display .4s allow-discrete,overlay .4s allow-discrete}dialog[open]::backdrop{opacity:1}
+@starting-style{dialog[open]{translate:var(--away)}dialog.grown[open]{translate:0 0}dialog[open]::backdrop{opacity:0}}
+dialog.pulled{transition:none;border-radius:28px 28px 0 0}dialog{overscroll-behavior:contain}
+@media(min-width:900px){dialog{--away:105% 0}.tabs{position:static;position:relative;left:auto;bottom:auto}.tabs .pill{border-radius:24px}}
+#toast{animation:rise .45s var(--spring);transition:opacity .25s,scale .25s}#toast.going{opacity:0;scale:.96}@keyframes rise{from{opacity:0;transform:translateY(16px) scale(.96)}}
+/* Balken und Säulen wachsen, wenn ein Bereich aufgeht. */
+.in .track i,.in .strip i{animation:fill .8s .1s var(--soft) backwards;transform-origin:left}.in .plot i{animation:rise-up .7s .1s var(--soft) backwards;transform-origin:bottom}@keyframes fill{from{transform:scaleX(0)}}@keyframes rise-up{from{transform:scaleY(0)}}
 button[aria-busy=true]:not(.primary),.switch input[aria-busy=true]{animation:busy .6s .12s ease-in-out infinite alternate}@keyframes busy{to{opacity:.35}}
 .primary[aria-busy=true]{opacity:.8}.primary[aria-busy=true]::before{content:"";flex:none;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
 .wait{display:flex;flex-direction:column;gap:14px;color:var(--muted)}.wait i{height:14px;border-radius:4px;background:var(--pill);animation:busy .8s ease-in-out infinite alternate}.wait i:nth-of-type(2){width:80%;animation-delay:.15s}.wait i:nth-of-type(3){width:55%;animation-delay:.3s}
 .chart .wait{padding-top:60px}.boot{display:flex;flex-direction:column;gap:22px;grid-column:1/-1}.boot .wait i:first-of-type{height:58px;width:62%}
-.page.in{animation:in .22s ease-out}@keyframes in{from{opacity:0;translate:0 6px}}
+@keyframes in{from{opacity:0;translate:0 6px}}
 .scroll{max-height:312px;overflow-y:auto;overscroll-behavior:contain}.scroll[inert]{opacity:.5}.slim{min-height:50px}
-@media(prefers-reduced-motion:reduce){.page.in,.wait i{animation:none}.primary:active,.icon:active{scale:none}}
+@media(prefers-reduced-motion:reduce){*,::before,::after,::backdrop{animation:none!important;transition:none!important}.pressed{scale:none!important}}

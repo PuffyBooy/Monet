@@ -100,3 +100,29 @@ def test_daily_limit(claude):
     db.put("ai_used", {quotes.vienna_day(): valuation.MAX_PER_DAY})
     with pytest.raises(valuation.Unavailable, match="Morgen"):
         valuation.start(aid)
+
+
+def test_note_is_kept_and_reaches_the_next_estimate(claude):
+    aid = bike()
+    valuation.start(aid)
+    wait(aid)
+    valuation.start(aid, note="3.000 km mehr")
+    wait(aid)
+    asked = claude[-1]["messages"][0]["content"]
+    assert "3.000 km mehr" in asked and "Letzte Schätzung" in asked and "3.000 km mehr" in assets.detail(aid)["details"]
+    db.put("ai_used", {quotes.vienna_day(): valuation.MAX_PER_DAY})
+    with pytest.raises(valuation.Unavailable):
+        valuation.start(aid, note="geht nicht")
+    assert "geht nicht" not in assets.detail(aid)["details"]
+
+
+def test_estimate_is_renewed_every_week(claude):
+    aid = bike()
+    valuation.start(aid)
+    wait(aid)
+    asked = len(claude)
+    for days, more in ((6, 0), (8, 1)):
+        db.q("UPDATE assets SET tried=?", int(time.time()) - days * 86400)
+        valuation.refresh()
+        wait(aid)
+        assert len(claude) == asked + more

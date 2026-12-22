@@ -9,6 +9,8 @@ from . import db, quotes
 CATEGORIES = {"vehicle": "Fahrzeug", "watch": "Uhr und Schmuck", "tech": "Technik", "property": "Immobilie",
               "collectible": "Sammlerstück", "other": "Sonstiges"}
 
+MAX_DETAILS = 2000
+
 
 def _series(asset_id: int) -> list[tuple[str, float]]:
     return [(r["day"], r["value"]) for r in db.q("SELECT day, value FROM asset_values WHERE asset=? ORDER BY day", asset_id)]
@@ -65,6 +67,12 @@ def save(asset_id: int | None, name: str, category: str, details: str, bought: s
             db.q("DELETE FROM asset_values WHERE asset=? AND (source='buy' OR day<?)", asset_id, bought)
         db.q("INSERT INTO asset_values VALUES(?,?,?,'buy') ON CONFLICT(asset,day) DO NOTHING", asset_id, bought, price)
     return asset_id
+
+
+def add_note(asset_id: int, note: str) -> None:
+    """Etwas zu den Angaben nachtragen, mit Datum, damit das Neuere vorgeht."""
+    old = db.one("SELECT details FROM assets WHERE id=?", asset_id)["details"]
+    db.q("UPDATE assets SET details=? WHERE id=?", f"{old}\n{quotes.vienna_day()}: {note}".strip(), asset_id)
 
 
 def set_value(asset_id: int, value: float, source: str) -> None:

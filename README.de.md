@@ -52,7 +52,7 @@ Die App läuft im Browser und lässt sich am iPhone und auf Android wie eine App
 | DADAT | Export des Depotbestands oder selbst eintragen | Kurse automatisch, Bestand nach neuem Export |
 | Jedes andere Depot | Bestand selbst eintragen oder [Liste deiner Käufe](#eigene-liste) als CSV | Kurse automatisch, Käufe nach neuem Import |
 | Scalable Capital | CSV-Export der Transaktionen, mit einem [Plugin](#plugins) | Kurse automatisch, Käufe nach neuem Import |
-| Sachwerte und Bargeld | in der App eintragen | Schätzung auf Wunsch per KI |
+| Sachwerte und Bargeld | in der App eintragen | Schätzung auf Wunsch per KI, jede Woche neu |
 
 ## Installieren
 

@@ -972,11 +972,15 @@ def asset_value(asset_id: int, body: Value, _=Depends(auth.require)):
     return {"ok": True}
 
 
+class Note(BaseModel):
+    note: str = Field("", max_length=400)
+
+
 @app.post("/api/assets/{asset_id}/estimate")
-def asset_estimate(asset_id: int, _=Depends(auth.require)):
+def asset_estimate(asset_id: int, body: Note, _=Depends(auth.require)):
     actions.asset(asset_id)
     try:
-        valuation.start(asset_id)
+        valuation.start(asset_id, note=" ".join(body.note.split()))
     except valuation.Unavailable as e:
         raise HTTPException(400, str(e)) from None
     return {"ok": True}
