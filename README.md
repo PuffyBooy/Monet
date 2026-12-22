@@ -57,9 +57,9 @@ All amounts are in euros.
 
 ## Install
 
-You need a Linux server with [Docker](https://docs.docker.com/engine/install/) and a domain. Passkeys do not work with a bare IP address.
+You need a Linux server and a domain. Passkeys do not work with a bare IP address. One script sets up everything, including Docker if it is missing.
 
-1. Point the domain (A record) at your server and open ports 80 and 443.
+1. Point the domain (A record) at your server and open ports 80 and 443. The app and the public [website](site) each need their own address, for example `app.example.com` and `example.com`. The website is optional.
 2. Get the code and start the installation:
 
    ```bash
@@ -68,7 +68,7 @@ You need a Linux server with [Docker](https://docs.docker.com/engine/install/) a
    ./deploy/install.sh
    ```
 
-   The script asks for your domain and country and takes care of HTTPS.
+   The script asks for the addresses and your country, takes care of HTTPS and checks at the end whether everything can be reached.
 3. Open the address it shows, scan the QR code with an authenticator app and create your passkey.
 4. Choose a data password, or let the server update on its own. The difference is explained under [Security](#security).
 5. Connect your accounts in the settings or import a file.
@@ -78,11 +78,11 @@ You need a Linux server with [Docker](https://docs.docker.com/engine/install/) a
 
 If you have your own public IPv4 address, forward ports 80 and 443 on your router to the server. If the address changes, a dynamic DNS service has to update the A record.
 
-Without your own address, use a Cloudflare Tunnel: move the domain to Cloudflare, create a tunnel under Zero Trust, enter `http://app:8000` as its target and give the token to the install script. Cloudflare can then see the traffic in decrypted form.
+Without your own address, use a Cloudflare Tunnel: move the domain to Cloudflare, create a tunnel under Zero Trust, enter `http://app:8000` as the target for the app and `http://website:8080` for the website, and give the token to the install script. Cloudflare can then see the traffic in decrypted form.
 
 ### Behind another web server
 
-If a web server is already running, forward the domain with HTTPS to `127.0.0.1:8017`.
+If a web server is already running, forward the app with HTTPS to `127.0.0.1:8017` and the website to `127.0.0.1:8018`.
 
 ### Try it first
 
@@ -189,7 +189,8 @@ To use a list from a different public repository, set `PLUGINS_REPO=name/reposit
 
 | Task | Command |
 |---|---|
-| Update | `git pull && ./deploy/install.sh` |
+| Update | `./deploy/install.sh` |
+| Change domains, country or tunnel | `./deploy/install.sh --change` |
 | View the log | `docker compose logs -f app` in the `deploy` folder |
 | Reset the owner's sign-in | `docker compose exec app python -m app.cli reset-login` in the `deploy` folder |
 | Copy the backups | `docker compose cp app:/data/backup ./backup` in the `deploy` folder |

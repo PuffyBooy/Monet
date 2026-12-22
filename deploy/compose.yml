@@ -37,7 +37,7 @@ services:
     environment:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
     depends_on: [app]
-  # Öffentliche Website aus site/ unter eigener Adresse. Einschalten mit ./deploy/website.sh.
+  # Öffentliche Website aus site/ unter eigener Adresse. Die Adresse fragt install.sh ab.
   website:
     image: caddy:2-alpine
     profiles: [website]

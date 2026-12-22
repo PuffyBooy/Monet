@@ -55,9 +55,9 @@ Die App läuft im Browser und lässt sich am iPhone und auf Android wie eine App
 
 ## Installieren
 
-Du brauchst einen Linux-Server mit [Docker](https://docs.docker.com/engine/install/) und eine Domain. Passkeys funktionieren nicht mit einer reinen IP-Adresse.
+Du brauchst einen Linux-Server und eine Domain. Passkeys funktionieren nicht mit einer reinen IP-Adresse. Ein einziges Skript richtet alles ein, auch Docker, falls es fehlt.
 
-1. Zeige mit der Domain (A-Eintrag) auf deinen Server und gib die Ports 80 und 443 frei.
+1. Zeige mit der Domain (A-Eintrag) auf deinen Server und gib die Ports 80 und 443 frei. App und öffentliche [Website](site) brauchen je eine eigene Adresse, zum Beispiel `app.example.com` und `example.com`. Die Website ist freiwillig.
 2. Hol den Code und starte die Installation:
 
    ```bash
@@ -66,7 +66,7 @@ Du brauchst einen Linux-Server mit [Docker](https://docs.docker.com/engine/insta
    ./deploy/install.sh
    ```
 
-   Das Skript fragt nach Domain und Land und kümmert sich um HTTPS.
+   Das Skript fragt nach den Adressen und dem Land, kümmert sich um HTTPS und prüft am Schluss, ob alles erreichbar ist.
 3. Öffne die angezeigte Adresse, scanne den QR-Code mit einer Authenticator-App und lege deinen Passkey an.
 4. Wähle ein Datenpasswort, oder lass den Server von selbst aktualisieren. Den Unterschied erklärt [Sicherheit](#sicherheit).
 5. Verbinde in den Einstellungen deine Konten oder lies eine Datei ein.
@@ -76,11 +76,11 @@ Du brauchst einen Linux-Server mit [Docker](https://docs.docker.com/engine/insta
 
 Mit eigener öffentlicher IPv4-Adresse leitest du am Router die Ports 80 und 443 auf den Server weiter. Wechselt die Adresse, muss ein DynDNS-Dienst den A-Eintrag nachführen.
 
-Ohne eigene Adresse nimm einen Cloudflare-Tunnel: Domain zu Cloudflare umziehen, unter Zero Trust einen Tunnel anlegen, als Ziel `http://app:8000` eintragen und das Token bei der Installation angeben. Dabei läuft der Verkehr entschlüsselt über Cloudflare.
+Ohne eigene Adresse nimm einen Cloudflare-Tunnel: Domain zu Cloudflare umziehen, unter Zero Trust einen Tunnel anlegen, als Ziel der App `http://app:8000` und der Website `http://website:8080` eintragen und das Token bei der Installation angeben. Dabei läuft der Verkehr entschlüsselt über Cloudflare.
 
 ### Hinter einem anderen Webserver
 
-Läuft am Server schon ein Webserver, leite die Domain mit HTTPS auf `127.0.0.1:8017` weiter.
+Läuft am Server schon ein Webserver, leite dort die App mit HTTPS auf `127.0.0.1:8017` weiter und die Website auf `127.0.0.1:8018`.
 
 ### Erst einmal ausprobieren
 
@@ -187,7 +187,8 @@ Für eine Liste aus einem anderen öffentlichen Repository setzt du `PLUGINS_REP
 
 | Aufgabe | Befehl |
 |---|---|
-| Aktualisieren | `git pull && ./deploy/install.sh` |
+| Aktualisieren | `./deploy/install.sh` |
+| Domains, Land oder Tunnel ändern | `./deploy/install.sh --change` |
 | Protokoll ansehen | `docker compose logs -f app` im Ordner `deploy` |
 | Anmeldung des Besitzers zurücksetzen | `docker compose exec app python -m app.cli reset-login` im Ordner `deploy` |
 | Sicherung kopieren | `docker compose cp app:/data/backup ./backup` im Ordner `deploy` |

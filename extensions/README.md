@@ -9,7 +9,7 @@ If you only need colours, an import, shop categories or a simple figure, use a [
 ## Install
 
 1. Put the folder here, for example `extensions/my-plugin`.
-2. Run `./deploy/install.sh` again and restart the app with `docker compose restart app` in the `deploy` folder.
+2. Run `./deploy/install.sh` again.
 
 A plugin that cannot be loaded does not stop the app. The owner sees the error in the list, details are in the log.
 

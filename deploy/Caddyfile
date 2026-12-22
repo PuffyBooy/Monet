@@ -3,7 +3,7 @@
 	header Strict-Transport-Security "max-age=31536000"
 	reverse_proxy app:8000
 }
-# Website, wenn mit website.sh eingeschaltet. Sonst eine Adresse, die niemand aufruft.
+# Website, wenn beim Einrichten eine Adresse dafür angegeben wurde. Sonst eine Adresse, die niemand aufruft.
 {$SITE_DOMAIN} {
 	reverse_proxy website:8080
 }
