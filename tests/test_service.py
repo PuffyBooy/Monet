@@ -268,7 +268,7 @@ def test_drafts_cannot_be_published_unread(owner, kind):
 def test_new_people_start_with_the_portfolio_only(alpha, monkeypatch):
     owner, join = alpha
     ben, cem = join("ben"), join("cem", password=PASSWORD)
-    assert owner("GET", "/portfolio")["areas"] == ["daily", "things"]
+    assert owner("GET", "/portfolio")["areas"] == ["daily", "things", "friends"]
     assert ben("GET", "/portfolio")["areas"] == cem("GET", "/portfolio")["areas"] == []
     ben("PUT", "/areas", {"on": ["things"]})
     ben("PUT", "/areas", {"on": ["x"]}, 422)

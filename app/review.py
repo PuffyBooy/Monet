@@ -49,12 +49,9 @@ def _money(day: str) -> dict:
             "items": [dict(r) for r in rows]}
 
 
-def day(wanted: str | None = None) -> dict:
-    days, today = _days(), quotes.vienna_day()
-    if not days:
-        return {"day": None}
-    i = max((k for k, d in enumerate(days) if d <= (wanted or today)), default=0)
-    chosen, rows = days[i], []
+def _result(chosen: str, today: str, points: list[dict] | None = None) -> dict:
+    """Ergebnis eines Handelstags, ohne Ein- und Auszahlungen: Bestand vom Vorabend mal Kursänderung."""
+    rows = []
     if chosen == today:
         p = engine.portfolio()
         change, percent, value = p["day"], p["day_pct"], p["total"]
@@ -70,13 +67,29 @@ def day(wanted: str | None = None) -> dict:
             if qty > 0 and pair:
                 rows.append({"isin": isin, "name": name, "change": qty * (pair[0] - pair[1]), "pct": (pair[0] / pair[1] - 1) * 100})
         change = sum(r["change"] for r in rows)
-        value = next((h["value"] for h in reversed(engine.history("MAX", False)) if h["t"][:10] <= chosen), None)
+        value = next((h["value"] for h in reversed(points or engine.history("MAX", False)) if h["t"][:10] <= chosen), None)
         percent = change / (value - change) * 100 if value and value != change else None
-    rows.sort(key=lambda r: -r["pct"])
+    return {"day": chosen, "change": round(change, 2), "pct": percent, "value": value, "rows": sorted(rows, key=lambda r: -r["pct"])}
+
+
+def results(count: int) -> list[dict]:
+    """Die letzten Handelstage, der älteste zuerst."""
+    today, points = quotes.vienna_day(), engine.history("MAX", False)
+    return [_result(d, today, points) for d in _days()[-count:]]
+
+
+def day(wanted: str | None = None) -> dict:
+    days, today = _days(), quotes.vienna_day()
+    if not days:
+        return {"day": None}
+    i = max((k for k, d in enumerate(days) if d <= (wanted or today)), default=0)
+    chosen = days[i]
+    r = _result(chosen, today)
+    rows = r["rows"]
     marks = [{"name": name, "pct": _index(isin, chosen, today)} for isin, name in [*engine.INDICES.items(), (WORLD, "MSCI World")]]
     return {"day": chosen, "live": chosen == today, "prev": days[i - 1] if i else None, "next": days[i + 1] if i + 1 < len(days) else None,
-            "change": round(change, 2), "pct": percent, "value": value, "marks": marks, "top": [r for r in rows if r["pct"] > 0][:3],
-            "flop": [r for r in reversed(rows) if r["pct"] < 0][:3], "money": _money(chosen),
+            "change": r["change"], "pct": r["pct"], "value": r["value"], "marks": marks, "top": [x for x in rows if x["pct"] > 0][:3],
+            "flop": [x for x in reversed(rows) if x["pct"] < 0][:3], "money": _money(chosen),
             "coming": dates.calendar()["next"][:3] if i == len(days) - 1 else []}
 
 

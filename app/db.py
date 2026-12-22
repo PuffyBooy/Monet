@@ -52,6 +52,12 @@ CREATE TABLE IF NOT EXISTS documents(
   id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, de TEXT NOT NULL, en TEXT NOT NULL, created INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS consents(
   user INTEGER NOT NULL, kind TEXT NOT NULL, document INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(user, kind, document));
+CREATE TABLE IF NOT EXISTS profiles(user INTEGER PRIMARY KEY, name TEXT NOT NULL, picture TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS friends(
+  user INTEGER NOT NULL, friend INTEGER NOT NULL, show TEXT NOT NULL, since INTEGER NOT NULL, PRIMARY KEY(user, friend));
+CREATE TABLE IF NOT EXISTS shared(
+  user INTEGER NOT NULL, friend INTEGER NOT NULL, data TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(user, friend));
+CREATE TABLE IF NOT EXISTS friend_links(hash TEXT PRIMARY KEY, user INTEGER NOT NULL, show TEXT NOT NULL, until INTEGER NOT NULL);
 """
 # Später dazugekommene Spalten. open: hat sich selbst registriert. empty: war beim letzten Sperren ohne Einträge.
 # allow: Anbindungen, die der Besitzer für diesen Nutzer freigeschaltet hat, mit Beistrich getrennt.
@@ -321,8 +327,10 @@ def remove_user(user: int) -> None:
         raise ValueError("Der Besitzer bleibt")
     with _stores_lock:
         with login.tx():
-            for table in ("passkeys", "recovery", "sessions", "invites", "consents", *APP_TABLES):
+            for table in ("passkeys", "recovery", "sessions", "invites", "consents", "profiles", "friends", "shared", "friend_links", *APP_TABLES):
                 login.q(f"DELETE FROM {table} WHERE user=?", user)
+            for table in ("friends", "shared"):
+                login.q(f"DELETE FROM {table} WHERE friend=?", user)
             login.q("DELETE FROM users WHERE id=?", user)
         if store := _stores.pop(user, None):
             store.close()

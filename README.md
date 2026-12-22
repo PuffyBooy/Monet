@@ -20,7 +20,7 @@ Investments, bank accounts, spending, savings goals and belongings in one web ap
 
 ![Overview on a laptop](docs/en/laptop.png)
 
-![Overview, spending, portfolio, analysis and daily recap on an iPhone](docs/en/iphone.png)
+![Overview, spending, portfolio, analysis, daily recap and friends on an iPhone](docs/en/iphone.png)
 
 <sub>All numbers in the pictures are made up.</sub>
 
@@ -30,10 +30,11 @@ Investments, bank accounts, spending, savings goals and belongings in one web ap
 - **Spending**: by week and month, with automatic categories, budgets, detected fixed costs and cash in hand.
 - **Portfolio**: every position with a small price chart, history and purchases, plus a calendar for dividends and savings plans.
 - **Analysis**: allocation by company, type, sector, country and account. X-Ray shows as a ring how much of a company you also hold through ETFs.
-- **Daily recap**: winners, losers and a comparison with the DAX and S&P 500 for every trading day since your first purchase.
+- **Daily recap**: a painting that matches the day, a dry joke and a real quote, then winners, losers and a comparison with the DAX and S&P 500 for every trading day since your first purchase.
 - **Savings goals**: progress and a forecast with an adjustable savings rate.
 - **Belongings**: motorbike, watch or electronics with their estimated value and depreciation.
 - **Several users**: invite your family, everyone with their own sign-in and separate, encrypted data.
+- **Friends**: compare returns as curves, a boxing match or a weekly regatta. For each friend you choose whether they see percentages, amounts, the names of your shares or nothing.
 - **Claude connector**: ask Claude or another AI app about your finances, or let it make entries for you.
 - **Plugins**: colour themes, imports for more brokers, shop categories and extra figures, installed with one click.
 - **Monthly recap**: a short summary of your month, written by AI if you want.
@@ -140,9 +141,15 @@ Found a vulnerability? Please report it through [security advisories](https://gi
 
 One installation has room for a family or a group of friends. The person who sets it up is the owner and invites others under **Settings → Users**. An invitation is a link that works once, for seven days.
 
-Everyone has their own sign-in, their own encrypted database and their own access to Trade Republic, Enable Banking and AI. Nothing is shared, and the owner cannot see other people's data in the app. The owner can delete users and send a new sign-in link if someone loses their device.
+Everyone has their own sign-in, their own encrypted database and their own access to Trade Republic, Enable Banking and AI. Nothing is shared unless someone chooses to, and the owner cannot see other people's data in the app. The owner can delete users and send a new sign-in link if someone loses their device.
 
 The bank connection and the Trade Republic sign-in only work for the owner at first. Everyone else imports files. Under **Permissions** next to a user's name the owner can turn both on for that person. The reason: if your server fetches bank data for other people, you may need a licence as an account information service. Consent from the user does not replace that. Please clarify this first.
+
+### Friends
+
+Two users can compare their portfolios once both agree. One sends a link, the other opens it, and each decides what the other sees: returns in percent, amounts in euros, the names of their shares, or nothing. By default nothing is shared. Deposits do not count as gains. Spending, accounts and belongings are never shown.
+
+Shared values are kept outside the encrypted databases, because a friend cannot open yours. They are therefore not protected by your data password, and they are deleted as soon as you turn sharing off.
 
 ### Letting people sign up
 
@@ -151,7 +158,7 @@ Without an invitation nobody gets in. Under **Settings → Registration** the ow
 1. Add a privacy notice, terms of use and a legal notice. There are drafts for each in English and German. They have not been checked by a lawyer and have parts you need to fill in.
 2. Choose **With a code** and send the link to your testers. **Everyone** opens the app to anyone on the internet.
 
-New users start with the portfolio only and add spending and belongings under **Settings → Sections**. For the owner everything is on.
+New users start with the portfolio only and add spending, belongings and friends under **Settings → Sections**. For the owner everything is on.
 
 People agree to the texts when they sign up. The app stores which version they agreed to and when, and asks again after a change. Those who sign up themselves get 50 MB of space, the number of places is limited, and empty unused accounts disappear after a week. The owner can turn off the AI and the connector for others too.
 

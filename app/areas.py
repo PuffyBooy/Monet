@@ -4,7 +4,7 @@ Aus heißt nur: nicht zu sehen, und die KI bekommt daraus nichts. Vorhandene Dat
 """
 from . import db
 
-ALL = ("daily", "things")
+ALL = ("daily", "things", "friends")
 
 
 def on() -> list[str]:

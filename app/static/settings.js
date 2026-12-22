@@ -72,7 +72,7 @@ function csvCard(bank, again, ctx) {
 
 /** Übersicht, Depot und Analyse gibt es immer, den Rest schaltet jeder für sich dazu. */
 const areasCard = (areas, again, ctx) => card(say("Bereiche"), h("p.muted", {}, say("Depot und Analyse sind immer da. Was du ausschaltest, siehst du nur nicht mehr. Deine Daten bleiben und zählen weiter zum Gesamtvermögen.")),
-  ...[["daily", say("Alltag"), say("Girokonten, Ausgaben, Budgets und Bargeld")], ["things", say("Sachwerte"), say("Motorrad, Uhr, Technik mit geschätztem Wert")]].map(([id, name, about]) => h("label.switch", {}, h("span.grow", {}, name, h("small", {}, about)),
+  ...[["daily", say("Alltag"), say("Girokonten, Ausgaben, Budgets und Bargeld")], ["things", say("Sachwerte"), say("Motorrad, Uhr, Technik mit geschätztem Wert")], ["friends", say("Freunde"), say("Rendite vergleichen. Ausgeschaltet teilst du auch nichts.")]].map(([id, name, about]) => h("label.switch", {}, h("span.grow", {}, name, h("small", {}, about)),
     h("input", { type: "checkbox", role: "switch", checked: areas.includes(id), onchange: act(async () => { await api("/areas", { on: areas.includes(id) ? areas.filter(a => a !== id) : [...areas, id] }, "PUT"); await ctx.load(); again(); }) }))));
 
 const aiCard = (ai, again) => card(say("KI"), h("p.muted", {}, ai.ready ? say("Aktiv. Claude schätzt deine Sachwerte alle 30 Tage, ordnet unbekannte Händler zu und schreibt den Monatsrückblick.") : say("Claude schätzt den Wert deiner Sachwerte, ordnet Händler zu, die die App nicht kennt, und schreibt den Monatsrückblick. Dafür brauchst du einen eigenen API-Schlüssel, abgerechnet wird nach Verbrauch.")),
@@ -116,7 +116,7 @@ function peopleCard(people, again) {
       const allow = u.allow.includes(k) ? u.allow.filter(x => x !== k) : [...u.allow, k]; await strong(() => api(`/users/${u.id}/allow`, { features: allow }, "PUT")); u.allow = allow; }) }))));
   const link = (name, r) => box.replaceChildren(h("p", {}, say("Schick diesen Link an {0}. Er gilt {1} Tage und nur einmal.", name, r.days)), h("p.key", {}, r.url),
     h("button.text", { onclick: act(async () => { await navigator.clipboard.writeText(r.url); toast(say("Link kopiert.")); }) }, say("Link kopieren")));
-  return card(say("Nutzer"), h("p.muted", {}, say("Jeder hat einen eigenen Login, eigene Daten und eigene Zugänge zu Banken und KI. Niemand sieht in der App die Daten der anderen.")),
+  return card(say("Nutzer"), h("p.muted", {}, say("Jeder hat einen eigenen Login, eigene Daten und eigene Zugänge zu Banken und KI. Niemand sieht in der App die Daten der anderen, außer jemand teilt selbst etwas mit einem Freund.")),
     h("ul.rows", {}, ...people.users.map(u => h("li.row.wrap", {}, h("span.grow", {}, who(u), u.open ? h("small", {}, say("selbst registriert")) : null, h("small", {}, u.seen ? say("zuletzt aktiv am {0}", day(u.seen)) : say("gerade nicht angemeldet"))),
       h("button.text", { onclick: () => permit(u) }, say("Freigaben")),
       h("button.text", { onclick: act(async () => link(who(u), await strong(() => api("/invites", { user: u.id })))) }, say("Neuer Login")),

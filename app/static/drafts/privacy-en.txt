@@ -11,6 +11,7 @@ Monet shows your wealth and your spending in one place. This text tells you whic
 Which data is stored
 Sign-in: the public part of your passkey, your second factor, recovery codes as check values, times of your sign-ins, and when you agreed to which version of these texts.
 Wealth: portfolios, purchases and sales, balances, transactions with date, amount, name and reference, belongings, savings goals and budgets. They come from what you enter, from files you upload, and from accounts you connect if that is offered here.
+Friends: only if you connect with someone, your name and picture for this, who you are connected with and what you show that person: daily results of your portfolio in percent and, if you want, in euros and the names of your securities.
 Access data: if you enter any, for example your key for the AI. It is encrypted a second time.
 Technical: your IP address is used briefly in memory to slow down attacks. The app keeps no log of it. [Add what the host or web server records]
 
@@ -18,13 +19,14 @@ Transactions can reveal very personal things, such as visits to a doctor, donati
 
 Why and on what basis
 So that the app works for you (contract, Art. 6(1)(b) GDPR).
-For storing your account data including such personal details, and for updating on its own, with your consent (Art. 6(1)(a) and Art. 9(2)(a) GDPR). You can withdraw it at any time by deleting your account or by choosing "Only when signed in" in the settings. What happened before stays lawful.
+For storing your account data including such personal details, for updating on its own, and for sharing with friends, with your consent (Art. 6(1)(a) and Art. 9(2)(a) GDPR). You can withdraw it at any time by deleting your account, by turning off sharing with friends or by choosing "Only when signed in" in the settings. What happened before stays lawful.
 To protect against abuse (legitimate interest, Art. 6(1)(f) GDPR).
 There is no advertising, no statistics about you, no sale of data and no automated decisions about you.
 
 Who can read your data
 Your data is kept in its own encrypted database. The default is "Only when signed in": its key only opens with your data password or your device. While you use the app and for up to 15 minutes afterwards it is in the memory of the server.
 If you choose "Automatic", the key is on the server. Then the operator can technically get to your data, and so can someone who breaks into the server.
+What you share with a friend can be seen by that friend. It is kept apart from your database and is not protected by your data password, so the operator can technically read it. By default nothing is shared.
 If you turn on a plugin from the operator, its code can read your data in Monet.
 
 Where data goes
@@ -38,7 +40,7 @@ Apps you connect yourself: everything they ask for.
 [Check: basis for transfers to countries outside the EU]
 
 For how long
-Until you delete your account. Your database and its backups then disappear at once. The sign-in details stay in the server's backups for up to 14 days.
+Until you delete your account. Your database and its backups then disappear at once. What you share with friends is deleted as soon as you turn it off, end the connection or delete your account. The sign-in details and values shared with friends stay in the server's backups for up to 14 days.
 
 Cookies
 One cookie keeps you signed in, for 30 days at most. Your browser also remembers display settings. Both are needed for the app to work.

@@ -4,7 +4,7 @@ import math
 import time
 from datetime import date
 
-from . import db, plugins, service
+from . import db, friends, plugins, service
 from .importer import MAX_INSTRUMENTS, ImportFailed
 
 # Kurse und Fondsinhalte fehlen, die lädt jede App selbst.
@@ -22,7 +22,8 @@ def export(user: int) -> dict:
         tables[table] = {"columns": columns, "rows": [list(r) for r in db.q(f"SELECT * FROM {table}")]}
     return {"monet_export": 1, "created": int(time.time()),
             "account": {"name": me["name"], "since": me["created"], "consents": service.consents(user),
-                        "passkeys": [dict(r) for r in db.login.q("SELECT name, created FROM passkeys WHERE user=?", user)]},
+                        "passkeys": [dict(r) for r in db.login.q("SELECT name, created FROM passkeys WHERE user=?", user)],
+                        **friends.export(user)},
             "settings": {k: v for k in SETTINGS if (v := db.get(k)) is not None}, "tables": tables}
 
 

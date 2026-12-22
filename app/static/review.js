@@ -1,5 +1,7 @@
 import { say, message, payee } from "./i18n.js";
-import { api, h, money, pct, isHidden, toast } from "./util.js";
+import { api, h, money, pct, isHidden, toast, whole } from "./util.js";
+import { joke, moodOf, quote } from "./recap.js";
+import { paintDay } from "./paint.js";
 import { icon, I, card, more, chip, tile, tone, delta, sheet, text, dm, pager, tint } from "./ui.js";
 
 const dialog = document.getElementById("dialog");
@@ -15,6 +17,7 @@ export function dayCard() {
   if (!today?.day) return null;
   const best = today.top[0], worst = today.flop[0], mark = (label, r) => r ? h("span.mover", {}, chip(r.name), h("span", {}, h("small", {}, label), h("b" + tone(r.pct), {}, pct(r.pct)))) : null;
   return h("section.card", {}, h("button.dayopen", { onclick: () => openDay() }, h("span.head", {}, h("span.grow", {}, h("b", {}, say("Tagesrückblick")), h("small", {}, `${long(today.day)}${today.live ? say(", Zwischenstand") : ""}`)), icon(I.go)),
+    h("span", {}, spoken(today)),
     h("span.movers", {}, h("span.mover.sum", {}, h("span", {}, h("small", {}, say("Dein Depot")), h("b" + tone(today.change), {}, money(today.change, true)))), mark("Top", best), mark("Flop", worst))));
 }
 
@@ -34,17 +37,32 @@ function versus(d) {
     return h("li", {}, h("span", {}, r.name), h("div.zero", {}, r.pct == null ? null : bar), h("b", {}, r.pct == null ? say("offen") : pct(r.pct, true, 2)));
   }));
 }
+const spoken = d => joke(d, whole(Math.abs(d.change)));
+function saying(d) {
+  const q = quote(d), words = h("blockquote"), flip = q.original ? h("button.text", { onclick: () => show(!first) }) : null;
+  let first = false;
+  const show = original => { first = original; words.textContent = original ? `“${q.original}”` : say("„{0}“", q.text); words.classList.toggle("long", words.textContent.length > 120); if (flip) flip.textContent = original ? say("Übersetzung") : say("Original"); };
+  show(false);
+  return h("figure.saying", {}, words, h("figcaption", {}, h("span", {}, h("b", {}, q.by), h("small", {}, q.source)), flip));
+}
+const SCENE = { up: say("Gemalter Sonnenaufgang über dem Hafen"), down: say("Gemaltes Segelboot im Regen"), flat: say("Gemalter Seerosenteich mit Brücke") };
+function scene(pct) {
+  const mood = moodOf(pct), canvas = h("canvas.scene", { width: 780, height: 900, role: "img", "aria-label": SCENE[mood] });
+  paintDay(canvas, mood); return canvas;
+}
 export async function openDay(day) {
   let d;
   try { d = day ? await api("/day?date=" + day) : today; } catch (e) { return toast(e.message); }
   const m = d.money;
   sheet(say("Tagesrückblick"), null, pager(long(d.day), d.prev && (() => openDay(d.prev)), d.next && (() => openDay(d.next))),
-    h("section.card", {}, h("div", {}, h("span.muted", {}, d.live ? say("Zwischenstand") : say("Dein Depot")), h("div.total" + tone(d.change), {}, money(d.change, true)), d.pct == null ? null : h("p.muted", {}, lead(d))), versus(d)),
+    h("section.card.result", {}, h("div", {}, h("span.muted", {}, d.live ? say("Zwischenstand") : say("Dein Depot")), h("div.total.big.mid", {}, money(d.change, true)), h("p.lead", {}, spoken(d)))),
+    saying(d.day), h("section.card", {}, d.pct == null ? null : h("p.muted", {}, lead(d)), versus(d)),
     d.top.length ? card(say("Gewinner"), null, h("ul.rows", {}, ...d.top.map(mover))) : null,
     d.flop.length ? card(say("Verlierer"), null, h("ul.rows", {}, ...d.flop.map(mover))) : null,
     card(say("Dein Geld"), null, m.items.length ? h("div.tiles", {}, tile(say("Ausgegeben"), money(m.out)), tile(say("Eingegangen"), money(m.in))) : h("p.muted", {}, say("Keine Umsätze an diesem Tag.")),
       m.items.length ? h("ul.rows.tight", {}, ...m.items.slice(0, 5).map(t => h("li.row", {}, h("span.grow", {}, payee(t.name)), h("span.end" + (t.amount > 0 ? ".up" : ""), {}, money(t.amount, t.amount > 0))))) : null),
     d.coming.length ? card(say("Als Nächstes"), null, h("ul.rows", {}, ...d.coming.map(e => eventRow(e)))) : null);
+  dialog.firstChild.classList.add("painted"); dialog.firstChild.prepend(scene(d.pct));
 }
 export const eventRow = e => h("li.row", {}, chip(e.name), h("span.grow", {}, e.name, h("small", {}, e.kind === "plan" ? say("Sparplan, {0}", dm(e.day)) : e.ex ? say("Dividende kommt bald") : say("Ex-Tag ca. {0}", dm(e.day)))),
   h("span.end" + (e.kind === "dividend" ? ".up" : ""), {}, (e.kind === "dividend" && !e.ex ? say("ca. ") : "") + money(e.amount, e.kind === "dividend")));

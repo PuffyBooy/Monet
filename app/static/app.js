@@ -6,6 +6,7 @@ import { flow, mood } from "./water.js";
 import { I, icon, tint, seg, tone, delta, card, more, chip, glyph, tile, amount, facts, brandColor, setLogos, shareRow, strip, logo } from "./ui.js";
 import { daily, dailyCard, loadDaily, connected } from "./daily.js";
 import { dayCard, loadReview } from "./review.js";
+import { friends, openFriendLink, staleFriends } from "./friends.js";
 import { goalsCard, calendarCard, loadPlan } from "./plan.js";
 import { DOCUMENTS, form, gate, showConfirm, showDocument, showLogin, showSetup } from "./auth.js";
 import { consent } from "./apps.js";
@@ -16,7 +17,7 @@ import { openSettings, welcome } from "./settings.js";
 const app = document.getElementById("app"), dialog = document.getElementById("dialog");
 const RANGES = ["1T", "1W", "1M", "3M", "1J", "MAX"], RANGE = { "1T": say("1T"), "1J": say("1J"), MAX: "Max" };
 const PAGES = [["home", say("Übersicht"), "M3 17l5.5-6 4 3.5L21 6"], ["daily", say("Alltag"), "M3.5 6.5h17v11h-17zM3.5 10.5h17"], ["list", say("Depot"), "M4 7h16M4 12h16M4 17h9"],
-  ["split", say("Analyse"), "M12 4.5l8.5 4.2L12 13 3.5 8.7zM3.5 14.5L12 18.7l8.5-4.2"], ["things", say("Sachwerte"), "M4 4h8l8.5 8.5-8 8L4 12zM8.2 8.2h.01"]];
+  ["split", say("Analyse"), "M12 4.5l8.5 4.2L12 13 3.5 8.7zM3.5 14.5L12 18.7l8.5-4.2"], ["things", say("Sachwerte"), "M4 4h8l8.5 8.5-8 8L4 12zM8.2 8.2h.01"], ["friends", say("Freunde"), "M4 19v-5h5v5M9 19V7h6v12M15 19v-8h5v8M3 19h18"]];
 const COLORS = ["#e76624", "#338ced", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef"], CASH = "#a3a8ad", REST = "#4d7f86", THING = "#b98a5e", GIRO = "#4fb3bf";
 const KIND = { etf: "#338ced", stock: "#e76624", cash: CASH, crypto: "#9887ef", thing: THING, giro: GIRO };
 const CATEGORIES = { vehicle: say("Fahrzeug"), watch: say("Uhr und Schmuck"), tech: say("Technik"), property: say("Immobilie"), collectible: say("Sammlerstück"), other: say("Sonstiges") };
@@ -223,7 +224,7 @@ const has = id => !["daily", "things"].includes(id) || data.areas.includes(id);
 function render() {
   if (!data) return;
   if (!has(ui.page)) ui.page = "home";
-  const title = PAGES.find(p => p[0] === ui.page)[1], body = { home, daily: () => daily({ data, load, settings, render }), list, split, things }[ui.page](), after = typeof body.at(-1) === "function" ? body.pop() : null;
+  const title = PAGES.find(p => p[0] === ui.page)[1], body = { home, daily: () => daily({ data, load, settings, render }), list, split, things, friends: () => friends({ render }) }[ui.page](), after = typeof body.at(-1) === "function" ? body.pop() : null;
   app.replaceChildren(h("div.rail", {}, h("div.name", {}, logo(), "Monet"), h("nav.tabs", { "aria-label": say("Bereiche") }, ...PAGES.filter(([id]) => has(id)).map(([id, name, d]) => h("button", { "aria-current": id === ui.page ? "page" : null, onclick: () => go(id) }, icon(d), h("span", {}, name))))),
     h("div.page", {}, h("header.top", {}, logo(), h("span.stand", {}, data.last_sync ? say("Stand {0}", clock(data.last_sync)) : ""), h("div.icons", {},
       h("button.icon", { "aria-label": say("Beträge ausblenden"), "aria-pressed": String(isHidden()), onclick: () => { setHidden(!isHidden()); render(); } }, icon(I.eye)),
@@ -233,7 +234,7 @@ function render() {
 }
 const history_ = () => api(`/history?span=${ui.span}&scope=${ui.scope}`);
 async function reload() { points = await history_(); ui.fresh = true; render(); }
-async function load() { [data, points, xray] = await Promise.all([api("/portfolio"), history_(), api("/xray"), loadDaily(), loadReview(), loadPlan(), loadExtras()]); setLogos(data.logos); paint(); render(); }
+async function load() { [data, points, xray] = await Promise.all([api("/portfolio"), history_(), api("/xray"), loadDaily(), loadReview(), loadPlan(), loadExtras()]); setLogos(data.logos); staleFriends(); paint(); render(); }
 async function refresh(quiet) {
   if (busy) return;
   busy = true; document.getElementById("refresh")?.classList.add("spin");
@@ -246,7 +247,9 @@ const settings = () => openSettings({ off, data: () => data, load, refresh, logo
 async function start() {
   const s = await api("/state");
   if (adopt(s.lang)) return;
-  const page = location.pathname.slice(1);
+  let page = location.pathname.slice(1);
+  // Der Link eines Freundes wartet, bis man angemeldet ist, auch über eine Registrierung hinweg.
+  if (page === "friends") { if (location.hash.length > 1) sessionStorage.setItem("friend", location.hash.slice(1)); history.replaceState(null, "", "/"); page = ""; }
   if (page in DOCUMENTS) return showDocument(page);
   if (!s.setup) return showSetup(start, s, "owner");
   if (!s.authed) return page === "register" ? showSetup(start, s, "register") : location.hash.length > 1 && !page ? showSetup(start, s, "invited") : showLogin(start, s);
@@ -259,6 +262,8 @@ async function start() {
   await connected();
   if (!s.welcome) return welcome(start, off);
   await load(); refresh(true);
+  const friend = sessionStorage.getItem("friend");
+  if (friend) { sessionStorage.removeItem("friend"); openFriendLink(friend, async () => { await load(); go("friends"); }).catch(e => toast(e.message)); }
   clearInterval(timer); timer = setInterval(() => document.visibilityState === "visible" && refresh(true), 300_000);
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && data) refresh(true); });

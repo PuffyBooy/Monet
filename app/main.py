@@ -6,7 +6,7 @@ import re
 import time
 from datetime import date
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.routing import Route
 
-from . import actions, areas, assets, auth, bank, config, connector, dates, db, engine, extensions, goals, logos, importer, oauth, plugins, review, service, spending, statement, texts, traderepublic, transfer, valuation, xray
+from . import actions, areas, assets, auth, bank, config, connector, dates, db, engine, extensions, friends, goals, logos, importer, oauth, plugins, review, service, spending, statement, texts, traderepublic, transfer, valuation, xray
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 log = logging.getLogger("app")
@@ -26,7 +26,7 @@ APP_PATHS = (oauth.RESOURCE, "/oauth/register", "/oauth/token")
 
 
 def _extras() -> None:
-    for step in (spending.sort_unknown, xray.refresh, logos.refresh, dates.refresh, valuation.refresh, review.refresh, extensions.update):
+    for step in (spending.sort_unknown, xray.refresh, logos.refresh, dates.refresh, valuation.refresh, review.refresh, extensions.update, friends.publish):
         step()
 
 
@@ -187,6 +187,23 @@ class Areas(BaseModel):
     on: list[Literal[*areas.ALL]] = Field(max_length=len(areas.ALL))
 
 
+Show = Annotated[list[Literal[*friends.SHOW]], Field(max_length=len(friends.SHOW))]
+
+
+class Me(BaseModel):
+    name: str = Field(max_length=24)
+    picture: Literal[*friends.FIGURES]
+
+
+class Share(BaseModel):
+    show: Show
+
+
+class FriendLink(BaseModel):
+    code: str = Field(max_length=100)
+    show: Show = []
+
+
 class Allow(BaseModel):
     features: list[Literal[*service.FEATURES]] = Field(max_length=len(service.FEATURES))
 
@@ -284,6 +301,7 @@ def welcome(_=Depends(auth.require)):
 @app.put("/api/areas")
 def set_areas(body: Areas, _=Depends(auth.require)):
     areas.choose(body.on)
+    friends.publish()  # Ohne den Bereich verschwinden auch die Werte bei den Freunden.
     return {"ok": True}
 
 
@@ -581,6 +599,47 @@ def import_file(file: UploadFile = File(), name: str = Form("", max_length=60), 
     dates.refresh()
     xray.refresh()
     return {"message": message}
+
+
+# --- Freunde -----------------------------------------------------------------------
+
+@app.get("/api/friends")
+def friends_view(_=Depends(auth.require)):
+    return friends.overview()
+
+
+@app.put("/api/friends/me")
+def friends_me(body: Me, sess=Depends(auth.require)):
+    friends.set_profile(sess["user"], body.name, body.picture)
+    return {"ok": True}
+
+
+@app.post("/api/friends/link")
+def friends_link(body: Share, sess=Depends(auth.require)):
+    return friends.invite(sess["user"], body.show)
+
+
+@app.post("/api/friends/look")
+def friends_look(body: FriendLink, sess=Depends(auth.require)):
+    return friends.look(sess["user"], body.code)
+
+
+@app.post("/api/friends/accept")
+def friends_accept(body: FriendLink, sess=Depends(auth.require)):
+    friends.accept(sess["user"], body.code, body.show)
+    return {"ok": True}
+
+
+@app.put("/api/friends/{friend}")
+def friends_share(friend: int, body: Share, sess=Depends(auth.require)):
+    friends.share(sess["user"], friend, body.show)
+    return {"ok": True}
+
+
+@app.delete("/api/friends/{friend}")
+def friends_remove(friend: int, sess=Depends(auth.require)):
+    friends.remove(sess["user"], friend)
+    return {"ok": True}
 
 
 # --- Rückblicke, Kalender, Sparziele ------------------------------------------------
@@ -928,6 +987,7 @@ def health():
 @app.get("/bank")
 @app.get("/connect")
 @app.get("/register")
+@app.get("/friends")
 @app.get("/privacy")
 @app.get("/terms")
 @app.get("/imprint")
