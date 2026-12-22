@@ -8,13 +8,15 @@ export const SOFT = "cubic-bezier(.22,.8,.24,1)";
 const spring = () => css("--spring") || SOFT;
 
 // ---------- Drücken ----------
-const HELD = 110;
+const HELD = 160;
 let held = null, since = 0;
 function press(e) {
   if (e.button || !e.isPrimary) return;
   let_go();
-  const el = e.target.closest?.("button,a,.switch");
+  const el = e.target.closest?.("button,a,.switch,.pickfile");
   if (!el || el.disabled) return;
+  const box = el.getBoundingClientRect();
+  el.style.setProperty("--x", e.clientX - box.left + "px"); el.style.setProperty("--y", e.clientY - box.top + "px");
   held = el; since = performance.now(); el.classList.add("pressed");
 }
 /** Auch ein sehr kurzer Tipp bleibt so lange sichtbar, dass man ihn sieht. */

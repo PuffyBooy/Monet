@@ -1,3 +1,6 @@
+// Safari am iPhone zeigt :active erst, wenn die Seite auf Berührungen hört.
+addEventListener("touchstart", () => {}, { passive: true });
+
 // Deutsche Besucher kommen beim ersten Aufruf auf die deutsche Seite. Wer die Sprache selbst wechselt, bleibt dort.
 {
   const root = document.documentElement;
