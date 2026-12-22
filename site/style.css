@@ -18,7 +18,7 @@ a{color:inherit;text-underline-offset:3px}img{display:block;max-width:100%;heigh
 nav{position:relative;z-index:2;display:flex;align-items:center;gap:28px;padding-block:18px;font-weight:600;font-size:16px}
 nav a{text-decoration:none;min-height:44px;display:flex;align-items:center}nav a:hover{text-decoration:underline}
 .brand{gap:10px;font-size:30px;font-weight:700;letter-spacing:-.03em;margin-right:auto}.brand:hover{text-decoration:none}
-.brand img{width:64px;height:64px;margin:-6px 0}
+.brand img{width:64px;height:64px;margin:-6px 0 -6px -11px}
 
 /* Gemalte Bilder: Jeder Abschnitt hat seine Szene. Sie beginnt etwas höher und läuft weich in die vorige über. */
 .hero,.scene{position:relative}
