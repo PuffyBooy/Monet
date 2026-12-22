@@ -23,9 +23,14 @@ def _files(folder: Path, pattern: str = "*") -> list[Path]:
 
 
 def _backup() -> dict:
-    """login.db gehört zu jeder täglichen Sicherung, darum zählt sie."""
-    done = sorted(_files(config.DATA_DIR / "backup", "*-login.db"))
-    return {"at": int(done[-1].stat().st_mtime) if done else None, "days": len(done)}
+    """login.db gehört zu jeder täglichen Sicherung. Mit „Nur mit Login“ kommen die Daten eines Nutzers nur dazu, wenn er die App öffnet.
+
+    Darum steht extra dabei, wann die Daten des Besitzers zuletzt gesichert wurden.
+    """
+    folder = config.DATA_DIR / "backup"
+    done, own = sorted(_files(folder, "*-login.db")), sorted(_files(folder, "*-monet.db"))
+    at = lambda files: int(files[-1].stat().st_mtime) if files else None
+    return {"at": at(done), "own": at(own), "days": len(done)}
 
 
 def overview() -> dict:

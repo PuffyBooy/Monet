@@ -48,8 +48,8 @@ function overview() {
       problems("warning", say("Hinweise"), say("Meist war ein fremder Dienst kurz nicht erreichbar. Die App versucht es von selbst noch einmal.")),
       data.errors.length ? h("button.text", { onclick: async () => { await api("/admin/errors", null, "DELETE"); await load(); } }, say("Liste leeren")) : null),
     h("div.side", {}, card(say("Zuletzt angemeldet"), more(say("Protokoll"), () => go("log")), last.length ? h("ul.rows", {}, ...last.map(e => h("li.row.slim", {}, h("span.grow", {}, name(e.user)), h("small", {}, when(e.at))))) : h("p.muted", {}, say("Noch keine Anmeldung aufgezeichnet."))),
-      card(say("Sicherungen"), null, facts([[say("Aufbewahrt"), say("{0} von 14 Tagen", backup.days)], [say("Größe"), bytes(space.backup)], [say("Daten der App"), bytes(space.data)]]),
-        h("p.small.muted", {}, say("Sie liegen auf demselben Server. Geht er verloren, sind auch die Sicherungen weg."))),
+      card(say("Sicherungen"), null, facts([[say("Deine eigenen Daten"), backup.own ? when(backup.own) : say("noch nie")], [say("Aufbewahrt"), say("{0} von 14 Tagen", backup.days)], [say("Größe"), bytes(space.backup)], [say("Daten der App"), bytes(space.data)]]),
+        h("p.small.muted", {}, say("Bei der Einstellung „Nur mit Login“ werden Daten nur gesichert, wenn man die App öffnet.")), h("p.small.muted", {}, say("Sie liegen auf demselben Server. Geht er verloren, sind auch die Sicherungen weg."))),
       card(say("Registrierung"), more(say("Ändern"), () => go("system")), h("p.muted", {}, service.mode === "closed" ? say("Geschlossen. Herein kommt nur, wen du einlädst.") : say("{0}. {1} von {2} Plätzen belegt.", MODE[service.mode], service.count, service.limit)))))];
 }
 

@@ -50,7 +50,16 @@ def test_overview_never_contains_financial_data(two):
 
 
 def test_no_backup_yet(two):
-    assert two[0]("GET", "/admin")["backup"] == {"at": None, "days": 0}
+    assert two[0]("GET", "/admin")["backup"] == {"at": None, "own": None, "days": 0}
+
+
+def test_locked_data_of_the_owner_is_not_shown_as_backed_up():
+    anna = Device("anna")
+    anna.set_up("geheim", password=PASSWORD)
+    db.lock(db.OWNER)
+    db.backup()
+    seen = anna("GET", "/admin")["backup"]
+    assert seen["at"] and seen["own"] is None
 
 
 def test_blocking_signs_out_and_keeps_the_data(two):
