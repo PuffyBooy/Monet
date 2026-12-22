@@ -73,7 +73,7 @@ def positions():
 
 
 @tool("Value over time", "How the value developed, compared with the money paid in. With an isin, the price history of that one security instead.")
-def history(span: Annotated[Literal["1W", "1M", "3M", "1Y", "MAX"], Field(description="Period up to today")] = "3M",
+def history(span: Annotated[Literal["1W", "1M", "3M", "YTD", "1Y", "MAX"], Field(description="Period up to today")] = "3M",
             only_investments: Annotated[bool, Field(description="Leave out bank accounts, cash and belongings")] = False,
             isin: Annotated[str | None, Field(max_length=12)] = None):
     span = {"1Y": "1J"}.get(span, span)
@@ -188,7 +188,7 @@ def delete_savings_goal(id: int):
 
 @tool("Save belonging", "Add a thing of value, or change one by giving its id. Changing replaces all fields, so read it first.", write=True)
 def save_belonging(name: Annotated[str, Field(min_length=1, max_length=80)], category: Things, bought: Day, price: Annotated[float, Field(gt=0, lt=1e8)],
-                   details: Annotated[str, Field(max_length=600, description="Model, year, condition, mileage")] = "", id: int | None = None):
+                   details: Annotated[str, Field(max_length=assets.MAX_DETAILS, description="Model, year, condition, mileage")] = "", id: int | None = None):
     return {"id": actions.save_asset(id, actions.Asset(name=name, category=category, details=details, bought=bought, price=price))}
 
 

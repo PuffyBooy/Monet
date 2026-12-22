@@ -26,21 +26,21 @@ Depot, Girokonten, Ausgaben, Sparziele und Sachwerte in einer Web-App, die sich 
 
 ## Funktionen
 
-- **Übersicht**: Gesamtvermögen mit Verlauf, Tagesergebnis, Gewinn seit Kauf und Verteilung.
+- **Übersicht**: Gesamtvermögen mit Verlauf in Euro oder Prozent, von einem Tag bis zu allen Jahren, Tagesergebnis, Gewinn seit Kauf und Verteilung.
 - **Alltag**: Ausgaben je Woche und Monat, automatische Kategorien, Budgets, erkannte Fixkosten und Bargeld.
 - **Depot**: alle Positionen mit kleiner Kurve, Kursverlauf und Käufen, dazu ein Kalender für Dividenden und Sparpläne.
 - **Analyse**: Verteilung nach Firma, Art, Branche, Land und Konto. X-Ray zeigt als Ring, wie viel von einer Firma über ETFs dazukommt.
 - **Tagesrückblick**: ein Gemälde passend zum Tag, ein trockener Spruch und ein echtes Zitat, dann Gewinner, Verlierer und der Vergleich mit DAX und S&P 500, für jeden Handelstag seit dem ersten Kauf.
 - **Wochenrückblick**: jeden Sonntag ein neues Gemälde mit einer Pappel je Handelstag, je höher, desto besser lief er. Dazu Gewinner, Verlierer, Ausgaben und was als Nächstes ansteht.
 - **Sparziele**: Fortschritt und Prognose mit einstellbarer Sparrate.
-- **Sachwerte**: Motorrad, Uhr oder Technik mit geschätztem Wert und Wertverlust.
+- **Sachwerte**: Motorrad, Uhr oder Technik mit geschätztem Wert und Wertverlust. Schreib der KI dazu, was sich geändert hat, und sie schätzt neu.
 - **Mehrere Nutzer**: Lade deine Familie ein, jeder mit eigenem Login und getrennten, verschlüsselten Daten.
 - **Freunde**: Vergleicht eure Rendite als Kurven, Boxkampf oder wöchentliche Regatta. Du bestimmst für jeden Freund, ob er Prozente, Beträge, die Namen deiner Aktien oder nichts sieht.
 - **Connector für Claude**: Frag Claude oder eine andere KI-App nach deinen Finanzen, oder lass dir etwas eintragen.
 - **Plugins**: Farben, Importe für weitere Depots, Händler mit Kategorie und zusätzliche Zahlen, mit einem Klick hinzugefügt.
 - **Monatsrückblick**: eine kurze Zusammenfassung deines Monats, auf Wunsch per KI geschrieben.
 
-Die App läuft im Browser und lässt sich am iPhone und auf Android wie eine App auf den Startbildschirm legen. Die Oberfläche gibt es auf Deutsch und Englisch. Sie richtet sich nach dem Browser und lässt sich in den Einstellungen umstellen. Hell und Dunkel folgen deinem Gerät.
+Die App läuft im Browser und lässt sich am iPhone und auf Android wie eine App auf den Startbildschirm legen. Die Oberfläche gibt es auf Deutsch und Englisch. Sie richtet sich nach dem Browser und lässt sich in den Einstellungen umstellen. Hell und Dunkel folgen deinem Gerät. Jeder Bereich hat einen eigenen gemalten Hintergrund, der sich langsam bewegt. Verlangt dein Gerät weniger Bewegung, hält er still.
 
 ## Welche Konten gehen?
 
@@ -53,7 +53,7 @@ Die App läuft im Browser und lässt sich am iPhone und auf Android wie eine App
 | DADAT | Export des Depotbestands oder selbst eintragen | Kurse automatisch, Bestand nach neuem Export |
 | Jedes andere Depot | Bestand selbst eintragen oder [Liste deiner Käufe](#eigene-liste) als CSV | Kurse automatisch, Käufe nach neuem Import |
 | Scalable Capital | CSV-Export der Transaktionen, mit einem [Plugin](#plugins) | Kurse automatisch, Käufe nach neuem Import |
-| Sachwerte und Bargeld | in der App eintragen | Schätzung auf Wunsch per KI |
+| Sachwerte und Bargeld | in der App eintragen | Schätzung auf Wunsch per KI, jede Woche neu |
 
 ## Installieren
 

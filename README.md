@@ -26,21 +26,21 @@ Investments, bank accounts, spending, savings goals and belongings in one web ap
 
 ## Features
 
-- **Overview**: net worth over time, today's result, gain since purchase and allocation.
+- **Overview**: net worth over time in euros or percent, from one day to all years, today's result, gain since purchase and allocation.
 - **Spending**: by week and month, with automatic categories, budgets, detected fixed costs and cash in hand.
 - **Portfolio**: every position with a small price chart, history and purchases, plus a calendar for dividends and savings plans.
 - **Analysis**: allocation by company, type, sector, country and account. X-Ray shows as a ring how much of a company you also hold through ETFs.
 - **Daily recap**: a painting that matches the day, a dry joke and a real quote, then winners, losers and a comparison with the DAX and S&P 500 for every trading day since your first purchase.
 - **Weekly recap**: a new painting every Sunday with one poplar for each trading day, the taller the better. With winners, losers, spending and what comes next.
 - **Savings goals**: progress and a forecast with an adjustable savings rate.
-- **Belongings**: motorbike, watch or electronics with their estimated value and depreciation.
+- **Belongings**: motorbike, watch or electronics with their estimated value and depreciation. Tell the AI what has changed, and it estimates again.
 - **Several users**: invite your family, everyone with their own sign-in and separate, encrypted data.
 - **Friends**: compare returns as curves, a boxing match or a weekly regatta. For each friend you choose whether they see percentages, amounts, the names of your shares or nothing.
 - **Claude connector**: ask Claude or another AI app about your finances, or let it make entries for you.
 - **Plugins**: colour themes, imports for more brokers, shop categories and extra figures, installed with one click.
 - **Monthly recap**: a short summary of your month, written by AI if you want.
 
-The app runs in the browser and can be added to the home screen on iPhone and Android like a native app. The interface comes in English and German. It follows your browser and can be changed in the settings. Light and dark follow your device.
+The app runs in the browser and can be added to the home screen on iPhone and Android like a native app. The interface comes in English and German. It follows your browser and can be changed in the settings. Light and dark follow your device. Every section has its own painted background that moves slowly, and stays still if your device asks for less motion.
 
 ## Supported accounts
 
@@ -53,7 +53,7 @@ The app runs in the browser and can be added to the home screen on iPhone and An
 | DADAT | Export of your holdings, or type them in | prices automatic, holdings after a new export |
 | Any other broker | Type in your holdings, or a [list of your purchases](#your-own-list) as CSV | prices automatic, purchases after a new import |
 | Scalable Capital | CSV export of your transactions, with a [plugin](#plugins) | prices automatic, purchases after a new import |
-| Belongings and cash | Entered in the app | AI estimate if you want |
+| Belongings and cash | Entered in the app | AI estimate if you want, renewed every week |
 
 All amounts are in euros.
 

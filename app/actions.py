@@ -11,7 +11,7 @@ from . import assets, db, goals, quotes, review, spending
 class Asset(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     category: str
-    details: str = Field("", max_length=600)
+    details: str = Field("", max_length=assets.MAX_DETAILS)
     bought: date
     price: float = Field(gt=0, lt=1e8)
 

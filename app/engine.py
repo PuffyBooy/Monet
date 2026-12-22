@@ -220,6 +220,7 @@ def portfolio() -> dict:
         p["buy_price"] = p["cost"] / p["qty"] if p["cost"] is not None and p["qty"] else None
         p["share"] = p["value"] / total if total else 0
         p["spark"] = _spark(p["isin"], p["price"])
+    _moves(positions)
     known = [p for p in positions if p["gain"] is not None]
     wallet = spending.wallet()
     wallet_total = sum(a["value"] for a in wallet)
@@ -241,7 +242,56 @@ def portfolio() -> dict:
 
 # --- Verlauf ---------------------------------------------------------------------
 
-RANGES = {"1T": 1, "1W": 7, "1M": 31, "3M": 92, "1J": 366, "MAX": 36500}
+# YTD ist das laufende Jahr.
+RANGES = {"1T": 0, "1W": 7, "1M": 31, "3M": 92, "YTD": 0, "1J": 366, "MAX": 36500}
+
+
+def _begin(span: str) -> str:
+    """Erster Tag eines Zeitraums."""
+    if span == "YTD":
+        return f"{quotes.vienna_day()[:4]}-01-01"
+    return quotes.vienna_day(time.time() - RANGES[span] * 86400)
+
+
+def _realized() -> list[tuple[str, float]]:
+    """Gewinne aus Verkäufen, je Verkaufstag die Summe bis dahin."""
+    held, out, total = defaultdict(lambda: [0.0, 0.0]), {}, 0.0
+    for t in db.q("SELECT * FROM trades ORDER BY day, id"):
+        lot, n = held[t["account"], t["isin"]], t["qty"]
+        if n > 0:
+            lot[0] += n
+            lot[1] += n * t["price"]
+        elif lot[0] > 0:
+            sold = min(-n, lot[0])
+            part = lot[1] * sold / lot[0]
+            total += sold * t["price"] - part
+            lot[0] -= sold
+            lot[1] -= part
+            out[t["day"]] = total
+    return list(out.items())
+
+
+def _moves(positions: list[dict]) -> None:
+    """Je Titel und Zeitraum die Veränderung in Euro und Prozent. Käufe im Zeitraum zählen ab ihrem Kaufpreis."""
+    trades = defaultdict(list)
+    for t in db.q("SELECT isin, day, qty, price FROM trades"):
+        trades[t["isin"]].append(t)
+    for p in positions:
+        since = [p["gain"], p["gain_pct"]]
+        before = p["value"] - p["day"]
+        p["moves"] = {"1T": [p["day"], p["day"] / before * 100 if before else None], "MAX": since}
+        rows = db.q("SELECT day, close FROM closes WHERE isin=? ORDER BY day", p["isin"])
+        days = [r["day"] for r in rows]
+        for span in RANGES.keys() - {"1T", "MAX"}:
+            if p["price"] is None or not rows:
+                p["moves"][span] = [None, None]
+                continue
+            start = _begin(span)
+            recent = [t for t in trades[p["isin"]] if t["day"] > start]
+            first = rows[max(0, bisect_right(days, start) - 1)]["close"]
+            put_in = max(0.0, p["qty"] - sum(t["qty"] for t in recent)) * first + sum(t["qty"] * t["price"] for t in recent if t["qty"] > 0)
+            change = p["value"] + sum(-t["qty"] * t["price"] for t in recent if t["qty"] < 0) - put_in
+            p["moves"][span] = [change, change / put_in * 100 if put_in else None]
 
 
 def note_start() -> bool:
@@ -357,11 +407,9 @@ def assumed_until() -> str | None:
 
 
 def history(span: str, everything: bool = True) -> list[dict]:
-    days = RANGES[span]
-    now = time.time()
     snaps = db.q("SELECT * FROM snapshots ORDER BY ts")
     first_day = quotes.vienna_day(snaps[0]["ts"]) if snaps else quotes.vienna_day()
-    start = quotes.vienna_day(now - (days if span != "1T" else 0) * 86400)
+    start = _begin(span)
     if span in ("1T", "1W"):
         recent = [s for s in snaps if quotes.vienna_day(s["ts"]) >= start]
         if span == "1T":
@@ -383,6 +431,11 @@ def history(span: str, everything: bool = True) -> list[dict]:
     for p in points:
         if paid := bought.pop(p["t"][:10], None):
             p["bought"] = round(paid, 2)
+    if sales := _realized():
+        days = [day for day, _ in sales]
+        for p in points:
+            if k := bisect_right(days, p["t"][:10]):
+                p["realized"] = round(sales[k - 1][1], 2)
     if everything:
         at, everyday = assets.timeline(), spending.timeline()
         for p in points:
@@ -402,7 +455,7 @@ def saving_rate() -> float | None:
 
 
 def price_history(isin: str, span: str) -> list[dict]:
-    start = quotes.vienna_day(time.time() - RANGES[span] * 86400)
+    start = _begin(span)
     out = [{"t": r["day"], "value": r["close"]} for r in
            db.q("SELECT day, close FROM closes WHERE isin=? AND day>=? ORDER BY day", isin, start)]
     now = db.one("SELECT price, ts FROM prices WHERE isin=?", isin)

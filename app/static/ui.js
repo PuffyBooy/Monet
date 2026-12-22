@@ -1,16 +1,20 @@
 import { say, LOCALE } from "./i18n.js";
 import { h } from "./util.js";
 import { brand, readable } from "./brands.js";
+import { glide } from "./feel.js";
 
-export const I = { eye: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z", refresh: "M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6", gear: "M4 7h10M18 7h2M4 17h2M10 17h10M16 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM8 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z", plus: "M12 5v14M5 12h14", go: "m9 5 7 7-7 7", down: "m5 9 7 7 7-7" };
+export const I = { veil: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12ZM4 20 20 4", eye: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z", refresh: "M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6", gear: "M4 7h10M18 7h2M4 17h2M10 17h10M16 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM8 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z", plus: "M12 5v14M5 12h14", go: "m9 5 7 7-7 7", down: "m5 9 7 7 7-7" };
 export const icon = d => { const n = "http://www.w3.org/2000/svg", s = document.createElementNS(n, "svg"), p = document.createElementNS(n, "path"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); p.setAttribute("d", d); s.append(p); return s; };
 export const tint = (el, color) => { el.style.setProperty("--c", color); return el; };
 /** Auswahl nebeneinander. Die neue Wahl ist sofort zu sehen, auch wenn die Daten dazu noch laden. */
 export function seg(label, items, current, pick) {
-  const mark = value => buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(items[i][0] === value)));
+  let place = null;
+  const mark = value => { buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(items[i][0] === value))); place?.(); };
   const buttons = items.map(([v, t]) => h("button", { type: "button", onclick: () => { mark(v); return pick(v)?.catch?.(e => { mark(current); throw e; }); } }, t));
   mark(current);
-  return h("div.seg", { role: "group", "aria-label": label }, ...buttons);
+  const box = h("div.seg", { role: "group", "aria-label": label }, ...buttons);
+  place = glide(box, label, () => buttons.find(b => b.ariaPressed === "true"));
+  return box;
 }
 export const tone = v => v == null || Math.abs(v) < .005 ? "" : v > 0 ? ".up" : ".down";
 export const delta = (v, text) => h("span" + tone(v), {}, text);
