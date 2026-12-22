@@ -1,10 +1,10 @@
 import { say, message, lang, choose, LANGS } from "./i18n.js";
 import { act, api, passkeyCreate, h, day, clock, sleep, toast, store } from "./util.js";
 import { form, gate, codeField, recovery, strong, warning, automaticWarning, footer } from "./auth.js";
-import { I, icon, opening, seg, waiting } from "./ui.js";
+import { I, icon, opening, seg, sure, waiting } from "./ui.js";
 import { appsCard } from "./apps.js";
 import { pluginsCard } from "./plugins.js";
-import { accountCard, serviceCard } from "./service.js";
+import { accountCard } from "./service.js";
 const dialog = document.getElementById("dialog");
 
 let names = null;
@@ -49,8 +49,6 @@ function bankSetup(bank, again, ctx) {
 }
 
 const card = (title, ...kids) => h("section.card", {}, h("h2", {}, title), ...kids);
-/** Knopf für etwas, das sich nicht zurücknehmen lässt: erst der zweite Druck zählt. */
-const sure = (label, question, fn) => { const b = h("button.text", { onclick: async () => { if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = question; return; } await fn(); } }, label); return b; };
 
 function brokerCard(tr, again, ctx) {
   const out = h("div"), live = tr && tr.status !== "file";
@@ -139,26 +137,6 @@ function privacyCard(strict, again) {
     h("p.small.muted", {}, strict ? say("Nur mit Login: Der Schlüssel öffnet sich erst mit deinem Datenpasswort. Aktualisiert wird, wenn du die App offen hast.") : say("Automatisch: Der Server hat den Schlüssel und aktualisiert alle 15 Minuten, auch wenn du nicht da bist.")), box);
 }
 
-// ---------- Nutzer ----------
-function peopleCard(people, again) {
-  const box = h("div"), who = u => u.open ? say("Konto {0}", u.id) : u.name;
-  const permit = u => box.replaceChildren(h("h3", {}, who(u)), h("p.small.muted", {}, say("Beides ist für andere aus, weil dein Server dann ihre Bankdaten abruft. Dafür brauchst du als Anbieter vielleicht eine Erlaubnis.")),
-    ...[["bank", say("Bankverbindung")], ["tr", "Trade Republic"]].map(([k, name]) => h("label.switch", {}, h("span.grow", {}, name), h("input", { type: "checkbox", role: "switch", checked: u.allow.includes(k), onchange: act(async () => {
-      const allow = u.allow.includes(k) ? u.allow.filter(x => x !== k) : [...u.allow, k]; await strong(() => api(`/users/${u.id}/allow`, { features: allow }, "PUT")); u.allow = allow; }) }))));
-  const link = (name, r) => box.replaceChildren(h("p", {}, say("Schick diesen Link an {0}. Er gilt {1} Tage und nur einmal.", name, r.days)), h("p.key", {}, r.url),
-    h("button.text", { onclick: act(async () => { await navigator.clipboard.writeText(r.url); toast(say("Link kopiert.")); }) }, say("Link kopieren")));
-  return card(say("Nutzer"), h("p.muted", {}, say("Jeder hat einen eigenen Login, eigene Daten und eigene Zugänge zu Banken und KI. Niemand sieht in der App die Daten der anderen, außer jemand teilt selbst etwas mit einem Freund.")),
-    h("ul.rows", {}, ...people.users.map(u => h("li.row.wrap", {}, h("span.grow", {}, who(u), u.open ? h("small", {}, say("selbst registriert")) : null, h("small", {}, u.seen ? say("zuletzt aktiv am {0}", day(u.seen)) : say("gerade nicht angemeldet"))),
-      h("button.text", { onclick: () => permit(u) }, say("Freigaben")),
-      h("button.text", { onclick: act(async () => link(who(u), await strong(() => api("/invites", { user: u.id })))) }, say("Neuer Login")),
-      sure(say("Löschen"), say("Alles löschen?"), async () => { await strong(() => api("/users/" + u.id, null, "DELETE")); again(); }))),
-      ...people.invites.map(i => h("li.row", {}, h("span.grow", {}, i.name, h("small", {}, i.user ? say("neuer Login, Link gilt bis {0}", day(i.until)) : say("eingeladen, Link gilt bis {0}", day(i.until)))),
-        h("button.text", { onclick: act(async () => { await api("/invites/" + i.id, null, "DELETE"); again(); }) }, say("Zurückziehen"))))),
-    form([h("label", {}, "Name", h("input", { name: "name", autocomplete: "off", maxlength: 40, required: true }))], say("Einladen"), async (fd, el) => {
-      const name = fd.get("name"), r = await strong(() => api("/invites", { name })); el.reset(); link(name, r); }),
-    box);
-}
-
 // ---------- Erste Schritte ----------
 /** Führt neue Nutzer durch ihre eigenen Zugänge. Nichts davon kommt vom Besitzer. */
 export async function welcome(done, off, step = +(store("welcome") || 0)) {
@@ -186,13 +164,13 @@ export async function welcome(done, off, step = +(store("welcome") || 0)) {
 /** ctx: { off, data(), load(), follow(), refresh(), logout(), byHand() } */
 export async function openSettings(ctx) {
   const top = dialog.open && dialog.firstChild?.dataset.page === "settings" ? dialog.scrollTop : 0;
-  const got = await opening(say("Einstellungen"), () => Promise.all([api("/passkeys"), api("/ai"), api("/bank"), api("/privacy"), api("/users").then(async p => [p, p.owner ? await api("/service") : null]), api("/apps"), api("/state")]));
+  const got = await opening(say("Einstellungen"), () => Promise.all([api("/passkeys"), api("/ai"), api("/bank"), api("/privacy"), api("/apps"), api("/state")]));
   if (!got) return;
-  const [keys, ai, bank, privacy, [people, service], apps, { documents }] = got, has = k => !ctx.off.includes(k);
+  const [keys, ai, bank, privacy, apps, { documents, owner }] = got, has = k => !ctx.off.includes(k);
   const areas = ctx.data().areas, daily = areas.includes("daily"), again = () => openSettings(ctx), tr = ctx.data().accounts.find(a => a.id === "tr");
   dialog.replaceChildren(h("div.sheet", { "data-page": "settings" }, h("header.bar", {}, h("h1", {}, say("Einstellungen")), h("button.done", { onclick: () => dialog.close() }, say("Fertig"))),
     areasCard(areas, again, ctx), has("tr") ? brokerCard(tr, again, ctx) : null, daily && has("bank") ? bankCard(bank, again, ctx) : null, daily ? csvCard(bank, again, ctx) : null, fileCard(again, ctx), has("ai") ? aiCard(ai, again) : null, has("apps") ? appsCard(apps, card, sure, again) : null, pluginsCard(card, ctx.plugins),
-    people.owner ? peopleCard(people, again) : null, service ? serviceCard(service, card, again) : null,
+    owner ? card(say("Verwaltung"), h("p.muted", {}, say("Nutzer, Registrierung, Sicherungen, Fehler und Protokoll deiner Installation.")), h("a.more", { href: "/admin" }, say("Verwaltung öffnen"), icon(I.go))) : null,
     privacyCard(privacy.strict, again),
     card(say("Sprache"), seg(say("Sprache"), LANGS, lang, choose), ai.ready ? h("p.small.muted", {}, say("Neue KI-Texte schreibt Claude ab jetzt in dieser Sprache.")) : null),
     card(say("Sicherheit"), h("ul.rows", {}, ...keys.map(k => h("li.row", {}, h("span.grow", {}, k.name, h("small", {}, say("seit {0}", day(k.created)))),
@@ -202,7 +180,7 @@ export async function openSettings(ctx) {
         await api("/passkeys/finish", { flow, credential: await passkeyCreate(options), name: fd.get("name") }); again(); }),
       h("button.text", { onclick: act(async () => { const r = await strong(() => api("/recovery", {})); dialog.replaceChildren(h("div.sheet", {}, h("h1", {}, say("Neue Codes")), ...recovery(r.recovery), h("button.primary", { onclick: again }, say("Gespeichert")))); }) }, say("Neue Wiederherstellungscodes")),
       h("button.text", { onclick: act(async () => { await api("/logout/others", {}); toast(say("Alle anderen Geräte sind abgemeldet.")); }) }, say("Andere Geräte abmelden")),
-      h("button.text", { onclick: act(async () => { await api("/logout", {}); ctx.logout(); }) }, say("Abmelden"))), accountCard(people.owner, card, sure, ctx), footer(documents)));
+      h("button.text", { onclick: act(async () => { await api("/logout", {}); ctx.logout(); }) }, say("Abmelden"))), accountCard(owner, ctx), footer(documents)));
   // Nach einer Änderung bleibt man dort, wo man war.
   dialog.scrollTop = top;
 }

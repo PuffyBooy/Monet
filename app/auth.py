@@ -29,7 +29,7 @@ from webauthn.helpers.structs import (
     UserVerificationRequirement,
 )
 
-from . import areas, config, db, service
+from . import areas, config, db, journal, service
 
 COOKIE = "__Host-monet"
 FLOW_SECONDS = 300
@@ -182,6 +182,7 @@ def _check_second_factor(user: int, code: str) -> None:
     elif clean and db.login.q("DELETE FROM recovery WHERE hash=? AND user=? RETURNING hash", digest(clean), user):
         return
     _fail(f"code:{user}")
+    journal.note("failed", user)
     raise HTTPException(401, "Der Code stimmt nicht oder wurde schon verwendet.")
 
 
@@ -209,6 +210,8 @@ def invite(name: str, user: int | None = None) -> str:
             row = db.login.one("SELECT name FROM users WHERE id=? AND id<>?", user, db.OWNER)
             if not row:
                 raise HTTPException(404, "Diesen Nutzer gibt es nicht mehr.")
+            if service.blocked(user):
+                raise HTTPException(400, "Entsperre das Konto zuerst.")
             name = row["name"]
         db.login.q("INSERT INTO invites(hash,name,user,until) VALUES(?,?,?,?)", digest(token), name, user, now + INVITE_DAYS * 86400)
     return f"{config.ORIGIN}/#{token}"
@@ -300,6 +303,7 @@ def setup_finish(fid: str, credential: dict, code: str, name: str, password: str
         service.record(user, f["consent"])
         if f["choose"] and automatic:
             service.record_automatic(user)
+        journal.note("joined" if new else "renewed", user)
     _flows.pop(fid, None)
     if key and user == db.OWNER:
         old = db.decrypt(db.login.one("SELECT key FROM users WHERE id=?", user)["key"])
@@ -319,7 +323,7 @@ def people() -> dict:
     """Für den Besitzer: wer dabei ist und welche Einladungen offen sind. Beträge und Konten stehen hier nie."""
     return {
         "users": [dict(r) | {"allow": [f for f in r["allow"].split(",") if f]} for r in db.login.q(
-            "SELECT id, name, created, open, allow, (SELECT MAX(seen) FROM sessions WHERE user=users.id) seen FROM users WHERE id<>? ORDER BY id", db.OWNER)],
+            "SELECT id, name, created, open, allow, blocked, (SELECT MAX(seen) FROM sessions WHERE user=users.id) seen FROM users WHERE id<>? ORDER BY id", db.OWNER)],
         "invites": [dict(r) for r in db.login.q("SELECT id, name, user, until FROM invites WHERE until>? ORDER BY id", int(time.time()))],
     }
 
@@ -336,7 +340,9 @@ def login_passkey(fid: str, credential: dict) -> dict:
     challenge = f.pop("challenge", None)
     if not challenge:
         raise HTTPException(400, "Der Vorgang ist abgelaufen. Bitte neu starten.")
-    f["user"] = _verify_passkey(credential, challenge)
+    user = _verify_passkey(credential, challenge)
+    _refuse_blocked(user)
+    f["user"] = user
     return {"ok": True}
 
 
@@ -351,6 +357,7 @@ def login_code(fid: str, code: str, response: Response) -> dict:
         return {"locked": True}
     _flows.pop(fid, None)
     _start_session(f["user"], response)
+    journal.note("login", f["user"])
     return {"locked": False}
 
 
@@ -363,10 +370,12 @@ def login_unlock(fid: str, password: str, response: Response) -> dict:
     key = _open_lock(f["user"], password)
     if not key:
         _fail(f"password:{f['user']}")
+        journal.note("failed", f["user"])
         raise HTTPException(401, "Das Datenpasswort stimmt nicht.")
     _flows.pop(fid, None)
     db.unlock(f["user"], key)
     _start_session(f["user"], response, key)
+    journal.note("login", f["user"])
     return {"ok": True}
 
 
@@ -457,10 +466,18 @@ def make_automatic(request: Request, sess) -> dict:
 
 # --- Sitzungen ---------------------------------------------------------------
 
+def _refuse_blocked(user: int) -> None:
+    if service.blocked(user):
+        raise HTTPException(403, "Dieses Konto ist gesperrt. Wende dich an den Betreiber.")
+
+
 def _start_session(user: int, response: Response, key: str | None = None) -> None:
     token, now = secrets.token_urlsafe(32), int(time.time())
-    db.login.q("INSERT INTO sessions VALUES(?,?,?,?,?,?)", digest(token), user, now, now, now,
-               token_box(token).encrypt(key.encode()).decode() if key else None)
+    with db.login.tx():
+        # Gesperrt werden kann auch mitten in der Anmeldung.
+        _refuse_blocked(user)
+        db.login.q("INSERT INTO sessions VALUES(?,?,?,?,?,?)", digest(token), user, now, now, now,
+                   token_box(token).encrypt(key.encode()).decode() if key else None)
     response.set_cookie(COOKIE, token, max_age=config.SESSION_MAX_DAYS * 86400,
                         httponly=True, secure=True, samesite="strict", path="/")
 

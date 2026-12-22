@@ -140,11 +140,22 @@ Eine Lücke gefunden? Melde sie bitte über [Security Advisories](https://github
 
 ## Mehrere Nutzer
 
-Eine Installation reicht für eine Familie oder einen Freundeskreis. Wer sie einrichtet, ist der Besitzer und lädt andere unter **Einstellungen → Nutzer** ein. Die Einladung ist ein Link, der sieben Tage und nur einmal gilt.
+Eine Installation reicht für eine Familie oder einen Freundeskreis. Wer sie einrichtet, ist der Besitzer und lädt andere unter **Einstellungen → Verwaltung → Nutzer** ein. Die Einladung ist ein Link, der sieben Tage und nur einmal gilt.
 
-Jeder hat einen eigenen Login, eine eigene verschlüsselte Datenbank und eigene Zugänge zu Trade Republic, Enable Banking und KI. Nichts davon wird geteilt, außer jemand will es selbst, und der Besitzer sieht die Daten der anderen in der App nicht. Er kann Nutzer löschen und einen neuen Login-Link schicken, wenn jemand sein Gerät verliert.
+Jeder hat einen eigenen Login, eine eigene verschlüsselte Datenbank und eigene Zugänge zu Trade Republic, Enable Banking und KI. Nichts davon wird geteilt, außer jemand will es selbst, und der Besitzer sieht die Daten der anderen in der App nicht. Er kann Nutzer sperren und löschen und einen neuen Login-Link schicken, wenn jemand sein Gerät verliert.
 
-Die Bankverbindung und die Anmeldung bei Trade Republic gehen zuerst nur für den Besitzer. Alle anderen lesen Dateien ein. Unter **Freigaben** neben dem Namen schaltet der Besitzer beides für einzelne Personen ein. Der Grund: Ruft dein Server Bankdaten für andere ab, brauchst du dafür vielleicht eine Erlaubnis als Kontoinformationsdienst. Die Zustimmung der Nutzer ersetzt sie nicht. Kläre das bitte vorher.
+Die Bankverbindung und die Anmeldung bei Trade Republic gehen zuerst nur für den Besitzer. Alle anderen lesen Dateien ein. Ein Tipp auf den Namen zeigt die **Freigaben**, dort schaltet der Besitzer beides für einzelne Personen ein. Der Grund: Ruft dein Server Bankdaten für andere ab, brauchst du dafür vielleicht eine Erlaubnis als Kontoinformationsdienst. Die Zustimmung der Nutzer ersetzt sie nicht. Kläre das bitte vorher.
+
+### Verwaltung
+
+Nur der Besitzer sieht sie, unter **Einstellungen → Verwaltung** oder direkt unter `/admin`:
+
+- **Übersicht**: Nutzer, Speicherplatz, letzte Sicherung und Fehler. Von einem Fehler speichert die App nur Art und Stelle im Code, nie Beträge oder Namen.
+- **Nutzer**: einladen, freigeben, sperren, löschen, neuer Login. Gesperrte kommen nicht mehr hinein, ihre Daten bleiben.
+- **System**: Registrierung, Rechtstexte, Version und Code-Plugins.
+- **Protokoll**: wer sich wann angemeldet hat und was geändert wurde, 90 Tage lang, ohne IP-Adressen.
+
+Finanzdaten der anderen kommen dort nicht vor. Heikle Schritte verlangen noch einmal den Passkey, wenn die letzte Bestätigung länger als zehn Minuten her ist.
 
 ### Freunde
 
@@ -154,7 +165,7 @@ Geteilte Werte liegen außerhalb der verschlüsselten Datenbanken, weil ein Freu
 
 ### Andere sich registrieren lassen
 
-Ohne Einladung kommt niemand herein. Unter **Einstellungen → Registrierung** kann der Besitzer die App öffnen, zum Beispiel für eine geschlossene Alpha:
+Ohne Einladung kommt niemand herein. Unter **Einstellungen → Verwaltung → System** kann der Besitzer die App öffnen, zum Beispiel für eine geschlossene Alpha:
 
 1. Datenschutz, Nutzungsbedingungen und Impressum hinterlegen. Für alle drei gibt es Entwürfe auf Deutsch und Englisch. Sie sind nicht rechtlich geprüft und haben Stellen, die du ausfüllen musst.
 2. **Mit Code** wählen und den Link an die Testpersonen schicken. **Für alle** öffnet die App für jeden im Internet.

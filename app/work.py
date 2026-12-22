@@ -23,7 +23,7 @@ def start(name: str, job, *args) -> None:
         except db.Locked:
             log.info("%s abgebrochen, die Daten sind gesperrt", name)
         except Exception:
-            log.exception("%s fehlgeschlagen", name)
+            log.exception("Arbeit im Hintergrund fehlgeschlagen: %s", name)
         finally:
             with _lock:
                 running[name] -= 1

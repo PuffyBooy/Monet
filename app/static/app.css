@@ -36,7 +36,7 @@ svg{display:block}.icon svg,.tabs svg,.more svg,.primary svg,.row>svg:not(.spark
 /* Abschnitte */
 .card{display:flex;flex-direction:column;gap:14px;min-width:0}
 .head{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:30px}
-.more{display:flex;align-items:center;gap:2px;color:var(--accent);font-weight:600;font-size:15px;min-height:44px;margin:-8px 0}.more svg{width:16px;height:16px}
+.more{display:flex;align-items:center;gap:2px;color:var(--accent);font-weight:600;font-size:15px;min-height:44px;margin:-8px 0}a.more{text-decoration:none}.more svg{width:16px;height:16px}
 .sub{display:flex;flex-wrap:wrap;gap:2px 8px;margin-top:-14px;font-weight:600}
 .total{font-size:40px;line-height:46px;font-weight:700;letter-spacing:-.04em;white-space:nowrap}
 .big{font-size:62px;line-height:1.04;letter-spacing:-.05em;margin-left:-3px}.big small{font-size:.5em;letter-spacing:-.03em}.big.mid{font-size:52px}.big.tiny{font-size:40px}

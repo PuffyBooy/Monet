@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.routing import Route
 
-from . import actions, areas, assets, auth, bank, config, connector, dates, db, depot, engine, extensions, friends, goals, logos, importer, oauth, plugins, quotes, review, service, spending, statement, texts, traderepublic, transfer, valuation, work, xray
+from . import actions, admin, areas, assets, auth, bank, config, connector, dates, db, depot, engine, errors, extensions, friends, goals, journal, logos, importer, oauth, plugins, quotes, review, service, spending, statement, texts, traderepublic, transfer, valuation, work, xray
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 log = logging.getLogger("app")
@@ -55,6 +55,7 @@ async def _lock_loop():
         await asyncio.sleep(60)
         try:
             await asyncio.to_thread(db.lock_idle)
+            await asyncio.to_thread(errors.flush)
         except Exception:
             log.exception("Sperren fehlgeschlagen")
 
@@ -72,13 +73,14 @@ async def _loop():
 
     while True:
         await asyncio.gather(*(run(_update, user) for user in db.users() if not db.strict(user) and service.active(user)))
-        for job in (service.tidy, db.backup):
+        for job in (service.tidy, journal.tidy, errors.tidy, db.backup):
             await run(job)
         await asyncio.sleep(config.SYNC_MINUTES * 60)
 
 
 @contextlib.asynccontextmanager
 async def lifespan(_: FastAPI):
+    errors.watch()
     db.init()
     extensions.init()
     tasks = [asyncio.create_task(_loop()), asyncio.create_task(_lock_loop())]
@@ -88,6 +90,7 @@ async def lifespan(_: FastAPI):
         task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await task
+    errors.flush()
 
 
 MAX_BODY = 5_000_000
@@ -292,7 +295,7 @@ def state(request: Request):
     if not sess:
         return {"setup": auth.is_set_up(), "authed": False, "lang": None, "mode": service.settings()["mode"], "documents": service.outline()}
     with db.as_user(sess["user"]):
-        return {"setup": True, "authed": True, "lang": db.get("language"), "welcome": db.get("welcome", False), "off": service.off(sess["user"]),
+        return {"setup": True, "authed": True, "lang": db.get("language"), "welcome": db.get("welcome", False), "off": service.off(sess["user"]), "owner": sess["user"] == db.OWNER,
                 "documents": service.outline(), "confirm": service.pending(sess["user"])}
 
 
@@ -424,7 +427,9 @@ def users(sess=Depends(auth.require)):
 def invite(body: Invite, _=Depends(auth.require_owner_recent)):
     if body.user is None and not body.name.strip():
         raise HTTPException(400, "Bitte einen Namen eingeben.")
-    return {"url": auth.invite(body.name.strip(), body.user), "days": auth.INVITE_DAYS}
+    url = auth.invite(body.name.strip(), body.user)
+    journal.note("link", body.user) if body.user else journal.note("invited", db.OWNER)
+    return {"url": url, "days": auth.INVITE_DAYS}
 
 
 @app.delete("/api/invites/{invite_id}")
@@ -436,7 +441,16 @@ def invite_delete(invite_id: int, _=Depends(auth.require_owner)):
 @app.put("/api/users/{user_id}/allow")
 def user_allow(user_id: int, body: Allow, _=Depends(auth.require_owner_recent)):
     """Schaltet einzelne Anbindungen für einen Nutzer frei, die für alle anderen aus sind."""
+    if user_id not in db.users():
+        raise HTTPException(404, "Diesen Nutzer gibt es nicht mehr.")
     service.allow(user_id, body.features)
+    journal.note("allowed", user_id, ",".join(sorted(set(body.features))))
+    return {"ok": True}
+
+
+@app.put("/api/users/{user_id}/blocked")
+def user_block(user_id: int, body: Switch, _=Depends(auth.require_owner_recent)):
+    service.block(user_id, body.on)
     return {"ok": True}
 
 
@@ -444,7 +458,9 @@ def user_allow(user_id: int, body: Allow, _=Depends(auth.require_owner_recent)):
 def user_delete(user_id: int, _=Depends(auth.require_owner_recent)):
     if user_id == db.OWNER:
         raise HTTPException(400, "Der Besitzer kann nicht gelöscht werden.")
-    db.remove_user(user_id)
+    if user_id in db.users():
+        db.remove_user(user_id)
+        journal.note("deleted", db.OWNER, str(user_id))
     return {"ok": True}
 
 
@@ -457,18 +473,25 @@ def service_view(_=Depends(auth.require_owner)):
 
 @app.put("/api/service")
 def service_change(body: Service, _=Depends(auth.require_owner_recent)):
-    return service.configure(body.model_dump(exclude_none=True))
+    new = service.configure(body.model_dump(exclude_none=True))
+    if body.mode:
+        journal.note("mode", db.OWNER, body.mode)
+    return new
 
 
 @app.post("/api/service/code")
 def service_code(_=Depends(auth.require_owner_recent)):
     """Ein neuer Registrierungscode, der alte gilt nicht mehr."""
-    return service.configure({"code": ""})
+    new = service.configure({"code": ""})
+    journal.note("code", db.OWNER)
+    return new
 
 
 @app.put("/api/service/documents/{kind}")
 def document_save(kind: str, body: Document, _=Depends(auth.require_owner_recent)):
-    return service.publish(kind, body.de, body.en)
+    new = service.publish(kind, body.de, body.en)
+    journal.note("text", db.OWNER, kind)
+    return new
 
 
 @app.get("/api/documents/{kind}")
@@ -485,6 +508,19 @@ def consent(body: Register, sess=Depends(auth.require)):
     return {"ok": True}
 
 
+# --- Verwaltung, nur für den Besitzer --------------------------------------------------
+
+@app.get("/api/admin")
+def admin_view(_=Depends(auth.require_owner)):
+    return admin.overview()
+
+
+@app.delete("/api/admin/errors")
+def admin_clear(_=Depends(auth.require_owner)):
+    errors.clear()
+    return {"ok": True}
+
+
 # --- Eigenes Konto ------------------------------------------------------------------
 
 @app.get("/api/export")
@@ -498,6 +534,7 @@ def account_delete(response: Response, sess=Depends(auth.require_recent)):
         raise HTTPException(400, "Der Besitzer kann nicht gelöscht werden.")
     bank.leave()
     db.remove_user(sess["user"])
+    journal.note("left", db.OWNER, str(sess["user"]))
     response.delete_cookie(auth.COOKIE, path="/", secure=True, httponly=True, samesite="strict")
     return {"ok": True}
 
@@ -1068,6 +1105,7 @@ def health():
 @app.get("/privacy")
 @app.get("/terms")
 @app.get("/imprint")
+@app.get("/admin")
 def index():
     return FileResponse(STATIC / "index.html")
 

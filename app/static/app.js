@@ -13,6 +13,7 @@ import { consent } from "./apps.js";
 import { newDepot, openDepot } from "./depot.js";
 import { loadExtras, openPlugins, tilesCard } from "./plugins.js";
 import { useTheme } from "./theme.js";
+import { showAdmin } from "./admin.js";
 import { openSettings, welcome } from "./settings.js";
 
 const app = document.getElementById("app"), dialog = document.getElementById("dialog");
@@ -327,6 +328,7 @@ async function start() {
   // Der Server braucht die Sprache für die Texte von Claude.
   if (!s.lang || store("langsync")) { await api("/language", { lang }, "PUT"); store("langsync", ""); }
   if (location.pathname === "/connect") return consent();
+  if (page === "admin") { if (s.owner) return showAdmin(); history.replaceState(null, "", "/"); }
   const link = connected();
   link?.catch(() => {});
   if (!s.welcome) {
@@ -341,7 +343,7 @@ async function start() {
   clearInterval(timer); timer = setInterval(() => document.visibilityState === "visible" && refresh(true), 300_000);
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && data) refresh(true); });
-addEventListener("loggedout", () => { if (data) logout(); });
+addEventListener("loggedout", () => { if (data || location.pathname === "/admin") logout(); });
 let resize, width = innerWidth; addEventListener("resize", () => { if (innerWidth === width) return; width = innerWidth; clearTimeout(resize); resize = setTimeout(render, 120); });
 // Erst mit diesem Zuhörer zeigt Safari am iPhone den gedrückten Zustand sofort.
 document.addEventListener("touchstart", () => {}, { passive: true });

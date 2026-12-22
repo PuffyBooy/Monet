@@ -12,7 +12,7 @@ import time
 
 from fastapi import HTTPException
 
-from . import db
+from . import db, journal
 
 # Rechtstexte. Die in CONFIRM bestätigt jeder außer dem Besitzer, bei einer neuen Fassung noch einmal.
 KINDS = ("privacy", "terms", "imprint")
@@ -95,16 +95,39 @@ def allowed(feature: str) -> bool:
     return feature not in off(db.current())
 
 
+def blocked(user: int) -> bool:
+    row = db.login.one("SELECT blocked FROM users WHERE id=?", user)
+    return bool(row and row["blocked"])
+
+
+def block(user: int, on: bool) -> None:
+    """Gesperrte kommen nicht mehr hinein, auch nicht mit verbundenen Apps. Ihre Daten bleiben."""
+    if user == db.OWNER:
+        raise HTTPException(400, "Der Besitzer kann nicht gesperrt werden.")
+    with db.login.tx():
+        if not db.login.q("UPDATE users SET blocked=? WHERE id=? RETURNING id", int(on), user):
+            raise HTTPException(404, "Diesen Nutzer gibt es nicht mehr.")
+        if on:
+            for table in ("sessions", "invites"):
+                db.login.q(f"DELETE FROM {table} WHERE user=?", user)
+        journal.note("blocked" if on else "unblocked", user)
+    if on:
+        db.lock(user)
+
+
 def active(user: int) -> bool:
-    """Wer sich selbst registriert hat und nicht mehr angemeldet ist, wird im Hintergrund nicht aktualisiert."""
+    """Gesperrte und selbst Registrierte, die nicht mehr angemeldet sind, werden im Hintergrund nicht aktualisiert."""
+    if blocked(user):
+        return False
     return not registered(user) or db.login.one("SELECT 1 FROM sessions WHERE user=? UNION SELECT 1 FROM apps WHERE user=?", user, user) is not None
 
 
 def tidy() -> None:
     """Leere Konten, die seit Tagen niemand benutzt, geben ihren Platz wieder frei."""
-    for row in db.login.q("SELECT id FROM users WHERE open=1 AND created<?", int(time.time()) - EMPTY_DAYS * 86400):
+    for row in db.login.q("SELECT id FROM users WHERE open=1 AND blocked=0 AND created<?", int(time.time()) - EMPTY_DAYS * 86400):
         if not active(row["id"]) and db.is_empty(row["id"]):
             db.remove_user(row["id"])
+            journal.note("expired", db.OWNER, str(row["id"]))
 
 
 # --- Rechtstexte und Zustimmung --------------------------------------------------------

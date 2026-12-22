@@ -5,6 +5,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY app app
 RUN chmod -R a+rX app
 RUN useradd --uid 10001 --no-create-home app && mkdir /data && chown app /data
+# Zum Schluss, damit ein neuer Stand nicht alles neu installiert.
+ARG VERSION=
+ENV VERSION=$VERSION
 USER app
 ENV DATA_DIR=/data PYTHONUNBUFFERED=1 HOME=/tmp
 EXPOSE 8000
