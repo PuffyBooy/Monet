@@ -829,13 +829,12 @@ def analysis_remove(thread: int, _=Depends(auth.require)):
 
 @app.get("/api/goals")
 def goal_list(_=Depends(auth.require)):
-    return {"goals": goals.listing(engine.value_now()["value"]), "sources": goals.SOURCES, "rate": engine.saving_rate()}
+    return goals.view(engine.value_now()["value"]) | {"sources": goals.SOURCES, "rate": engine.saving_rate(), "can_cut": cutout.ready()}
 
 
 @app.post("/api/goals")
 def goal_add(body: actions.Goal, _=Depends(auth.require)):
-    actions.save_goal(None, body)
-    return {"ok": True}
+    return {"id": actions.save_goal(None, body)}
 
 
 @app.put("/api/goals/{goal_id}")
@@ -847,6 +846,36 @@ def goal_edit(goal_id: int, body: actions.Goal, _=Depends(auth.require)):
 @app.delete("/api/goals/{goal_id}")
 def goal_delete(goal_id: int, _=Depends(auth.require)):
     goals.remove(goal_id)
+    return {"ok": True}
+
+
+@app.get("/api/goals/{goal_id}/photo")
+def goal_photo(goal_id: int, _=Depends(auth.require)):
+    if not (image := goals.photo(goal_id)):
+        raise HTTPException(404, "Dieses Foto gibt es nicht mehr.")
+    return {"image": image}
+
+
+@app.post("/api/goals/{goal_id}/photo")
+def goal_photo_add(goal_id: int, file: UploadFile = File(), whole: Annotated[bool, Form()] = False, sess=Depends(auth.require)):
+    """Freigestellt, wenn das geht. Eine Reise oder eine Wohnung hat keinen einzelnen Gegenstand, dort bleibt das ganze Foto."""
+    auth.slow_down("photo", str(sess["user"]), 30, 3600)
+    actions.goal(goal_id)
+    photo, cut = file.file.read(), not whole and cutout.ready()
+    try:
+        try:
+            picture = cutout.cut(photo) if cut else cutout.keep(photo)
+        except cutout.Nothing:
+            picture, cut = cutout.keep(photo), False
+    except cutout.Unavailable as e:
+        raise HTTPException(400, str(e)) from None
+    actions.goal(goal_id)
+    return goals.set_photo(goal_id, picture, cut)
+
+
+@app.delete("/api/goals/{goal_id}/photo")
+def goal_photo_delete(goal_id: int, _=Depends(auth.require)):
+    goals.remove_photo(goal_id)
     return {"ok": True}
 
 

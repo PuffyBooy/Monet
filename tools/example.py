@@ -54,7 +54,7 @@ def build(today: date, lang: str = "de") -> dict:
             {"id": "example-giro", "name": name("Beispielkonto"), "kind": "giro", "cash": 3240.5, "as_of": now, "trades": [], "cash_days": {}},
         ],
         "spending": {"example-giro": spending},
-        "goals": [{"name": name("Eigene Wohnung"), "target": 60000, "source": "depot", "monthly": 300, "rate": 5}],
+        "goals": [{"name": name("Eigene Wohnung"), "target": 60000, "steps": [{"name": "", "amount": 70000}], "source": "depot", "monthly": 300, "rate": 5}],
     }
 
 

@@ -23,6 +23,10 @@ class Unavailable(Exception):
     pass
 
 
+class Nothing(Unavailable):
+    """Auf dem Foto ist kein einzelner Gegenstand."""
+
+
 def ready() -> bool:
     return config.CUTOUT_MODEL.is_file()
 
@@ -31,21 +35,30 @@ def cut(photo: bytes) -> dict:
     """Liefert image (WebP, Base64), width, height und color, die kräftigste Farbe des Gegenstands."""
     if not ready():
         raise Unavailable("Auf diesem Server ist das Freistellen von Fotos nicht eingerichtet.")
+    return _run(photo, str(config.CUTOUT_MODEL.resolve()))
+
+
+def keep(photo: bytes) -> dict:
+    """Wie cut(), aber mit dem ganzen Foto. Auch hier öffnet nur der eigene Prozess die fremde Datei."""
+    return _run(photo, "")
+
+
+def _run(photo: bytes, model: str) -> dict:
     if not _one.acquire(timeout=60):
         raise Unavailable("Gerade werden andere Fotos freigestellt. Bitte versuch es gleich noch einmal.")
     try:
         # Nur das Nötigste aus der Umgebung, der Prozess braucht keine Zugänge.
         env = {k: os.environ[k] for k in ("PATH", "HOME", "LD_LIBRARY_PATH", "SYSTEMROOT") if k in os.environ}
-        done = subprocess.run([sys.executable, "-m", "app.cutout", str(config.CUTOUT_MODEL.resolve())], input=photo,
+        done = subprocess.run([sys.executable, "-m", "app.cutout", model], input=photo,
                               capture_output=True, timeout=90, cwd=Path(__file__).parent.parent, env=env)
     except subprocess.TimeoutExpired:
         raise Unavailable("Das Freistellen hat zu lange gedauert. Bitte versuch es noch einmal.") from None
     finally:
         _one.release()
     if done.returncode == NOTHING:
-        raise Unavailable("Auf dem Foto ist kein einzelner Gegenstand zu erkennen. Am besten klappt es, wenn er ganz im Bild ist und der Hintergrund ruhig.")
+        raise Nothing("Auf dem Foto ist kein einzelner Gegenstand zu erkennen. Am besten klappt es, wenn er ganz im Bild ist und der Hintergrund ruhig.")
     if done.returncode:
-        raise Unavailable("Das Foto konnte nicht freigestellt werden. Bitte versuch ein anderes.")
+        raise Unavailable("Das Foto konnte nicht freigestellt werden. Bitte versuch ein anderes." if model else "Dieses Foto lässt sich nicht verwenden. Bitte versuch ein anderes.")
     return json.loads(done.stdout)
 
 
@@ -121,16 +134,37 @@ def _color(rgb, alpha) -> str | None:
     return "#" + "".join(f"{round(c * 255):02x}" for c in colorsys.hsv_to_rgb(hue, .7, .85))
 
 
-def _work(model: str, photo: bytes) -> dict:
-    import base64
-
-    import numpy as np
+def _open(photo: bytes):
     from PIL import Image
     image = Image.open(io.BytesIO(photo), formats=["JPEG"])
     if image.width * image.height > MAX_PIXELS:
         sys.exit(1)
     image = image.convert("RGB")
     image.thumbnail((1600, 1600))
+    return image
+
+
+def _pack(image, color: str | None) -> dict:
+    import base64
+
+    from PIL import Image
+    image.thumbnail((SIDE, SIDE), Image.Resampling.LANCZOS)
+    data = io.BytesIO()
+    image.save(data, "WEBP", quality=82, method=5)
+    return {"image": base64.b64encode(data.getvalue()).decode(), "width": image.width, "height": image.height, "color": color}
+
+
+def _whole(photo: bytes) -> dict:
+    import numpy as np
+    image = _open(photo)
+    rgb = np.asarray(image)
+    return _pack(image, _color(rgb, np.ones(rgb.shape[:2], np.float32)))
+
+
+def _work(model: str, photo: bytes) -> dict:
+    import numpy as np
+    from PIL import Image
+    image = _open(photo)
     small = _main_part(_mask(model, image))
     mask = Image.fromarray((small * 255).astype("uint8")).resize(image.size, Image.Resampling.BICUBIC)
     # Schleier weg, Rand etwas nach innen.
@@ -141,14 +175,11 @@ def _work(model: str, photo: bytes) -> dict:
     box = Image.fromarray(((alpha > .1) * 255).astype("uint8")).getbbox()
     if not box:
         sys.exit(NOTHING)
-    out = out.crop(box)
-    out.thumbnail((SIDE, SIDE), Image.Resampling.LANCZOS)
-    data = io.BytesIO()
-    out.save(data, "WEBP", quality=82, method=5)
-    return {"image": base64.b64encode(data.getvalue()).decode(), "width": out.width, "height": out.height, "color": color}
+    return _pack(out.crop(box), color)
 
 
 if __name__ == "__main__":
     with suppress(OSError):
         Path("/proc/self/oom_score_adj").write_text("1000")
-    print(json.dumps(_work(sys.argv[1], sys.stdin.buffer.read())))
+    data = sys.stdin.buffer.read()
+    print(json.dumps(_work(sys.argv[1], data) if sys.argv[1] else _whole(data)))

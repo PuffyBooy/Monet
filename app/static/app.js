@@ -8,7 +8,8 @@ import { I, icon, tint, seg, tone, delta, card, more, chip, glyph, tile, amount,
 import { daily, dailyCard, loadDaily, connected } from "./daily.js";
 import { recapCards, loadReview } from "./review.js";
 import { friends, openFriendLink, staleFriends } from "./friends.js";
-import { goalsCard, calendarCard, hasGoals, loadPlan } from "./plan.js";
+import { calendarCard, loadPlan } from "./plan.js";
+import { goalsCard, hasGoals } from "./goals.js";
 import { askCard, loadAsk } from "./ask.js";
 import { DOCUMENTS, form, gate, showConfirm, showDocument, showLogin, showSetup } from "./auth.js";
 import { consent } from "./apps.js";

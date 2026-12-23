@@ -117,10 +117,12 @@ def belongings():
     return {"belongings": [pick(a, "id", "name", "category", "details", "bought", "price", "value", "gain", "gain_pct", "source", "valued") for a in assets.listing()]}
 
 
-@tool("Savings goals", "Savings goals with target, amount reached, monthly rate, expected yearly return in percent and wanted date.")
+@tool("Savings goals", "Savings goals with target (the minimum needed), steps (higher amounts, without a name it is the wished amount), amount reached, "
+      "monthly rate, expected yearly return in percent and wanted date. counted_twice is money that counts for more than one goal.")
 def savings_goals():
-    keys = ("id", "name", "target", "have", "source", "saved", "monthly", "rate", "due")
-    return {"goals": [pick(g, *keys) for g in goals.listing(engine.value_now()["value"])], "average_monthly_investment": engine.saving_rate(), "sources": goals.SOURCES}
+    keys = ("id", "name", "target", "have", "source", "saved", "monthly", "rate", "due", "steps", "parts")
+    found, known = goals.listing(engine.value_now()["value"]), goals.accounts()
+    return {"goals": [pick(g, *keys) for g in found], "accounts": known, "counted_twice": goals.doubled(found, known), "average_monthly_investment": engine.saving_rate(), "sources": goals.SOURCES}
 
 
 @tool("Calendar", "Coming dividends (estimated from past ones) and savings plan executions.")
@@ -172,13 +174,16 @@ def set_budget(category: SpendingCategory, limit: Annotated[float | None, Field(
 
 
 @tool("Save savings goal", "Create a savings goal, or change one by giving its id. Changing replaces all fields, so read the goal first. "
-      "source says what counts as saved: depot = investments, wallet = bank accounts and cash, all = both, own = the amount in 'saved'.", write=True)
+      "source says what counts as saved: depot = investments, wallet = bank accounts and cash, all = both, own = the amount in 'saved', "
+      "pick = the accounts in 'parts' plus 'saved'. For each account, part is all, cash, titles (securities only) or amount (at most that amount). "
+      "target is the minimum needed, steps are higher amounts such as the wished one.", write=True)
 def save_savings_goal(name: Annotated[str, Field(min_length=1, max_length=60)], target: Annotated[float, Field(gt=0, lt=1e8)], source: Source,
                       saved: Annotated[float, Field(ge=0, lt=1e8)] = 0, monthly: Annotated[float, Field(ge=0, lt=1e6)] = 0,
-                      rate: Annotated[float, Field(ge=0, le=15, description="Expected yearly return in percent")] = 0, due: Day | None = None, id: int | None = None):
-    if id is not None and not db.one("SELECT 1 FROM goals WHERE id=?", id):
-        raise HTTPException(404, "Dieses Sparziel gibt es nicht.")
-    actions.save_goal(id, actions.Goal(name=name, target=target, source=source, saved=saved, monthly=monthly, rate=rate, due=due))
+                      rate: Annotated[float, Field(ge=0, le=15, description="Expected yearly return in percent")] = 0, due: Day | None = None,
+                      steps: Annotated[list[actions.Step], Field(max_length=goals.MAX_STEPS)] = [], parts: Annotated[list[actions.Part], Field(max_length=100)] = [], id: int | None = None):
+    if {p.account for p in parts} - {a["id"] for a in goals.accounts()}:
+        raise HTTPException(400, "Eines dieser Konten gibt es nicht.")
+    actions.save_goal(id, actions.Goal(name=name, target=target, source=source, saved=saved, monthly=monthly, rate=rate, due=due, steps=steps, parts=parts))
 
 
 @tool("Delete savings goal", "Delete a savings goal by its id.", write=True, deletes=True)

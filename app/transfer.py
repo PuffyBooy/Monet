@@ -4,14 +4,16 @@ import math
 import time
 from datetime import date
 
-from . import db, friends, plugins, service
+from . import db, friends, goals, plugins, service
 from .importer import MAX_INSTRUMENTS, ImportFailed
 
 # Kurse und Fondsinhalte fehlen, die lädt jede App selbst.
-TABLES = ("accounts", "instruments", "positions", "trades", "cash_days", "snapshots", "held", "assets", "asset_values", "asset_photos", "tx", "goals", "reviews", "analyses", "rules")
+TABLES = ("accounts", "instruments", "positions", "trades", "cash_days", "account_days", "snapshots", "held", "assets", "asset_values", "asset_photos", "tx",
+          "goals", "goal_saved", "goal_photos", "reviews", "analyses", "rules")
 # Zugänge zu Banken, Trade Republic und KI stehen hier absichtlich nicht.
 SETTINGS = {"language": str, "areas": list, "budgets": dict, "cash": dict, "not_recurring": list, "plans": list, "plugins": list, "start": dict, "theme": str, "review_auto": bool}
-DAYS, JSON = ("day", "bought", "due"), (("assets", "estimate"), ("reviews", "data"), ("analyses", "data"))
+DAYS = ("day", "bought", "due")
+JSON = {("assets", "estimate"): None, ("reviews", "data"): None, ("analyses", "data"): None, ("goals", "steps"): goals.check_steps, ("goals", "parts"): goals.check_parts}
 
 
 def export(user: int) -> dict:
@@ -38,7 +40,9 @@ def _value(table: str, column, value):
         if column["name"] in DAYS:
             date.fromisoformat(value)
         if (table, column["name"]) in JSON:
-            json.loads(value)
+            found, check = json.loads(value), JSON[table, column["name"]]
+            if check:
+                check(found)
         return value
     if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value) or (column["type"] == "INTEGER" and not isinstance(value, int)):
         raise ValueError

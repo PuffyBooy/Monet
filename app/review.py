@@ -251,7 +251,7 @@ def payload(wanted: str) -> dict:
         rows = lambda key: [{"Name": r["name"], "Ergebnis": r["change"], "Prozent": r["pct"]} for r in d[key]]
         out["Depot"] = {"Wert am Monatsende": d["value"], "Kursergebnis im Monat": d["change"], "Kursergebnis in Prozent": d["pct"], "Geld zugeflossen, negativ ist abgeflossen": d["saved"], "Beste": rows("top"), "Schwächste": rows("flop")}
     if wanted == last_month():
-        out["Sparziele"] = [{"Name": g["name"], "Ziel": g["target"], "Erreicht": g["have"], "Erreicht in Prozent": round(g["have"] / g["target"] * 100, 1)} for g in goals.listing(engine.value_now()["value"])]
+        out["Sparziele"] = [{"Name": g["name"], "Ziel": g["target"], **({"Wunsch darüber": [s["amount"] for s in g["steps"]]} if g["steps"] else {}), "Erreicht": g["have"], "Erreicht in Prozent": round(g["have"] / g["target"] * 100, 1)} for g in goals.listing(engine.value_now()["value"])]
     return out
 
 

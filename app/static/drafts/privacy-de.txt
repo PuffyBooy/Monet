@@ -10,7 +10,7 @@ Monet zeigt dir dein Vermögen und deine Ausgaben an einem Ort. Dieser Text sagt
 
 Welche Daten gespeichert werden
 Anmeldung: der öffentliche Teil deines Passkeys, dein zweiter Faktor, Wiederherstellungscodes als Prüfwert, Zeitpunkte deiner Anmeldungen und Fehlversuche und wann du welcher Fassung dieser Texte zugestimmt hast.
-Vermögen: Depots, Käufe und Verkäufe, Kontostände, Umsätze mit Datum, Betrag, Name und Verwendungszweck, Sachwerte samt freigestellten Fotos, Sparziele und Budgets. Sie stammen aus deinen Eingaben, aus Dateien, die du hochlädst, und aus Konten, die du verbindest, falls das hier angeboten wird.
+Vermögen: Depots, Käufe und Verkäufe, Kontostände, Umsätze mit Datum, Betrag, Name und Verwendungszweck, Sachwerte und Sparziele samt Fotos und Budgets. Sie stammen aus deinen Eingaben, aus Dateien, die du hochlädst, und aus Konten, die du verbindest, falls das hier angeboten wird.
 Freunde: nur wenn du dich mit jemandem verbindest, dein Name und Bild dafür, mit wem du verbunden bist und was du dieser Person zeigst: Tagesergebnisse deines Depots in Prozent, auf Wunsch auch in Euro und die Namen deiner Wertpapiere.
 Zugänge: falls du welche einträgst, zum Beispiel dein Schlüssel für die KI. Sie werden zusätzlich verschlüsselt.
 Technik: Deine IP-Adresse wird kurz im Arbeitsspeicher verwendet, um Angriffe zu bremsen. Die App schreibt kein Protokoll darüber. [Hier ergänzen, was Hoster oder Webserver aufzeichnen]

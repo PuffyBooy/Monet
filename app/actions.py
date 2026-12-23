@@ -1,6 +1,7 @@
 """Alles, was man in Monet eintragen kann. Die Oberfläche und der Connector verwenden dieselben Regeln."""
 import re
 from datetime import date
+from typing import Literal
 
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
@@ -23,6 +24,17 @@ class Cash(BaseModel):
     day: date
 
 
+class Step(BaseModel):
+    name: str = Field("", max_length=40)
+    amount: float = Field(gt=0, lt=1e8)
+
+
+class Part(BaseModel):
+    account: str = Field(min_length=1, max_length=200)
+    part: Literal[*goals.PARTS] = "all"
+    amount: float | None = Field(None, gt=0, lt=1e8)
+
+
 class Goal(BaseModel):
     name: str = Field(min_length=1, max_length=60)
     target: float = Field(gt=0, lt=1e8)
@@ -31,6 +43,8 @@ class Goal(BaseModel):
     monthly: float = Field(0, ge=0, lt=1e6)
     rate: float = Field(0, ge=0, le=15)
     due: date | None = None
+    steps: list[Step] = Field([], max_length=goals.MAX_STEPS)
+    parts: list[Part] = Field([], max_length=100)
 
 
 def category(name: str) -> str:
@@ -59,12 +73,27 @@ def set_budget(name: str, limit: float | None) -> None:
     db.put("budgets", budgets | ({name: limit} if limit else {}))
 
 
-def save_goal(goal_id: int | None, body: Goal) -> None:
+def save_goal(goal_id: int | None, body: Goal) -> int:
     if body.source not in goals.SOURCES:
         raise HTTPException(400, "Unbekannte Quelle.")
     if body.due and body.due.isoformat() <= quotes.vienna_day():
         raise HTTPException(400, "Das Wunschdatum muss in der Zukunft liegen.")
-    goals.save(goal_id, body.name.strip(), body.target, body.source, body.saved, body.monthly, body.rate, body.due.isoformat() if body.due else None)
+    if goal_id is not None:
+        goal(goal_id)
+    if any(s.amount <= body.target for s in body.steps):
+        raise HTTPException(400, "Jede weitere Stufe muss über dem Mindestbetrag liegen.")
+    parts = [p.model_dump() for p in body.parts] if body.source == "pick" else []
+    if body.source == "pick" and not parts and not body.saved:
+        raise HTTPException(400, "Wähle mindestens ein Konto aus.")
+    if len({p["account"] for p in parts}) < len(parts) or any(p["part"] == "amount" and not p["amount"] for p in parts):
+        raise HTTPException(400, "Die Auswahl der Konten stimmt nicht.")
+    return goals.save(goal_id, body.name.strip(), body.target, body.source, body.saved, body.monthly, body.rate, body.due.isoformat() if body.due else None,
+                      [{"name": s.name.strip(), "amount": s.amount} for s in body.steps], parts)
+
+
+def goal(goal_id: int) -> None:
+    if not goals.exists(goal_id):
+        raise HTTPException(404, "Dieses Sparziel gibt es nicht.")
 
 
 def asset(asset_id: int) -> dict:

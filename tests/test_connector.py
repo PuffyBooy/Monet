@@ -162,7 +162,9 @@ def test_writing(two):
     assert connector.call(app, "delete_cash_payment", {"id": paid}) == ("Diese Barzahlung gibt es nicht.", True)
     run(app, "save_savings_goal", name="Rad", target=900, source="own", saved=100)
     goal = run(app, "savings_goals")["goals"][0]
-    run(app, "save_savings_goal", id=goal["id"], name="Rennrad", target=1200, source="own")
+    run(app, "save_savings_goal", id=goal["id"], name="Rennrad", target=1200, source="pick", steps=[{"amount": 1500}], parts=[{"account": "cash"}])
+    assert run(app, "savings_goals")["goals"][0]["steps"] == [{"name": "", "amount": 1500}]
+    assert connector.call(app, "save_savings_goal", {"name": "X", "target": 1, "source": "pick", "parts": [{"account": "weg"}]}) == ("Eines dieser Konten gibt es nicht.", True)
     assert run(app, "savings_goals")["goals"][0]["name"] == "Rennrad"
     run(app, "delete_savings_goal", id=goal["id"])
     thing = run(app, "save_belonging", name="Uhr", category="watch", bought="2025-01-01", price=300)["id"]

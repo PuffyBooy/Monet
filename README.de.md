@@ -33,7 +33,7 @@ Depot, Girokonten, Ausgaben, Sparziele und Sachwerte in einer Web-App, die sich 
 - **Frag deine Zahlen**: Stell in eigenen Worten Fragen zu Depot, Risiko, Ausgaben oder Sparzielen. Claude liest nach und rechnet, und die App prüft jeden Betrag der Antwort gegen deine Daten.
 - **Tagesrückblick**: ein Gemälde passend zum Tag, ein trockener Spruch und ein echtes Zitat, dann Gewinner, Verlierer und der Vergleich mit DAX und S&P 500, für jeden Handelstag seit dem ersten Kauf.
 - **Wochenrückblick**: jeden Sonntag ein neues Gemälde mit einer Pappel je Handelstag, je höher, desto besser lief er. Dazu Gewinner, Verlierer, Ausgaben und was als Nächstes ansteht.
-- **Sparziele**: Fortschritt und Prognose mit einstellbarer Sparrate.
+- **Sparziele**: ein Foto, das sich beim Sparen mit Farbe füllt, Mindest- und Wunschbetrag mit dem, was noch fehlt, der bisherige Verlauf und eine Prognose. Du wählst, welche Konten zählen, auch nur Cash, Wertpapiere oder ein fester Betrag, und die App sagt dir, wenn zwei Ziele dasselbe Geld mitzählen.
 - **Sachwerte**: Motorrad, Uhr oder Technik mit geschätztem Wert und Wertverlust. Schreib der KI dazu, was sich geändert hat, und sie schätzt neu. Mit einem Foto stellt die App den Gegenstand frei, direkt am eigenen Server.
 - **Mehrere Nutzer**: Lade deine Familie ein, jeder mit eigenem Login und getrennten, verschlüsselten Daten.
 - **Freunde**: Vergleicht eure Rendite als Kurven, Boxkampf oder wöchentliche Regatta. Du bestimmst für jeden Freund, ob er Prozente, Beträge, die Namen deiner Aktien oder nichts sieht.
