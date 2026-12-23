@@ -1,6 +1,8 @@
 """Abgleich, Bewertung und Verlauf."""
 import copy
 import logging
+import math
+import statistics
 import threading
 import time
 from bisect import bisect_right
@@ -454,6 +456,40 @@ def history(span: str, everything: bool = True) -> list[dict]:
             money = everyday(p["t"][:10])
             p["value"], p["invested"] = round(p["value"] + value + money, 2), round(p["invested"] + paid + money, 2)
     return points
+
+
+def swing(values: list[float]) -> dict | None:
+    """Schwankung im Jahr und größter Rückgang vom Höchststand, beides in Prozent."""
+    if len(values) < 40:
+        return None
+    moves = [math.log(b / a) for a, b in zip(values, values[1:])]
+    top, worst = values[0], 0.0
+    for v in values:
+        top = max(top, v)
+        worst = min(worst, v / top - 1)
+    return {"volatility_percent": round(statistics.stdev(moves) * math.sqrt(252) * 100, 1), "largest_fall_percent": round(worst * 100, 1)}
+
+
+def longest_lines(lines: dict[str, dict]) -> list[str]:
+    """Titel mit Kursen über fast den ganzen Zeitraum. Es zählt die Dauer und nicht die Zahl der Kurse, denn Krypto hat auch am Wochenende welche."""
+    first = {i: date.fromisoformat(min(days)) for i, days in lines.items() if days}
+    return [i for i in first if (first[i] - min(first.values())).days <= 60]
+
+
+def depot_swing(aid: str) -> float | None:
+    """Wie stark die heutigen Titel eines Depots im letzten Jahr schwankten, in Prozent im Jahr. None, wenn für zu viel davon Kurse fehlen."""
+    held = {r["isin"]: r for r in db.q("SELECT p.isin, p.qty, r.price FROM positions p JOIN prices r USING(isin) WHERE p.account=? AND p.qty*r.price>0", aid)}
+    since, lines = (date.fromisoformat(quotes.vienna_day()) - timedelta(days=365)).isoformat(), defaultdict(dict)
+    for r in db.q("SELECT isin, day, close FROM closes WHERE day>=? AND close>0", since):
+        if r["isin"] in held:
+            lines[r["isin"]][r["day"]] = r["close"]
+    used = longest_lines(lines)
+    worth = lambda isins: sum(held[i]["qty"] * held[i]["price"] for i in isins)  # noqa: E731
+    if not used or worth(used) < .7 * worth(held):
+        return None
+    days = sorted(set.intersection(*(set(lines[i]) for i in used)))
+    found = swing([sum(held[i]["qty"] * lines[i][d] for i in used) for d in days])
+    return found and found["volatility_percent"]
 
 
 def depot_days(aid: str, days: list[str]) -> list[tuple[float, float]]:

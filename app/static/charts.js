@@ -90,8 +90,9 @@ export function lineChart(box, points, { second, price, percent, span, wide, dra
   return shape;
 }
 
-/** Weg zu einem Sparziel: bisher als Linie, ab heute gepunktet, jede Stufe als Strich. Der erste Punkt der Prognose ist heute. */
-export function goalChart(box, past, future, stages, span) {
+/** Weg zu einem Sparziel: bisher als Linie, ab heute gepunktet, jede Stufe als Strich. Der erste Punkt der Prognose ist heute.
+ * range: schlechter und guter Fall je Punkt der Prognose, liegt als Fläche dahinter. */
+export function goalChart(box, past, future, stages, span, range) {
   box.replaceChildren();
   const W = box.clientWidth, H = box.clientHeight;
   if (!W || !H) return;
@@ -101,10 +102,16 @@ export function goalChart(box, past, future, stages, span) {
   const all = [...past.slice(0, -1), ...future];
   if (all.length < 2) { box.append(h("div.empty", {}, say("Für diesen Zeitraum gibt es noch zu wenige Werte. Sie sammeln sich ab jetzt von selbst."))); return; }
   const time = all.map(p => Date.parse(p.t)), first = past.length - 1, bottom = H - 26, right = W - 7, most = Math.max(...all.map(p => p.value)), shown = back ? stages.filter(s => s.amount <= most * 1.35) : stages;
-  let lo = Math.min(...all.map(p => p.value), ...shown.map(s => s.amount)), hi = Math.max(most, ...shown.map(s => s.amount)); const pad = (hi - lo || hi * .02 || 1) * .1; lo = Math.max(0, lo - pad); hi += pad;
+  let lo = Math.min(...all.map(p => p.value), ...shown.map(s => s.amount)), hi = Math.max(most, ...shown.map(s => s.amount));
+  if (range) { lo = Math.min(lo, ...range.low.slice(0, future.length)); hi = Math.max(hi, Math.min(hi * 1.25, Math.max(...range.high.slice(0, future.length)))); }
+  const pad = (hi - lo || hi * .02 || 1) * .1; lo = Math.max(0, lo - pad); hi += pad;
   const X = t => (t - time[0]) / (time.at(-1) - time[0] || 1) * right, Y = v => 10 + (hi - v) / (hi - lo) * (bottom - 10), date = (t, o) => new Date(t).toLocaleDateString(LOCALE, { timeZone: "UTC", ...o });
   const path = (from, to) => all.slice(from, to).map((p, i) => `${i ? "L" : "M"}${X(time[from + i]).toFixed(1)} ${Y(p.value).toFixed(1)}`).join("");
   const svg = s("svg", { role: "img", "aria-label": say("Von {0} auf {1}", money(all[0].value), money(all.at(-1).value)) }), x = X(now);
+  if (range && future.length > 1) {
+    const edge = (values, i) => `${X(time[first + i]).toFixed(1)} ${Y(Math.min(hi, values[i])).toFixed(1)}`, n = future.map((_, i) => i);
+    svg.append(s("path", { class: "range", d: `M${n.map(i => edge(range.high, i)).join("L")}L${n.reverse().map(i => edge(range.low, i)).join("L")}Z` }));
+  }
   // Liegen zwei Stufen eng beisammen, steht eine links und eine rechts. Für mehr ist kein Platz.
   const ends = [[0, "start"], [right, "end"]], used = [[], []];
   for (const { name, amount } of shown) {

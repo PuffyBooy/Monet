@@ -6,7 +6,6 @@ gehen nie hinaus, ausgeschaltete Bereiche auch nicht. Ändern kann Claude hier n
 import json
 import logging
 import math
-import statistics
 import threading
 import time
 from collections import defaultdict
@@ -118,28 +117,17 @@ def _transactions(**filters):
 
 def _goals():
     out = connector.savings_goals()
-    if not _daily():
-        out["accounts"] = [a for a in out["accounts"] if a["kind"] == "broker"]
-        shown = {a["id"] for a in out["accounts"]}
-        out["goals"] = [g for g in out["goals"] if g["source"] in ("depot", "own") or (g["source"] == "pick" and all(p["account"] in shown for p in g["parts"]))]
+    seen = {"broker"} | ({"giro", "cash"} if _daily() else set()) | ({"thing"} if "things" in areas.on() else set())
+    hidden = {a["id"] for a in out["accounts"] if a["kind"] not in seen}
+    if hidden:
+        out["accounts"] = [a for a in out["accounts"] if a["id"] not in hidden]
+        out["goals"] = [g for g in out["goals"] if not hidden & {p["account"] for p in g["parts"]} and (_daily() or g["source"] not in ("wallet", "all"))]
         out["counted_twice"] = None
     return out
 
 
 def _monthly(month):
     return {k: v for k, v in connector.monthly_recap(month).items() if k != "text"}
-
-
-def _swing(values: list[float]) -> dict | None:
-    """Schwankung im Jahr und größter Rückgang vom Höchststand, beides in Prozent."""
-    if len(values) < 40:
-        return None
-    moves = [math.log(b / a) for a, b in zip(values, values[1:])]
-    top, worst = values[0], 0.0
-    for v in values:
-        top = max(top, v)
-        worst = min(worst, v / top - 1)
-    return {"volatility_percent": round(statistics.stdev(moves) * math.sqrt(252) * 100, 1), "largest_fall_percent": round(worst * 100, 1)}
 
 
 def risk() -> dict:
@@ -149,18 +137,17 @@ def risk() -> dict:
     for r in db.q("SELECT isin, day, close FROM closes WHERE day>=? ORDER BY day", since):
         if r["isin"] in held and r["close"] > 0:
             lines[r["isin"]][r["day"]] = r["close"]
-    rows = [{"name": x["name"], "share": x["share"], **(_swing(list(lines[i].values())) or {"volatility_percent": None, "largest_fall_percent": None})} for i, x in held.items()]
+    rows = [{"name": x["name"], "share": x["share"], **(engine.swing(list(lines[i].values())) or {"volatility_percent": None, "largest_fall_percent": None})} for i, x in held.items()]
     # Nur Titel mit Kursen über fast das ganze Jahr, sonst bliebe kein gemeinsamer Zeitraum.
-    longest = max(map(len, lines.values()), default=0)
-    used = [i for i in held if len(lines[i]) >= .8 * longest > 0]
+    used = engine.longest_lines(lines)
     days = sorted(set.intersection(*(set(lines[i]) for i in used))) if used else []
     total = [p["cash"] + sum(held[i]["qty"] * lines[i][d] for i in used) for d in days]
-    return {"portfolio_with_todays_holdings_over_last_year": _swing(total), "part_of_portfolio_covered": sum(held[i]["share"] for i in used) + (p["cash"] / p["total"] if p["total"] else 0),
+    return {"portfolio_with_todays_holdings_over_last_year": engine.swing(total), "part_of_portfolio_covered": sum(held[i]["share"] for i in used) + (p["cash"] / p["total"] if p["total"] else 0),
             "largest_position": max(rows, key=lambda r: r["share"], default=None), "positions": sorted(rows, key=lambda r: -r["share"])}
 
 
 def forecast(have: float, monthly: float, yearly_return: float, target: float | None, years: float | None) -> dict:
-    """Wie die Prognose der Sparziele in plan.js: eingezahlt wird am Monatsende."""
+    """Wie die Prognose der Sparziele in goals.js: eingezahlt wird am Monatsende."""
     rate, value, paid, reached = (1 + yearly_return / 100) ** (1 / 12) - 1, have, have, 0 if target is not None and have >= target else None
     last = round(years * 12) if years else 600
     for n in range(1, last + 1):

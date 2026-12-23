@@ -175,7 +175,7 @@ def set_budget(category: SpendingCategory, limit: Annotated[float | None, Field(
 
 @tool("Save savings goal", "Create a savings goal, or change one by giving its id. Changing replaces all fields, so read the goal first. "
       "source says what counts as saved: depot = investments, wallet = bank accounts and cash, all = both, own = the amount in 'saved', "
-      "pick = the accounts in 'parts' plus 'saved'. For each account, part is all, cash, titles (securities only) or amount (at most that amount). "
+      "pick = the accounts and belongings in 'parts' plus 'saved'. savings_goals lists their ids under accounts. For each account, part is all, cash, titles (securities only) or amount (at most that amount). "
       "target is the minimum needed, steps are higher amounts such as the wished one.", write=True)
 def save_savings_goal(name: Annotated[str, Field(min_length=1, max_length=60)], target: Annotated[float, Field(gt=0, lt=1e8)], source: Source,
                       saved: Annotated[float, Field(ge=0, lt=1e8)] = 0, monthly: Annotated[float, Field(ge=0, lt=1e6)] = 0,

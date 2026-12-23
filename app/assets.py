@@ -29,6 +29,26 @@ def _at(series: list[tuple[str, float]], day: str) -> float:
     return v0 + (v1 - v0) * (x - a) / (b - a)
 
 
+def line(asset_id: int):
+    """Liefert eine Funktion Tag -> Wert für einen Sachwert."""
+    series = _series(asset_id)
+    return lambda day: _at(series, day)
+
+
+def yearly(asset: dict) -> dict:
+    """Welcher Anteil des Werts in einem Jahr noch da ist, dazu die Spanne von heute.
+
+    Aus der Schätzung, sonst aus dem bisherigen Verlust seit dem Kauf. Ohne beides bleibt der Wert, wie er ist.
+    """
+    e = asset["estimate"]
+    if e and e["value"] > 0:
+        return {"keeps": round(e["in_12_months"] / e["value"], 4), "low": round(e["low"] / e["value"], 4), "high": round(e["high"] / e["value"], 4)}
+    years = (date.fromisoformat(asset["valued"]) - date.fromisoformat(asset["bought"])).days / 365
+    if years >= .5 and asset["price"] > 0 and asset["value"] > 0:
+        return {"keeps": round(min(1.1, max(.5, (asset["value"] / asset["price"]) ** (1 / years))), 4), "low": None, "high": None}
+    return {"keeps": None, "low": None, "high": None}
+
+
 def timeline():
     """Liefert eine Funktion Tag -> (Wert, eingesetzt) über alle Sachwerte."""
     rows = [(a["bought"], a["price"], _series(a["id"])) for a in db.q("SELECT * FROM assets")]
@@ -86,6 +106,12 @@ def remove(asset_id: int) -> None:
         db.q("DELETE FROM asset_values WHERE asset=?", asset_id)
         db.q("DELETE FROM asset_photos WHERE asset=?", asset_id)
         db.q("DELETE FROM assets WHERE id=?", asset_id)
+        # Die Nummer kann wieder vergeben werden, darum darf kein Sparziel mehr auf sie zeigen.
+        for g in db.q("SELECT id, parts FROM goals"):
+            parts = json.loads(g["parts"])
+            left = [p for p in parts if p["account"] != f"asset:{asset_id}"]
+            if left != parts:
+                db.q("UPDATE goals SET parts=? WHERE id=?", json.dumps(left, ensure_ascii=False), g["id"])
 
 
 def photo(asset_id: int) -> str | None:
