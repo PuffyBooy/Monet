@@ -4,7 +4,7 @@ from datetime import date, timedelta
 import pytest
 from fastapi import HTTPException
 
-from app import actions, analysis, config, cutout, db, engine, goals, quotes, transfer
+from app import actions, analysis, assets, config, cutout, db, engine, goals, quotes, transfer
 from test_cutout import CUT, photo
 from test_review import closes, own, trade
 from test_users import Device, passkeys  # noqa: F401
@@ -168,3 +168,61 @@ def test_goal_photos_belong_to_one_person(monkeypatch):
     Device("fremd")("GET", url + "/photo", status=401)
     anna("DELETE", url)
     anna("GET", url + "/photo", status=404)
+
+
+def thing(price=1000, value=800, days=365, estimate=None) -> str:
+    aid = assets.save(None, "Rad", "other", "", day(days), price)
+    db.q("INSERT INTO asset_values VALUES(?,?,?,'own')", aid, day(0), value)
+    if estimate:
+        db.q("UPDATE assets SET estimate=? WHERE id=?", json.dumps(estimate), aid)
+    return f"asset:{aid}"
+
+
+def test_belongings_count_with_their_history():
+    accounts()
+    aid = thing()
+    goal(parts=[(aid, "all", None), ("tr", "cash", None)])
+    goal("B", parts=[(aid, "amount", 300)])
+    goal("Depot", source="all")
+    assert have() == {"Motorrad": 900, "B": 300, "Depot": 800}
+    found = goals.view(engine.value_now()["value"])
+    assert 100 + 800 < next(p["value"] for p in found["goals"][0]["series"] if p["t"] > day(200)) < 1100
+    assert found["doubled"]["amount"] == 300 + 100
+
+
+def test_loss_in_value_comes_from_the_estimate_or_from_the_past():
+    guess = {"value": 1000, "low": 900, "high": 1200, "in_12_months": 850}
+    for made, keeps, low in ((thing(estimate=guess), .85, .9), (thing(), .8, None), (thing(days=30), None, None)):
+        found = next(a for a in goals.accounts() if a["id"] == made)
+        assert (found["keeps"], found["low"]) == (keeps, low)
+
+
+def test_deleted_belongings_leave_the_goal():
+    accounts()
+    aid = thing()
+    goal(parts=[(aid, "all", None), ("tr", "cash", None)])
+    assets.remove(int(aid[6:]))
+    assert goals.listing(0)[0]["parts"] == [{"account": "tr", "part": "cash", "amount": None}]
+
+
+def test_swing_needs_enough_prices():
+    accounts()
+    assert goals.accounts()[0]["swing"] is None
+    closes("A", {day(n): 50 * (1.01 if n % 2 else 1) for n in range(200)})
+    assert 14 < goals.accounts()[0]["swing"] < 18
+
+
+def test_claude_does_not_see_belongings_while_they_are_off():
+    accounts()
+    goal("Rad", parts=[(thing(), "all", None)])
+    db.put("areas", ["daily"])
+    found = analysis._goals()
+    assert found["goals"] == [] and {a["kind"] for a in found["accounts"]} == {"broker", "giro"}
+
+
+def test_crypto_with_weekend_prices_does_not_push_out_shares():
+    own(price=50, prev=50)
+    own("B", "Bitcoin", "crypto", price=50, prev=50)
+    closes("A", {day(n): 50 * (1.01 if n % 2 else 1) for n in range(300) if n % 7 < 5})
+    closes("B", {day(n): 50 for n in range(300)})
+    assert goals.accounts()[0]["swing"] and analysis.risk()["part_of_portfolio_covered"] == pytest.approx(1)

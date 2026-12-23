@@ -2,14 +2,14 @@
 
 target ist der Betrag, der mindestens nötig ist. steps sind Beträge darüber, aufsteigend: [{"name", "amount"}]. Ohne Namen ist es der Wunschbetrag.
 Bei source='pick' sagt parts, welches Geld zählt: [{"account", "part", "amount"}]. part ist all, cash, titles oder amount,
-amount heißt: höchstens dieser Betrag. saved kommt dort als fester Betrag dazu.
+amount heißt: höchstens dieser Betrag. Sachwerte stehen dort als "asset:<Nummer>". saved kommt dort als fester Betrag dazu.
 """
 import json
 import time
 from collections import defaultdict
 from datetime import date, timedelta
 
-from . import db, engine, quotes, spending
+from . import areas, assets, db, engine, quotes, spending
 
 SOURCES = {"depot": "Depot und Cash", "all": "Depot, Konten und Bargeld", "wallet": "Konten und Bargeld", "own": "Eigener Betrag", "pick": "Ausgewählte Konten"}
 PARTS = ("all", "cash", "titles", "amount")
@@ -18,9 +18,13 @@ MAX_STEPS = 3
 
 def accounts() -> list[dict]:
     """Alles, was sich für ein Ziel auswählen lässt."""
-    out = [{"id": aid, "name": a["name"], "kind": "broker", "cash": round(a["cash"], 2), "titles": round(a["titles"], 2), "value": round(a["cash"] + a["titles"], 2)}
+    out = [{"id": aid, "name": a["name"], "kind": "broker", "cash": round(a["cash"], 2), "titles": round(a["titles"], 2), "value": round(a["cash"] + a["titles"], 2),
+            "swing": engine.depot_swing(aid) if a["titles"] else None}
            for aid, a in engine.depots().items()]
-    return out + [{"id": a["id"], "name": a["name"], "kind": "cash" if a["id"] == "cash" else "giro", "cash": a["value"], "titles": 0, "value": a["value"]} for a in spending.wallet()]
+    out += [{"id": a["id"], "name": a["name"], "kind": "cash" if a["id"] == "cash" else "giro", "cash": a["value"], "titles": 0, "value": a["value"]} for a in spending.wallet()]
+    shown = "things" in areas.on()
+    return out + [{"id": f"asset:{a['id']}", "name": a["name"], "kind": "thing", "cash": round(a["value"], 2), "titles": 0, "value": round(a["value"], 2),
+                   "shown": shown, **assets.yearly(a)} for a in assets.listing()]
 
 
 def _claim(part: dict, cash: float, titles: float) -> tuple[float, float, float]:
@@ -45,7 +49,7 @@ def _parts(goal: dict, known: list[dict]) -> list[dict]:
 
 def listing(depot: float) -> list[dict]:
     known = {a["id"]: a for a in accounts()}
-    wallet = sum(a["value"] for a in known.values() if a["kind"] != "broker")
+    wallet = sum(a["value"] for a in known.values() if a["kind"] in ("giro", "cash"))
     have = {"depot": depot, "wallet": wallet, "all": depot + wallet}
     photos = {p["goal"]: {k: p[k] for k in ("width", "height", "color", "at")} | {"cut": bool(p["cut"])} for p in db.q("SELECT goal, width, height, color, cut, at FROM goal_photos")}
     out = []
@@ -93,7 +97,7 @@ def with_history(goals: list[dict], known: list[dict]) -> list[dict]:
             if kinds[aid] == "broker":
                 lines[aid] = engine.depot_days(aid, days)
             else:
-                at = spending.timeline(aid)
+                at = assets.line(int(aid.removeprefix("asset:"))) if kinds[aid] == "thing" else spending.timeline(aid)
                 lines[aid] = [(at(d), 0.0) for d in days]
         return lines[aid]
 
