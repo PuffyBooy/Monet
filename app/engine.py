@@ -9,7 +9,7 @@ from bisect import bisect_right
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 
-from . import areas, assets, config, dates, db, logos, quotes, spending, traderepublic, work
+from . import areas, assets, config, dates, db, logos, outlook, quotes, spending, traderepublic, work
 from .importer import replace_positions, save_instrument
 
 log = logging.getLogger("engine")
@@ -31,6 +31,7 @@ def sync(min_age: int = 0, wait: bool = False) -> bool:
         _sync_prices(live)
         _sync_indices()
         _snapshot()
+        outlook.refresh()
         db.put("last_sync", int(time.time()))
         return True
     finally:
@@ -474,22 +475,6 @@ def longest_lines(lines: dict[str, dict]) -> list[str]:
     """Titel mit Kursen über fast den ganzen Zeitraum. Es zählt die Dauer und nicht die Zahl der Kurse, denn Krypto hat auch am Wochenende welche."""
     first = {i: date.fromisoformat(min(days)) for i, days in lines.items() if days}
     return [i for i in first if (first[i] - min(first.values())).days <= 60]
-
-
-def depot_swing(aid: str) -> float | None:
-    """Wie stark die heutigen Titel eines Depots im letzten Jahr schwankten, in Prozent im Jahr. None, wenn für zu viel davon Kurse fehlen."""
-    held = {r["isin"]: r for r in db.q("SELECT p.isin, p.qty, r.price FROM positions p JOIN prices r USING(isin) WHERE p.account=? AND p.qty*r.price>0", aid)}
-    since, lines = (date.fromisoformat(quotes.vienna_day()) - timedelta(days=365)).isoformat(), defaultdict(dict)
-    for r in db.q("SELECT isin, day, close FROM closes WHERE day>=? AND close>0", since):
-        if r["isin"] in held:
-            lines[r["isin"]][r["day"]] = r["close"]
-    used = longest_lines(lines)
-    worth = lambda isins: sum(held[i]["qty"] * held[i]["price"] for i in isins)  # noqa: E731
-    if not used or worth(used) < .7 * worth(held):
-        return None
-    days = sorted(set.intersection(*(set(lines[i]) for i in used)))
-    found = swing([sum(held[i]["qty"] * lines[i][d] for i in used) for d in days])
-    return found and found["volatility_percent"]
 
 
 def depot_days(aid: str, days: list[str]) -> list[tuple[float, float]]:

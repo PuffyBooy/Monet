@@ -118,9 +118,9 @@ def belongings():
 
 
 @tool("Savings goals", "Savings goals with target (the minimum needed), steps (higher amounts, without a name it is the wished amount), amount reached, "
-      "monthly rate, expected yearly return in percent and wanted date. counted_twice is money that counts for more than one goal.")
+      "monthly rate, expected yearly return in percent (with auto it is worked out from the securities, see outlook of each account, and rate is ignored) and wanted date. counted_twice is money that counts for more than one goal.")
 def savings_goals():
-    keys = ("id", "name", "target", "have", "source", "saved", "monthly", "rate", "due", "steps", "parts")
+    keys = ("id", "name", "target", "have", "source", "saved", "monthly", "rate", "due", "steps", "parts", "auto")
     found, known = goals.listing(engine.value_now()["value"]), goals.accounts()
     return {"goals": [pick(g, *keys) for g in found], "accounts": known, "counted_twice": goals.doubled(found, known), "average_monthly_investment": engine.saving_rate(), "sources": goals.SOURCES}
 
@@ -179,11 +179,11 @@ def set_budget(category: SpendingCategory, limit: Annotated[float | None, Field(
       "target is the minimum needed, steps are higher amounts such as the wished one.", write=True)
 def save_savings_goal(name: Annotated[str, Field(min_length=1, max_length=60)], target: Annotated[float, Field(gt=0, lt=1e8)], source: Source,
                       saved: Annotated[float, Field(ge=0, lt=1e8)] = 0, monthly: Annotated[float, Field(ge=0, lt=1e6)] = 0,
-                      rate: Annotated[float, Field(ge=0, le=15, description="Expected yearly return in percent")] = 0, due: Day | None = None,
+                      rate: Annotated[float | None, Field(ge=0, le=15, description="Expected yearly return in percent. Leave out to work it out from the securities.")] = None, due: Day | None = None,
                       steps: Annotated[list[actions.Step], Field(max_length=goals.MAX_STEPS)] = [], parts: Annotated[list[actions.Part], Field(max_length=100)] = [], id: int | None = None):
     if {p.account for p in parts} - {a["id"] for a in goals.accounts()}:
         raise HTTPException(400, "Eines dieser Konten gibt es nicht.")
-    actions.save_goal(id, actions.Goal(name=name, target=target, source=source, saved=saved, monthly=monthly, rate=rate, due=due, steps=steps, parts=parts))
+    actions.save_goal(id, actions.Goal(name=name, target=target, source=source, saved=saved, monthly=monthly, rate=rate or 0, auto=rate is None, due=due, steps=steps, parts=parts))
 
 
 @tool("Delete savings goal", "Delete a savings goal by its id.", write=True, deletes=True)

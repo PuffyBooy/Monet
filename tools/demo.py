@@ -62,6 +62,8 @@ def yahoo(path: str, **params) -> dict:
     """Erfundene Kurse im Format von Yahoo Finance, für jedes Kürzel immer dieselben."""
     symbol = path.split("/")[-1].replace("%5E", "^")
     price, today, paid = PRICES[symbol]
+    if params.get("interval") == "1mo":
+        return monthly(symbol, price)
     now, days, rnd = int(time.time()), 800, random.Random(symbol)
     closes = [price, price / (1 + today / 100)]
     while len(closes) <= days:
@@ -74,6 +76,17 @@ def yahoo(path: str, **params) -> dict:
     return {"chart": {"result": [{
         "meta": {"currency": "EUR", "regularMarketPrice": price, "regularMarketTime": now, "exchangeTimezoneName": "Europe/Berlin"},
         "timestamp": stamps, "indicators": {"quote": [{"close": closes}]}, "events": {"dividends": dividends}}]}}
+
+
+def monthly(symbol: str, price: float) -> dict:
+    """Erfundene Monatskurse, je Titel verschieden lang. Der letzte ist der laufende Monat."""
+    count, growth, spread = {"EUNL.DE": (200, .006, .042), "CCC3.DE": (230, .006, .05), "BTC-EUR": (140, .03, .2)}.get(symbol, (230, .008, .075))
+    rnd, closes, now = random.Random(symbol), [price], date.today().year * 12 + date.today().month - 1
+    while len(closes) < count:
+        closes.append(closes[-1] * math.exp(-rnd.gauss(growth, spread)))
+    stamps = [int(datetime((now - n) // 12, (now - n) % 12 + 1, 1, 12).timestamp()) for n in range(count)]
+    return {"chart": {"result": [{"meta": {"currency": "EUR", "exchangeTimezoneName": "Europe/Berlin"}, "timestamp": stamps[::-1],
+                                  "indicators": {"quote": [{"close": closes[::-1]}], "adjclose": [{"adjclose": closes[::-1]}]}}]}}
 
 
 def answer(lang: str) -> dict:

@@ -9,7 +9,7 @@ import time
 from collections import defaultdict
 from datetime import date, timedelta
 
-from . import areas, assets, db, engine, quotes, spending
+from . import areas, assets, db, engine, outlook, quotes, spending
 
 SOURCES = {"depot": "Depot und Cash", "all": "Depot, Konten und Bargeld", "wallet": "Konten und Bargeld", "own": "Eigener Betrag", "pick": "Ausgewählte Konten"}
 PARTS = ("all", "cash", "titles", "amount")
@@ -18,8 +18,9 @@ MAX_STEPS = 3
 
 def accounts() -> list[dict]:
     """Alles, was sich für ein Ziel auswählen lässt."""
+    ahead = outlook.depots()
     out = [{"id": aid, "name": a["name"], "kind": "broker", "cash": round(a["cash"], 2), "titles": round(a["titles"], 2), "value": round(a["cash"] + a["titles"], 2),
-            "swing": engine.depot_swing(aid) if a["titles"] else None}
+            "outlook": ahead.get(aid)}
            for aid, a in engine.depots().items()]
     out += [{"id": a["id"], "name": a["name"], "kind": "cash" if a["id"] == "cash" else "giro", "cash": a["value"], "titles": 0, "value": a["value"]} for a in spending.wallet()]
     shown = "things" in areas.on()
@@ -55,6 +56,8 @@ def listing(depot: float) -> list[dict]:
     out = []
     for r in db.q("SELECT * FROM goals ORDER BY created, id"):
         g = dict(r) | {"steps": json.loads(r["steps"]), "parts": json.loads(r["parts"]), "photo": photos.get(r["id"])}
+        # 0 und 5 % waren bisher vorgegeben. Nur wer selbst etwas anderes eingetragen hat, behält seine Rendite.
+        g["auto"] = g["rate"] in (0, 5) if g["auto"] is None else bool(g["auto"])
         if g["source"] == "pick":
             g["have"] = g["saved"] + sum(_claim(p, known[p["account"]]["cash"], known[p["account"]]["titles"])[0] for p in g["parts"] if p["account"] in known)
         else:
@@ -123,14 +126,14 @@ def view(depot: float) -> dict:
 
 
 def save(goal_id: int | None, name: str, target: float, source: str, saved: float, monthly: float, rate: float, due: str | None,
-         steps: list[dict] = (), parts: list[dict] = ()) -> int:
+         steps: list[dict] = (), parts: list[dict] = (), auto: bool | None = None) -> int:
     more = json.dumps(sorted(steps, key=lambda s: s["amount"]), ensure_ascii=False), json.dumps(list(parts), ensure_ascii=False)
     with db.tx():
         if goal_id is None:
-            db.q("INSERT INTO goals(name,target,source,saved,monthly,rate,due,created,steps,parts) VALUES(?,?,?,?,?,?,?,?,?,?)", name, target, source, saved, monthly, rate, due, int(time.time()), *more)
+            db.q("INSERT INTO goals(name,target,source,saved,monthly,rate,due,created,steps,parts,auto) VALUES(?,?,?,?,?,?,?,?,?,?,?)", name, target, source, saved, monthly, rate, due, int(time.time()), *more, auto)
             goal_id = db.one("SELECT last_insert_rowid() i")["i"]
         else:
-            db.q("UPDATE goals SET name=?,target=?,source=?,saved=?,monthly=?,rate=?,due=?,steps=?,parts=? WHERE id=?", name, target, source, saved, monthly, rate, due, *more, goal_id)
+            db.q("UPDATE goals SET name=?,target=?,source=?,saved=?,monthly=?,rate=?,due=?,steps=?,parts=?,auto=? WHERE id=?", name, target, source, saved, monthly, rate, due, *more, auto, goal_id)
         db.q("INSERT INTO goal_saved VALUES(?,?,?) ON CONFLICT(goal,day) DO UPDATE SET amount=excluded.amount", goal_id, quotes.vienna_day(), saved)
     return goal_id
 
