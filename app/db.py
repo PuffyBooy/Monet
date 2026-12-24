@@ -86,6 +86,7 @@ CREATE TABLE IF NOT EXISTS positions(
 CREATE TABLE IF NOT EXISTS prices(
   isin TEXT PRIMARY KEY, price REAL NOT NULL, prev REAL, ts INTEGER NOT NULL, source TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS closes(isin TEXT, day TEXT, close REAL NOT NULL, PRIMARY KEY(isin, day));
+CREATE TABLE IF NOT EXISTS month_closes(isin TEXT, month TEXT, close REAL NOT NULL, PRIMARY KEY(isin, month));
 CREATE TABLE IF NOT EXISTS trades(
   id INTEGER PRIMARY KEY, account TEXT NOT NULL, day TEXT NOT NULL, isin TEXT NOT NULL,
   qty REAL NOT NULL, price REAL NOT NULL);
@@ -119,7 +120,8 @@ CREATE TABLE IF NOT EXISTS analyses(
 CREATE TABLE IF NOT EXISTS rules(key TEXT PRIMARY KEY, category TEXT NOT NULL, source TEXT NOT NULL);
 """
 # steps: Beträge über dem Mindestbetrag. parts: welches Geld bei source='pick' zählt. Beides als JSON, siehe goals.py.
-GOAL_COLUMNS = {"steps": "TEXT NOT NULL DEFAULT '[]'", "parts": "TEXT NOT NULL DEFAULT '[]'"}
+# auto: 1 rechnet die Rendite aus den Wertpapieren, 0 nimmt rate. NULL steht bei Zielen aus der Zeit davor.
+GOAL_COLUMNS = {"steps": "TEXT NOT NULL DEFAULT '[]'", "parts": "TEXT NOT NULL DEFAULT '[]'", "auto": "INTEGER"}
 
 
 class Locked(RuntimeError):

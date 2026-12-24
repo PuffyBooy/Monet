@@ -93,6 +93,22 @@ def chart(symbol: str, span: str) -> dict:
     }
 
 
+@shared(86400)
+def months(symbol: str) -> dict[str, float]:
+    """Schlusskurse der fertigen Monate in Euro, Ausschüttungen eingerechnet: JJJJ-MM -> Kurs. So weit zurück, wie es Kurse gibt."""
+    # Mit range=max wählt Yahoo die Abstände selbst, mal Wochen und mal Quartale. Mit festem Anfang bleibt es bei Monaten.
+    res = _get(f"/v8/finance/chart/{quote(symbol, safe='=')}", period1=0, period2=int(time.time()), interval="1mo")["chart"]["result"][0]
+    tz, currency = ZoneInfo(res["meta"].get("exchangeTimezoneName") or "UTC"), res["meta"].get("currency") or "EUR"
+    raw = (res["indicators"].get("adjclose") or [{}])[0].get("adjclose") or res["indicators"]["quote"][0].get("close") or []
+    out = {datetime.fromtimestamp(ts, tz).strftime("%Y-%m"): float(c) for ts, c in zip(res.get("timestamp") or [], raw) if c and c > 0}
+    out.pop(vienna_day()[:7], None)
+    if currency != "EUR" and not symbol.endswith("=X"):
+        # Pence statt Pfund ist hier egal, es zählen nur Veränderungen.
+        rates = months(f"EUR{'GBP' if currency in ('GBp', 'GBX') else currency}=X")
+        out = {m: c / rates[m] for m, c in out.items() if m in rates}
+    return out
+
+
 @shared(43200)
 def dividends(symbol: str) -> dict[str, float]:
     """Ausschüttungen der letzten zwei Jahre: Ex-Tag -> Euro je Stück, umgerechnet zum heutigen Kurs."""

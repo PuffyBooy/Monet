@@ -42,6 +42,7 @@ class Goal(BaseModel):
     saved: float = Field(0, ge=0, lt=1e8)
     monthly: float = Field(0, ge=0, lt=1e6)
     rate: float = Field(0, ge=0, le=15)
+    auto: bool | None = None
     due: date | None = None
     steps: list[Step] = Field([], max_length=goals.MAX_STEPS)
     parts: list[Part] = Field([], max_length=100)
@@ -88,7 +89,7 @@ def save_goal(goal_id: int | None, body: Goal) -> int:
     if len({p["account"] for p in parts}) < len(parts) or any(p["part"] == "amount" and not p["amount"] for p in parts):
         raise HTTPException(400, "Die Auswahl der Konten stimmt nicht.")
     return goals.save(goal_id, body.name.strip(), body.target, body.source, body.saved, body.monthly, body.rate, body.due.isoformat() if body.due else None,
-                      [{"name": s.name.strip(), "amount": s.amount} for s in body.steps], parts)
+                      [{"name": s.name.strip(), "amount": s.amount} for s in body.steps], parts, body.auto)
 
 
 def goal(goal_id: int) -> None:

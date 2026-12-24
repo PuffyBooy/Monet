@@ -205,13 +205,6 @@ def test_deleted_belongings_leave_the_goal():
     assert goals.listing(0)[0]["parts"] == [{"account": "tr", "part": "cash", "amount": None}]
 
 
-def test_swing_needs_enough_prices():
-    accounts()
-    assert goals.accounts()[0]["swing"] is None
-    closes("A", {day(n): 50 * (1.01 if n % 2 else 1) for n in range(200)})
-    assert 14 < goals.accounts()[0]["swing"] < 18
-
-
 def test_claude_does_not_see_belongings_while_they_are_off():
     accounts()
     goal("Rad", parts=[(thing(), "all", None)])
@@ -225,4 +218,17 @@ def test_crypto_with_weekend_prices_does_not_push_out_shares():
     own("B", "Bitcoin", "crypto", price=50, prev=50)
     closes("A", {day(n): 50 * (1.01 if n % 2 else 1) for n in range(300) if n % 7 < 5})
     closes("B", {day(n): 50 for n in range(300)})
-    assert goals.accounts()[0]["swing"] and analysis.risk()["part_of_portfolio_covered"] == pytest.approx(1)
+    assert analysis.risk()["part_of_portfolio_covered"] == pytest.approx(1)
+
+
+def test_return_comes_from_the_securities_unless_someone_chose_one():
+    made = {rate: goal(f"Ziel {rate}", source="depot", rate=rate) for rate in (0, 5, 3)}
+    own = goal("Eigene", source="depot", rate=5, auto=False)
+    found = {g["id"]: g["auto"] for g in goals.listing(0)}
+    assert found == {made[0]: True, made[5]: True, made[3]: False, own: False}
+
+
+def test_accounts_say_what_to_expect_of_their_securities():
+    accounts()
+    found = next(a for a in goals.accounts() if a["id"] == "tr")["outlook"]
+    assert found["titles"] and found["titles"][0]["years"] == 0 and found["swing"] > 0
