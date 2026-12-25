@@ -46,31 +46,33 @@ function mix(g) {
     else {
       // Bei einem festen Betrag zählt zuerst das Cash, der Rest sind Wertpapiere.
       const cash = p.part === "titles" ? 0 : Math.min(v, a.cash);
-      safe += cash; if (v > cash) titles.push({ value: v - cash, ...a.outlook });
+      safe += cash; if (v > cash) titles.push({ ...a.outlook, value: v - cash, part: (v - cash) / (a.value - a.cash) });
     }
   }
   const sum = titles.reduce((s, t) => s + t.value, 0), average = key => sum ? titles.reduce((s, t) => s + (t[key] ?? 0) * t.value, 0) / sum / 100 : 0;
-  return { safe, titles: sum, things, growth: average("growth"), swing: average("swing") };
+  return { safe, titles, sum, things, growth: average("growth"), swing: average("swing") };
 }
 /** In acht von zehn Fällen liegt ein zufällig schwankender Kurs zwischen -EDGE und +EDGE Standardabweichungen. */
 const EDGE = 1.2816;
 /** So weit kann die mittlere Rendite im Jahr danebenliegen. Das zählt umso mehr, je weiter es in die Zukunft geht. */
 const APART = .02;
-const thingsAt = (m, n, side = 0) => m.things.reduce((s, t) => {
+/** Um wie viel ein Kurs nach n Monaten in guten oder schlechten Fällen neben der Mitte liegt. */
+const shock = (swing, n, side) => Math.exp(side * EDGE * Math.hypot(swing * Math.sqrt(n / 12), APART * n / 12));
+function thingAt(t, n, side = 0) {
   // Wie viel ein Sachwert heute wirklich bringt, weiß man. Die Spanne der Schätzung öffnet sich im ersten Jahr.
   const edge = side ? 1 + ((side > 0 ? t.high : t.low) - 1) * Math.min(1, n / 12) : 1;
-  return s + Math.min(t.limit, t.value * t.keeps ** (n / 12) * edge);
-}, 0);
+  return Math.min(t.limit, t.value * t.keeps ** (n / 12) * edge);
+}
 /** Wert des Ziels in den nächsten Monaten, bis until erreicht ist oder count Monate vorbei sind. Eingezahlt wird am Monatsende.
  * Mit g.auto wachsen Wertpapiere so, wie es aus ihren Kursen gerechnet ist, und Cash bleibt gleich. Sonst wächst beides mit g.rate.
  * side: 0 mittlerer Fall, 1 gut, -1 schlecht. Neues Geld wird so aufgeteilt wie das bisherige Geld ohne Sachwerte. */
 function course(g, monthly, { until = Infinity, count = LIMIT, side = 0 } = {}) {
   const m = mix(g), monthlyRate = yearly => (1 + yearly) ** (1 / 12), still = monthlyRate(g.auto ? 0 : g.rate / 100), rise = monthlyRate(g.auto ? m.growth : g.rate / 100);
-  const share = m.titles / (m.titles + m.safe) || 0, shock = n => Math.exp(side * EDGE * Math.hypot(m.swing * Math.sqrt(n / 12), APART * n / 12));
+  const share = m.sum / (m.sum + m.safe) || 0, off = n => shock(m.swing, n, side);
   const path = [g.have]; let calm = 0, moving = 0;
   for (let n = 1; n <= count && path.at(-1) < until; n++) {
-    calm += still ** (n - 1); moving += rise ** (n - 1) * shock(n - 1);
-    path.push(still ** n * m.safe + rise ** n * m.titles * shock(n) + monthly * ((1 - share) * calm + share * moving) + thingsAt(m, n, side));
+    calm += still ** (n - 1); moving += rise ** (n - 1) * off(n - 1);
+    path.push(still ** n * m.safe + rise ** n * m.sum * off(n) + monthly * ((1 - share) * calm + share * moving) + m.things.reduce((s, t) => s + thingAt(t, n, side), 0));
   }
   return path;
 }
@@ -133,7 +135,7 @@ let span = "MAX";
 export function openGoal(id) {
   const g = plan.goals.find(x => x.id === id), goal = top(g), all = stages(g), picture = filling(g), most = Math.max(2000, Math.ceil(g.monthly / 500) * 500);
   const label = h("span.muted"), sum = h("div.total"), line = h("p"), time = h("input", { type: "range", min: 0, step: 1, value: 0, "aria-label": say("Monat in der Zukunft") }), travel = h("div.travel", {}, time, h("div.ends", {}, h("span", {}, say("Heute")), h("span")));
-  const cells = h("div.gaps"), chart = h("div.chart.low"), rateLabel = h("b"), due = h("p.muted"), cases = h("div.cases"), m = mix(g);
+  const cells = h("div.gaps"), chart = h("div.chart.low"), rateLabel = h("b"), due = h("p.muted"), cases = h("div.cases"), together = h("p.small.muted"), m = mix(g);
   let path = [g.have], monthly = g.monthly;
   const show = n => {
     const v = Math.min(path[n] ?? g.have, Math.max(goal, g.have));
@@ -141,14 +143,14 @@ export function openGoal(id) {
     time.setAttribute("aria-valuetext", `${label.textContent}, ${sum.textContent}`);
   };
   // Ohne Wertpapiere und ohne Schätzung mit Spanne gibt es nur einen Fall.
-  const unsure = m.titles > 0 || m.things.some(t => t.low !== 1 || t.high !== 1);
+  const unsure = m.sum > 0 || m.things.some(t => t.low !== 1 || t.high !== 1);
   const plot = () => goalChart(chart, g.series, path.map((value, i) => ({ t: i ? month(i).slice(0, 8) + String(Math.min(28, +today.slice(8))).padStart(2, "0") : today, value })), all, span, unsure ? { low: course(g, monthly, { count: path.length - 1, side: -1 }), high: course(g, monthly, { count: path.length - 1, side: 1 }) } : null);
   const draw = () => {
     path = course(g, monthly, { until: goal });
     const known = path.at(-1) >= goal ? path.length - 1 : 0;
     // Wird das Ziel nie erreicht, zeigen fünf Jahre mehr als fünfzig.
     if (!known) path = path.slice(0, 61);
-    rateLabel.textContent = whole(monthly);
+    rateLabel.textContent = whole(monthly); together.textContent = monthly ? say("Alles zusammen, mit {0} im Monat dazu.", whole(monthly)) : say("Alles zusammen, ohne neue Einzahlungen.");
     cells.replaceChildren(...all.map(s => { const m = reach(g, s.amount, monthly), missing = s.amount - g.have; return h("div", {}, h("span.muted", {}, `${s.name} ${whole(s.amount)}`), h("strong", {}, missing > 0 ? whole(missing) : say("erreicht")), missing > 0 ? h("small", {}, say("fehlen noch")) : null, missing > 0 ? h("small", {}, when(m)) : null); }));
     cases.replaceChildren(h("span"), h("small", {}, say("In einem Jahr")), h("small", {}, all[0].name), ...(unsure ? [[say("Läuft es gut"), 1], [say("In der Mitte"), 0], [say("Läuft es schlecht"), -1]] : [[say("Voraussichtlich"), 0]]).flatMap(([name, side]) => {
       const value = course(g, monthly, { count: 12, side }).at(-1);
@@ -171,25 +173,42 @@ export function openGoal(id) {
     h("div.stack", {}, h("section.card", {}, h("div", {}, label, sum, line), holder(g, picture.el), travel), cells),
     h("div.stack.wide", {},
       card(say("Verlauf"), gained ? h("span" + (gained > 0 ? ".up" : ".down"), {}, (gained > 0 ? "+" : "−") + say("{0} in 3 Monaten", whole(Math.abs(gained)))) : null, seg(say("Zeitraum"), SPANS, span, v => { span = v; plot(); }), chart,
-        h("p.small.muted", {}, say("Gepunktet ist die Prognose.{0}", g.auto && m.titles ? say(" Für deine Wertpapiere rechnet sie mit {0} % im Jahr, Cash bleibt gleich. Kurse können auch fallen.", percent(m.growth * 100)) : !g.auto && g.rate ? say(" Sie rechnet mit {0} % Rendite im Jahr. Das ist eine Annahme, Kurse können auch fallen.", percent(g.rate)) : say(" Kursgewinne sind nicht eingerechnet.")), g.measured ? say(" Werte vor dem {0} sind aus deinen Käufen und dem heutigen Stand zurückgerechnet.", text(g.measured, { day: "numeric", month: "long", year: "numeric" })) : "")),
-      m.titles || m.things.length ? card(say("Hochrechnung"), null, cases, ...m.things.map(t => h("p", {}, !t.known ? say("{0}: Noch keine Schätzung, darum bleibt der Wert hier gleich.", t.name) : t.keeps < 1 ? say("{0}: in einem Jahr ca. {1}, also {2} weniger.", t.name, whole(t.value * t.keeps), whole(t.value * (1 - t.keeps))) : say("{0}: in einem Jahr ca. {1}.", t.name, whole(t.value * t.keeps)))),
-        ...(m.titles ? basis(g) : []),
-        h("p.small.muted", {}, m.titles ? say("Zusammen schwanken deine Wertpapiere um rund {0} % im Jahr. In etwa acht von zehn Fällen landen sie zwischen gut und schlecht. Es kann auch schlechter kommen. Frühere Gewinne zählen nur wenig, denn sie sagen kaum etwas über künftige.", num(m.swing * 100, 0)) : say("Das ist eine Rechnung und keine Zusage."))) : null,
+        h("p.small.muted", {}, say("Gepunktet ist die Prognose.{0}", g.auto && m.sum ? say(" Für deine Wertpapiere rechnet sie mit {0} % im Jahr, Cash bleibt gleich. Kurse können auch fallen.", percent(m.growth * 100)) : !g.auto && g.rate ? say(" Sie rechnet mit {0} % Rendite im Jahr. Das ist eine Annahme, Kurse können auch fallen.", percent(g.rate)) : say(" Kursgewinne sind nicht eingerechnet.")), g.measured ? say(" Werte vor dem {0} sind aus deinen Käufen und dem heutigen Stand zurückgerechnet.", text(g.measured, { day: "numeric", month: "long", year: "numeric" })) : "")),
+      m.sum || m.things.length ? card(say("Hochrechnung"), null, together, cases,
+        h("p.small.muted", {}, m.sum ? say("In etwa acht von zehn Fällen landest du zwischen gut und schlecht. Es kann auch schlechter kommen.") : say("Das ist eine Rechnung und keine Zusage.")), ...basis(g, m)) : null,
       card(say("Pro Monat"), rateLabel, range, g.due ? due : null, plan.rate > 0 && (g.source === "depot" || g.source === "all") ? h("p.small.muted", {}, say("In den letzten drei Monaten kamen unterm Strich {0} pro Monat ins Depot.", whole(plan.rate))) : null),
       card(say("Was dafür zählt"), null, counted(g), others ? twice(say("{0} davon zählen auch bei: {1}", whole(plan.doubled.amount), others)) : null),
       h("button.text", { onclick: () => editGoal(g) }, say("Ziel bearbeiten")))));
   draw(); plot();
 }
-/** Worauf die Hochrechnung beruht, je Wertpapier. Dasselbe Papier in zwei Depots steht nur einmal da. */
-function basis(g) {
-  const found = new Map();
-  for (const p of partsOf(g)) if (p.part !== "cash") for (const t of account(p.account)?.outlook?.titles ?? []) found.set(t.name, { ...t, value: t.value + (found.get(t.name)?.value ?? 0) });
-  const rows = [...found.values()].sort((a, b) => b.value - a.value).map((t, i) => h("div", { hidden: i > 3 }, h("b", {}, t.name),
-    h("p.muted", {}, g.auto ? say("Rendite ca. {0} % im Jahr, Schwankung {1} %.", percent(t.growth), num(t.swing, 0)) : say("Schwankung {0} % im Jahr.", num(t.swing, 0)), " ",
-      t.years ? say("Größter Rückgang {0} %, aus {1} Kursen.", num(-t.fall, 0), t.years < 1.5 ? say("{0} Monaten", num(t.years * 12, 0)) : say("{0} Jahren", num(t.years, 0))) : say("Noch zu wenige eigene Kurse, darum gelten übliche Werte."))));
-  const more = rows.length > 4 ? h("button.text", { onclick: () => { rows.forEach(r => { r.hidden = false; }); more.remove(); } }, say("Alle {0} Wertpapiere zeigen", rows.length)) : null;
-  const flat = g.auto && [...found.values()].some(t => !t.growth);
-  return [h("div.basis", {}, ...rows), more, flat ? h("p.small.muted", {}, say("Wo 0 % Rendite steht, sind die Schwankungen so stark, dass sich in der Mitte kein Gewinn annehmen lässt.")) : null];
+const strength = swing => swing < 10 ? say("schwankt wenig") : swing < 20 ? say("schwankt mittel") : swing < 40 ? say("schwankt stark") : say("schwankt sehr stark");
+/** Warum ein Wertpapier so bewertet ist, in ganzen Sätzen. */
+function reasons(t, g) {
+  return [!g.auto ? say("In der Mitte gilt deine eigene Rendite von {0} % im Jahr.", percent(g.rate)) : t.kind !== "crypto" ? say("In der Mitte wächst es um {0} % im Jahr. Das ist ein üblicher Wert für so viel Risiko. Die eigenen Gewinne von früher ändern daran nur wenig, denn sie wiederholen sich oft nicht.", percent(t.growth)) : say("In der Mitte bleibt der Wert gleich. Krypto wirft weder Gewinne noch Zinsen ab, darum lässt sich kein Plus begründen."),
+    say("Der Kurs schwankt um rund {0} % im Jahr. Je mehr, desto weiter liegen gut und schlecht auseinander.", num(t.swing, 0)),
+    t.years ? say("Der größte Rückgang bisher war {0} %. Gerechnet ist mit Kursen aus {1}.", num(-t.fall, 0), t.years < 1.5 ? say("{0} Monaten", num(t.years * 12, 0)) : say("{0} Jahren", num(t.years, 0))) : say("Es gibt noch zu wenige eigene Kurse, darum gelten übliche Werte.")];
+}
+/** Jedes Wertpapier, das Cash und jeder Sachwert für sich: heute, und in einem Jahr schlecht, mittel und gut. */
+function basis(g, m) {
+  const items = [], found = new Map();
+  for (const a of m.titles) for (const t of a.titles ?? []) { const value = t.value * a.part, old = found.get(t.name); if (old) old.value += value; else found.set(t.name, { ...t, value }); }
+  for (const t of found.values()) items.push({ name: t.name, value: t.value, note: strength(t.swing), ends: [-1, 0, 1].map(side => t.value * (1 + (g.auto ? t.growth : g.rate) / 100) * shock(t.swing / 100, 12, side)), why: reasons(t, g) });
+  for (const t of m.things) items.push({ name: t.name, value: thingAt(t, 0), note: say("Sachwert"), ends: [-1, 0, 1].map(side => thingAt(t, 12, side)), why: [t.known ? say("Der Wert in einem Jahr kommt aus der Schätzung bei den Sachwerten.") : say("Es gibt noch keine Schätzung, darum bleibt der Wert gleich.")] });
+  if (m.safe >= 1) { const later = m.safe * (1 + (g.auto ? 0 : g.rate) / 100); items.push({ name: say("Cash"), value: m.safe, note: g.auto || !g.rate ? say("bleibt gleich") : say("wächst mit deiner Rendite"), ends: [later, later, later], why: [] }); }
+  items.sort((a, b) => b.value - a.value);
+  // Alle Balken haben denselben Maßstab, sonst sähe ein ruhiger Fonds so wild aus wie Krypto.
+  const change = items.flatMap(i => i.ends.map(e => e / i.value - 1)), low = Math.min(-.05, ...change), high = Math.max(.05, ...change), at = v => (v - low) / (high - low) * 100 + "%";
+  const rows = items.map((item, i) => {
+    const [bad, middle, good] = item.ends, bar = h("div.reach", { role: "presentation" }), place = (el, from, to) => { el.style.left = at(from); if (to != null) el.style.width = `calc(${at(to)} - ${at(from)})`; return el; };
+    const [l, c, r] = item.ends.map(e => e / item.value - 1);
+    if (good - bad >= 1) bar.append(place(h("i.minus"), Math.min(l, 0), Math.min(r, 0)), place(h("i.plus"), Math.max(l, 0), Math.max(r, 0)));
+    bar.append(place(h("i.now"), 0), place(h("i.dot"), c));
+    return h("div.item", { hidden: i > 4 }, h("div.line", {}, h("b", {}, item.name), h("b", {}, whole(item.value))), h("small.muted", {}, item.note), bar,
+      good - bad >= 1 ? h("div.ends3", {}, ...[[say("Schlecht"), bad], [say("Mitte"), middle], [say("Gut"), good]].map(([name, v]) => h("span", {}, h("small.muted", {}, name), whole(v)))) : null,
+      item.why.length ? h("details", {}, h("summary", {}, say("Warum so?")), ...item.why.map(w => h("p", {}, w))) : null);
+  });
+  const more = rows.length > 5 ? h("button.text", { onclick: () => { rows.forEach(r => { r.hidden = false; }); more.remove(); } }, say("Alle {0} zeigen", rows.length)) : null;
+  return [h("h3", {}, say("Die Teile einzeln")), h("p.small.muted", {}, say("Rechts steht der Wert heute. Darunter der Wert in einem Jahr, ohne neue Einzahlungen. Der Strich im Balken ist heute, der Punkt die Mitte.")), h("div.basis", {}, ...rows), more];
 }
 /** Das Bild mit den Knöpfen dazu. Das zuletzt gewählte Foto bleibt da, falls es doch nicht freigestellt werden soll. */
 const files = new Map();

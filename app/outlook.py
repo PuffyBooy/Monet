@@ -84,11 +84,6 @@ def title(steps: dict[str, float], kind: str) -> dict:
     return {"mean": mean, "swing": swing, "years": n / 12 if n >= 6 else 0, "fall": fall}
 
 
-def growth(mean: float, swing: float) -> float:
-    """Mittlerer Fall im Jahr. Starke Schwankung drückt ihn unter den Durchschnitt. Ein Verlust gilt nie als Normalfall."""
-    return max(0.0, math.log(1 + mean) - swing ** 2 / 2)
-
-
 def _alike(a: dict[str, float], b: dict[str, float]) -> float:
     """Wie sehr zwei Titel gemeinsam steigen und fallen, bei wenigen gemeinsamen Monaten nahe am üblichen Wert."""
     both = sorted(a.keys() & b.keys())
@@ -108,11 +103,7 @@ def together(titles: list[dict]) -> dict:
     spread = sum(p * q * a["swing"] * b["swing"] * (1 if a is b else _alike(a["steps"], b["steps"]))
                  for p, a in zip(share, titles) for q, b in zip(share, titles))
     swing = math.sqrt(max(0.0, spread))
-    return {"growth": growth(sum(p * t["mean"] for p, t in zip(share, titles)), swing), "swing": swing}
-
-
-def _percent(log_growth: float) -> float:
-    return round((math.exp(log_growth) - 1) * 100, 1)
+    return {"mean": sum(p * t["mean"] for p, t in zip(share, titles)), "swing": swing}
 
 
 def depots() -> dict[str, dict]:
@@ -125,11 +116,11 @@ def depots() -> dict[str, dict]:
         if r["isin"] not in known:
             steps = moves(closes.get(r["isin"], {}), r["kind"])
             known[r["isin"]] = title(steps, r["kind"]) | {"steps": steps}
-        held.setdefault(r["account"], []).append(known[r["isin"]] | {"name": r["name"], "value": r["value"]})
+        held.setdefault(r["account"], []).append(known[r["isin"]] | {"name": r["name"], "kind": r["kind"], "value": r["value"]})
     out = {}
     for account, titles in held.items():
         both = together(titles)
-        out[account] = {"growth": _percent(both["growth"]), "swing": round(both["swing"] * 100, 1), "titles": [
-            {"name": t["name"], "value": round(t["value"], 2), "growth": _percent(growth(t["mean"], t["swing"])), "swing": round(t["swing"] * 100, 1),
+        out[account] = {"growth": round(both["mean"] * 100, 1), "swing": round(both["swing"] * 100, 1), "titles": [
+            {"name": t["name"], "kind": t["kind"], "value": round(t["value"], 2), "growth": round(t["mean"] * 100, 1), "swing": round(t["swing"] * 100, 1),
              "years": round(t["years"], 1), "fall": round(t["fall"] * 100, 1) if t["fall"] is not None else None} for t in titles]}
     return out

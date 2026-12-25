@@ -90,9 +90,9 @@ def test_past_gains_move_the_expected_return_only_a_little():
     assert slow < fast < slow + .1 and .03 < slow and fast < .15
 
 
-def test_crypto_gets_no_return_and_strong_swings_never_a_loss():
+def test_crypto_gets_no_return():
     found = outlook.title(outlook.moves(months(120, growth=.05, spread=.2), "crypto"), "crypto")
-    assert found["mean"] == 0 and outlook.growth(found["mean"], found["swing"]) == 0
+    assert found["mean"] == 0
 
 
 def test_different_securities_swing_less_together():
@@ -109,4 +109,4 @@ def test_each_depot_lists_its_securities():
     db.executemany("INSERT INTO month_closes VALUES('A',?,?)", list(months(200).items()))
     found = outlook.depots()["tr"]
     assert [t["name"] for t in found["titles"]] == ["A", "B"] and 16 < found["titles"][0]["years"] < 17
-    assert 0 < found["growth"] < 4 and found["titles"][1]["swing"] == 75
+    assert 4 < found["growth"] < 7 and found["titles"][1]["swing"] == 75
